@@ -1,0 +1,22 @@
+# Rust
+/target/
+**/*.rs.bk
+
+# Python
+.venv/
+__pycache__/
+*.pyc
+.ipynb_checkpoints/
+
+# Secrets
+.env
+.env.*
+kaggle.json
+
+# Dataset: large, never commit
+/data/
+
+# OS / editor
+.DS_Store
+.idea/
+.vscode/

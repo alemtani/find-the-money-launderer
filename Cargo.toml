@@ -1,0 +1,5 @@
+# Virtual workspace: no crates yet. Crates get added in dev-plan step 4,
+# once the architecture (step 3) is agreed.
+[workspace]
+resolver = "3"
+members = []
