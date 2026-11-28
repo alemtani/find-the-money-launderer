@@ -1,6 +1,8 @@
 # Find the Money Launderer
 
-There's no LeetCode or CTF for anti-money-laundering work, so this is an attempt at one. You play a banker with six clients, and one of them is laundering money. Day by day you see every transaction that touches your clients' accounts, but nothing they do at other banks. You get two Suspicious Activity Reports to name the launderer before the money is gone. The cases come from realistic synthetic bank data with known ground truth. Each one is built to reward real red flags and to punish the usual misconceptions, such as "lots of cash means guilty." After every game, a debrief shows the whole scheme, including the hops your bank never saw.
+Six clients. One of them is laundering money. Catch them before the money disappears.
+
+Find the Money Launderer is a browser game of AML investigation. Day by day you review real-looking transactions with only the view a real bank has, then decide who to report. You get two Suspicious Activity Reports. Each case builds your eye for genuine red flags and for the patterns that only look suspicious. Cases come from realistic synthetic bank data with known ground truth. After every game, a debrief shows the whole scheme, including the hops your bank never saw.
 
 **Status:** Phase 1 (single player) in progress, step 1 of 5: tech spike.
 

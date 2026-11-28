@@ -1,6 +1,6 @@
 # Decisions and defaults
 
-These are defaults assumed where the PRD was silent or ambiguous, plus Alex's rulings. When an entry is more specific than the PRD, this file wins. Mark each entry **Default** (assumed and not yet reviewed) or **Ruled** (confirmed by Alex).
+These are defaults assumed where the PRD was silent or ambiguous, plus rulings made in review. When an entry is more specific than the PRD, this file wins. Mark each entry **Default** (assumed and not yet reviewed) or **Ruled** (confirmed in review).
 
 ## Visibility and display
 

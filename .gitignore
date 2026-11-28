@@ -20,3 +20,6 @@ kaggle.json
 .DS_Store
 .idea/
 .vscode/
+
+# Personal, uncommitted instructions
+CLAUDE.local.md

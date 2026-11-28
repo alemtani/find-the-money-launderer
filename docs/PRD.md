@@ -1,12 +1,8 @@
 # PRD: Find the Money Launderer
 
-> **For the reader (Claude Code):** You're starting with no context, so this doc is meant to stand on its own. It describes a browser game for practicing anti-money-laundering (AML) detection. **Phase 1 (single player) is the build target.** Phase 2 (multiplayer) is here so the design doesn't box it out. Don't build it yet. This doc covers *what the player experiences*. Architecture and data flow will be designed with the owner (Alex) in a separate step, so propose them, don't assume them. Items marked **[DECISION]** have a default. Use it unless Alex says otherwise, and keep a list of every default you relied on.
-
----
-
 ## 1. Motivation
 
-There's no LeetCode- or CTF-style practice for AML detection. This game fills that gap. The player reads real-looking transaction data and has to work out who is laundering money with the same limited view a real investigator gets. Each case should teach something concrete: what a real red flag looks like, and which "suspicious-looking" patterns aren't red flags. Winning should come from deduction, not from luck.
+This game offers hands-on challenges that build your ability to detect money laundering. The player reads real-looking transaction data and has to work out who is laundering money with the same limited view a real investigator gets. Each case should teach something concrete: what a real red flag looks like, and which "suspicious-looking" patterns aren't red flags. Winning should come from deduction, not from luck.
 
 Two modes:
 
@@ -118,7 +114,7 @@ End on a sample transaction with a callout of each field, and point to the info 
 
 Goal: learn what the data supports before locking in the gameplay numbers. Analysis and visualization are throwaway Python (§5).
 
-1. Load HI-Small (`HI-Small_Trans.csv`; the patterns file `HI-Small_Patterns.txt` lists laundering attempts and their typology). **Check the actual columns, currencies, payment formats (including whether there's Bitcoin or crypto), and date range. Don't assume them.** Published figures to check against (see §12):
+1. Load HI-Small (`HI-Small_Trans.csv`; the patterns file `HI-Small_Patterns.txt` lists laundering attempts and their typology). **Check the actual columns, currencies, payment formats (including whether there's Bitcoin or crypto), and date range, rather than relying on published figures.** Published figures to check against (see §12):
    - about 5.08M transactions, about 5.2K of them labeled laundering (~0.1%)
    - about 515K accounts across about 20K banks
    - transactions dated roughly Sep 1–18, 2022
@@ -140,7 +136,7 @@ A good scenario has:
 
 ### 4.3 Authoring workflow
 
-Scenarios are **hand-curated with AI help, not generated at runtime.** An agent proposes candidate scenarios from the spike, Alex reviews and edits them, and the approved ones are frozen as versioned files. Target: **3 scenarios** for v1, each with 6 clients.
+Scenarios are **hand-curated with AI help, not generated at runtime.** Candidate scenarios are drafted with AI help from the spike results, then reviewed and edited by hand before being frozen as versioned files. Target: **3 scenarios** for v1, each with 6 clients.
 
 Each scenario file needs:
 - the clients (name, profile, accounts)
@@ -162,7 +158,7 @@ Swap dataset IDs for readable fake names, generated deterministically. Names mus
 - **LLM:** the Claude API is used only for the end-of-game debrief call (§3.6). The API key stays on the server.
 - **Hidden information stays on the server.** The browser never receives the launderer's identity, laundering labels, the cash-out day, or future days' transactions before the debrief.
 - **Durable sessions:** a game in progress survives a page refresh and a server restart. No auth.
-- Architecture, storage, and data flow will be designed with Alex before implementation. Propose them, don't assume them.
+- Architecture, storage, and data flow are settled in the design review (§10, step 3) before implementation.
 
 ## 6. Testing and evals
 
@@ -184,7 +180,7 @@ The bar is first-SAR accuracy. The second SAR is a safety net, not the main path
 
 ## 8. Phase 2: Multiplayer (context only, don't build)
 
-4–6 players. By day each runs a cash business; by night they're FBI operatives investigating each other. One player is the launderer. Each player watches 1–2 others and sees only their direct transactions, not the hops in between. Every player has to complete life payments (rent, insurance…). Falling 3 days behind gets you ejected, with interest charged daily until then. Voting: a majority (excluding the suspect) puts someone up for SAR, which gives everyone a full audit of that person. On a later night, a majority can eliminate them. The group has 2 SARs in total, and the last chance to file one is the second-to-last day. The launderer wins by surviving. **A watcher who correctly accuses the launderer earns bonus points**, since only someone watching a player can start a case against them. This suggests a scoreboard across multiple rounds. Alex may give each player two watchers to make detection more feasible. That's undecided and not a priority. Multiplayer transactions are **generated by players**, not taken from the dataset. The one Phase 1 requirement this creates: "who can see which transactions" should be a general rule, not hardcoded to "my bank."
+4–6 players. By day each runs a cash business; by night they're FBI operatives investigating each other. One player is the launderer. Each player watches 1–2 others and sees only their direct transactions, not the hops in between. Every player has to complete life payments (rent, insurance…). Falling 3 days behind gets you ejected, with interest charged daily until then. Voting: a majority (excluding the suspect) puts someone up for SAR, which gives everyone a full audit of that person. On a later night, a majority can eliminate them. The group has 2 SARs in total, and the last chance to file one is the second-to-last day. The launderer wins by surviving. **A watcher who correctly accuses the launderer earns bonus points**, since only someone watching a player can start a case against them. This suggests a scoreboard across multiple rounds. Whether each player has one watcher or two is undecided (see §11). Multiplayer transactions are **generated by players**, not taken from the dataset. The one Phase 1 requirement this creates: "who can see which transactions" should be a general rule, not hardcoded to "my bank."
 
 ## 9. Scope
 
@@ -194,13 +190,13 @@ The bar is first-SAR accuracy. The second SAR is a safety net, not the main path
 
 ## 10. Dev plan (Phase 1)
 
-1. **Tech spike** (§4.1): data findings plus visualizations. *Review with Alex.*
-2. **Scenario drafting** (§4.2–4.3): 3 scenarios, reviewed by Alex, frozen, passing scenario lint and heuristic baselines.
-3. **Design:** architecture, data flow, and an end-to-end walkthrough of one scenario with edge cases (refresh mid-game, SAR on the cash-out day, ending every day without filing). *Review with Alex.*
+1. **Tech spike** (§4.1): data findings plus visualizations. *Checkpoint: review.*
+2. **Scenario drafting** (§4.2–4.3): 3 scenarios, reviewed, frozen, passing scenario lint and heuristic baselines.
+3. **Design:** architecture, data flow, and an end-to-end walkthrough of one scenario with edge cases (refresh mid-game, SAR on the cash-out day, ending every day without filing). *Checkpoint: design review.*
 4. **Implementation:** one scenario playable end to end (intro → days → SAR → debrief), then the other two.
 5. **Testing:** unit tests, scenario lint, heuristic baselines, AI agent eval, and manual playtests on a phone.
 
-## 11. Open questions (for Alex)
+## 11. Open questions
 
 - Multiplayer: one watcher per player or two? Not urgent. Revisit after single-player playtests.
 
