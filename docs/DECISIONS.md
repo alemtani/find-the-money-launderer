@@ -16,7 +16,23 @@ These are defaults assumed where the PRD was silent or ambiguous, plus rulings m
 
 ## Time
 
-- **Default.** One game day is one calendar day of dataset timestamps, and weekends count. Whether N is limited by sparse tail days is for the spike to decide.
+- **Default.** One game day is one calendar day of dataset timestamps, and weekends count.
+- **Ruled.** N = 10, using dataset days Sep 1–10. Days 11–18 are a sparse tail where most transactions are laundering. Each scenario's cash-out day satisfies k ≤ 10.
+- **Ruled.** No real calendar dates in the UI. Show "Day 1"–"Day 10" plus the time of day. The year and month of the dataset don't matter to play.
+
+## Amounts and currency
+
+- **Ruled.** Show raw amounts, unscaled, even when single clients move billions.
+- **Ruled.** "Foreign currency" means a currency different from the client's usual one. In practice this matches the bank's home currency, since within a bank almost all clients share one currency.
+
+## Typologies
+
+- **Ruled.** The v1 scenarios use fan-in, fan-out and gather-scatter. Scatter-gather is excluded because from one bank it looks like a plain fan-in or fan-out. Cycle, stack, bipartite and random appear only in the info tab and in debrief explanations.
+- **Ruled.** Prefer a gather-scatter scenario over the scatter-gather pick (pattern 127) if a good one passes the checks.
+
+## Out of scope (possible extensions)
+
+- A SAR propagating to other banks that deal with the client, so suspicion can be acted on without the full picture. This would make the non-hub typologies playable.
 
 ## CTR
 
