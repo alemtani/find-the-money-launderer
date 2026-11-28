@@ -11,7 +11,7 @@ These are defaults assumed where the PRD was silent or ambiguous, plus rulings m
 ## Clients
 
 - **Default.** A client is an entity from `HI-Small_accounts.csv` and can hold several accounts at the bank.
-- **Ruled (pending the spike).** When several accounts at the bank take part in one laundering pattern, try to make them a single launderer client. The spike will show whether the data supports this.
+- **Ruled.** A launderer client may hold several accounts (e.g. pattern 183). The spike found that no pattern routes through two accounts of the same entity, so separate entities are never merged into one client in v1.
 - **Default.** The 5 innocent clients have no laundering-labeled transactions anywhere in the dataset.
 
 ## Profiles and decoys
@@ -28,7 +28,6 @@ These are defaults assumed where the PRD was silent or ambiguous, plus rulings m
 ## Amounts and currency
 
 - **Default.** The CTR rule is the US one ($10,000 USD-equivalent) for every scenario, whatever the bank's home currency. Threshold cash reporting isn't an international standard. The info tab should say the game uses the US rule.
-
 - **Ruled.** Show raw amounts, unscaled, even when single clients move billions.
 - **Ruled.** "Foreign currency" means a currency different from the client's usual one. In practice this matches the bank's home currency, since within a bank almost all clients share one currency.
 
