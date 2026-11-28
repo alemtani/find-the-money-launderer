@@ -5,8 +5,9 @@ A browser game for practicing anti-money-laundering (AML) detection. In single p
 
 ## Dev plan (PRD §10, Phase 1 only)
 
-1. Tech spike (§4.1): data findings and visualizations → `spike/FINDINGS.md`. **Checkpoint: review.** ← **CURRENT STEP**
-2. Scenario drafting (§4.2–4.3): 3 scenarios, reviewed, frozen, passing lint and heuristic baselines.
+1. Tech spike (§4.1): data findings and visualizations → `spike/FINDINGS.md`. **Checkpoint: review.** Done.
+2. Scenario drafting (§4.2–4.3): 3 scenarios, reviewed, frozen, passing lint and heuristic baselines. ← **CURRENT STEP**
+   Start from `spike/FINDINGS.md` and `docs/DECISIONS.md`. Planned picks: fan-in 183, fan-out 211, and a gather-scatter case (first run the day-by-day baseline check on patterns 15 and 28; fall back to 79).
 3. Design: architecture, data flow, and an end-to-end walkthrough with edge cases. **Checkpoint: design review.**
 4. Implementation: one scenario end to end, then the other two.
 5. Testing: unit tests, scenario lint, heuristic baselines, AI agent eval, and phone playtests.

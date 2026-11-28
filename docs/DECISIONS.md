@@ -14,6 +14,11 @@ These are defaults assumed where the PRD was silent or ambiguous, plus rulings m
 - **Ruled (pending the spike).** When several accounts at the bank take part in one laundering pattern, try to make them a single launderer client. The spike will show whether the data supports this.
 - **Default.** The 5 innocent clients have no laundering-labeled transactions anywhere in the dataset.
 
+## Profiles and decoys
+
+- **Ruled.** No client's profile, read on its own before the game starts, may look more suspicious than any other. Each profile is chosen to fit that client's activity, decoys included (e.g. the foreign-currency decoy is an importer). Deliberate mismatches between profile and activity, used as clues, are a possible extension, not v1.
+- **Ruled.** No artificial decoy built to imitate the one-off-counterparty signal. Instead, every scenario includes a naturally busy innocent client with many one-off counterparties. The lesson is that new counterparties alone aren't enough: look for pass-through (money in, then quickly out, in similar amounts).
+
 ## Time
 
 - **Default.** One game day is one calendar day of dataset timestamps, and weekends count.
@@ -21,6 +26,8 @@ These are defaults assumed where the PRD was silent or ambiguous, plus rulings m
 - **Ruled.** No real calendar dates in the UI. Show "Day 1"–"Day 10" plus the time of day. The year and month of the dataset don't matter to play.
 
 ## Amounts and currency
+
+- **Default.** The CTR rule is the US one ($10,000 USD-equivalent) for every scenario, whatever the bank's home currency. Threshold cash reporting isn't an international standard. The info tab should say the game uses the US rule.
 
 - **Ruled.** Show raw amounts, unscaled, even when single clients move billions.
 - **Ruled.** "Foreign currency" means a currency different from the client's usual one. In practice this matches the bank's home currency, since within a bank almost all clients share one currency.

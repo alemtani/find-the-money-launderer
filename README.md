@@ -4,7 +4,7 @@ Six clients. One of them is laundering money. Catch them before the money disapp
 
 Find the Money Launderer is a browser game of AML investigation. Day by day you review real-looking transactions with only the view a real bank has, then decide who to report. You get two Suspicious Activity Reports. Each case builds your eye for genuine red flags and for the patterns that only look suspicious. Cases come from realistic synthetic bank data with known ground truth. After every game, a debrief shows the whole scheme, including the hops your bank never saw.
 
-**Status:** Phase 1 (single player) in progress, step 1 of 5: tech spike.
+**Status:** Phase 1 (single player) in progress, step 2 of 5: scenario drafting (tech spike done; see `spike/FINDINGS.md`).
 
 ## Setup
 
