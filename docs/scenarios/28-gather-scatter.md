@@ -1,6 +1,6 @@
 # Scenario 28: gather-scatter
 
-**Status:** draft. The client set was recast with a British theme (high-street and community institutions) and is awaiting review, along with the debrief text. Client IDs, data and baselines are unchanged; only names, categories and cover stories changed. This is the scenario to build end to end.
+**Status:** profiles agreed (names, categories, cover stories). The debrief text is still a draft; it's reviewed before the scenario is frozen, not before design. Client IDs, data and baselines are unchanged. This is the scenario to build end to end.
 
 | | |
 |---|---|
@@ -136,6 +136,6 @@ Short asides the info tab can carry, none of them hints about this scenario's an
 - **Employee ownership:** in the John Lewis model, the staff own the business through a trust and share the profits.
 
 ## Open items for review
-- The British recast of the client set above, and the debrief text.
+- The debrief text (before freeze).
 - F: a cover story for the large cash payments out.
 - Account open dates: generate them deterministically between 2009 and 2021, with the launderer neither newest nor oldest. Note: a football club and a department store are plausibly much older than 2009, but these are account open dates, not founding dates.
