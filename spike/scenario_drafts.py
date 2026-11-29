@@ -11,13 +11,40 @@ import pandas as pd
 import aml_data as d
 import candidates as cd
 
-DRAFTS = [  # (slot, pattern_id, launderer client, status)
-    ("fan-in", 183, "80075AF50@23", "planned"),
-    ("fan-out", 211, "800A61040@9679", "planned"),
-    ("gather-scatter", 28, "800BCB2F0@211", "recommended"),
-    ("gather-scatter", 15, "80005FA80@12", "alternative"),
+DRAFTS = [  # (slot, pattern_id, launderer, decoys, status). Sets per docs/scenarios/*.md and DECISIONS.md.
+    ("fan-in", 183, "80075AF50@23",
+     ["800754130@23", "80060C420@23", "80098DAD0@23", "80062E840@23", "80062CD40@23"], "draft"),
+    ("fan-out", 211, "800A61040@9679",  # 800A60A40 (USD payer) replaces 800A5D9E0 (near-$10k cash)
+     ["800A5DAA0@9679", "800A61C40@9679", "800A403A0@9679", "800A60A40@9679", "800A7D920@9679"], "draft"),
+    ("gather-scatter", 28, "800BCB2F0@211",
+     ["800BC71B0@211", "800BBEEE0@211", "800BF7B00@211", "800CBB820@211", "800BC6790@211"], "draft"),
 ]
 N = 10
+FIRST_SAR_DAY = 2
+BASELINES = {"highest volume": "vol_usd", "most cash": "cash_usd", "most unique counterparties": "n_cp",
+             "most foreign currency": "fx_home", "most one-off counterparties": "oneoff_txn"}
+
+
+def home_currency(l: pd.DataFrame, six) -> str:
+    return l[l.client.isin(six) & (l.day <= N)].payment_currency.astype(str).mode().iloc[0]
+
+
+def daily_baselines(six, launderer, l, k, home):
+    """Current rules (DECISIONS.md): no CTR baseline; foreign = not the bank's home currency; SARs from day 2.
+    For each SAR day d in [FIRST_SAR_DAY, k-1], does a baseline using days 1..d pick the launderer (ties count)?"""
+    from clients import client_stats, novelty_stats
+    sub = l[l.client.isin(six)]
+    hits = {}
+    for dday in range(FIRST_SAR_DAY, k):
+        x = sub[sub.day <= dday]
+        st = client_stats(x, max_day=dday).join(novelty_stats(x, max_day=dday)).reindex(six).fillna(0)
+        fx = (x.payment_currency.astype(str) != home) | (x.receiving_currency.astype(str) != home)
+        st["fx_home"] = x[fx].groupby("client").size().reindex(six).fillna(0)
+        for name, col in BASELINES.items():
+            top = st[col].max()
+            if top > 0 and st.loc[launderer, col] == top:
+                hits.setdefault(name, []).append(dday)
+    return hits
 OUT = d.INTERIM / "scenario_drafts.json"
 
 
@@ -46,12 +73,15 @@ def main():
     win = e[e.day <= N]
 
     scenarios = []
-    for slot, pid, launderer, status in DRAFTS:
+    legs = pd.read_parquet(d.INTERIM / "legs.parquet")
+    for slot, pid, launderer, decoys, status in DRAFTS:
         r = raw[(raw.pattern_id == pid) & (raw.client == launderer)].iloc[0]
         bank = r.bank
         dc = cd.decoy_candidates(launderer, bank, s, inn)
-        six = cd.propose_six(launderer, dc, s)
-        hits = cd.daily_baselines(six, launderer, pd.read_parquet(d.INTERIM / "legs.parquet"), int(r.k))
+        six = [launderer] + decoys
+        home = home_currency(legs, six)
+        hits = daily_baselines(six, launderer, legs, int(r.k), home)
+        print(f"{pid}: home {home}, baseline hits {hits or 'none'}", file=sys.stderr)
         pattern_ids = set(pt[pt.pattern_id == pid].txn_id.dropna().astype(int))
         clients = []
         for c in six:

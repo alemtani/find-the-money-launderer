@@ -16,6 +16,13 @@ These are defaults assumed where the PRD was silent or ambiguous, plus rulings m
 
 ## Profiles and decoys
 
+- **Ruled.** Profiles don't show legal form (sole proprietorship, partnership or corporation). All three v1 launderers are sole proprietorships in the dataset, so legal form would be a signal across replays. The profile is: individual or business, category, account open date, number of accounts (PRD §3.3).
+- **Ruled.** The launderer's cover is an ordinary small domestic business, chosen to fit its non-laundering activity. The laundering then shows as a change against its own baseline, not something the profile explains away.
+- **Ruled.** Names are plausible but imaginary. No real places in business names. Prefer names built from people's surnames to names built from places.
+- **Default.** No client, decoy or launderer, gets a sector that AML guidance treats as high-risk (car dealers, precious metals, casinos, money transfer, real estate, art, crypto). No name uses shell-company stereotypes ("Holdings," "Capital," "Global," "Trading," "Consulting").
+- **Default.** Account open dates are generated deterministically between 2009 and 2021. The launderer is never the newest or oldest account in its set.
+- **Open.** Bank display names. The dataset's bank names use real countries and cities ("UK Bank #29," "Oasis Thrift"). Should they become imaginary names, with currency still showing where money goes?
+
 - **Ruled.** No client's profile, read on its own before the game starts, may look more suspicious than any other. Each profile is chosen to fit that client's activity, decoys included (e.g. the foreign-currency decoy is an importer). Deliberate mismatches between profile and activity, used as clues, are a possible extension, not v1.
 - **Ruled.** Each scenario has at least 2 hard decoys, each targeting a recorded misconception (PRD §4.2). No artificial decoy is built to imitate the one-off-counterparty signal. A naturally busy innocent client with many new counterparties is one decoy type among the others, not required in every scenario (v1 uses it in 211 and 28). Its lesson: new counterparties alone aren't enough. Look for new counterparties that pay once and never return, arriving steadily over several days, with money that moves on. This replaces the earlier ruling that every scenario includes such a client.
 - **Ruled.** The decoys that were picked as CTR or near-$10k-cash decoys stay in their sets, recast as "cash-heavy means suspicious" decoys (see Cash below).
@@ -72,4 +79,6 @@ These are defaults assumed where the PRD was silent or ambiguous, plus rulings m
 
 ## Scenario picks
 
-- **Ruled.** v1 scenarios: fan-in 183 (Germany Bank #18), fan-out 211 (Japan Bank #8), gather-scatter 28 (UK Bank #29). Pattern 28 was chosen over 15, which passes the baselines too but has only 2 inflows before it pays out and k = 5. All three pass every baseline, on totals and day by day.
+- **Ruled.** v1 scenarios: fan-in 183 (Germany Bank #18), fan-out 211 (Japan Bank #8), gather-scatter 28 (UK Bank #29). Pattern 28 was chosen over 15, which passes the baselines too but has only 2 inflows before it pays out and k = 5. Drafts live in `docs/scenarios/`.
+- **Ruled.** 211's client set swaps in `800A60A40` (small daily USD payments) for `800A5D9E0` (near-$10k cash). Under the home-currency definition of "foreign," the spike's set let the launderer lead "most foreign currency" on days 6–8. With the swap, all three scenarios pass every baseline on every SAR day (2 to *k* − 1). The baselines are highest volume, most cash, most unique counterparties, most foreign currency and most one-off counterparties. Ties count as a hit.
+- **Ruled.** One scenario first. Scenario 28 is reviewed, frozen, designed and built end to end before 183 and 211 are reviewed in detail. Their drafts are saved for later review.
