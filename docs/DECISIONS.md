@@ -17,7 +17,8 @@ These are defaults assumed where the PRD was silent or ambiguous, plus rulings m
 ## Profiles and decoys
 
 - **Ruled.** No client's profile, read on its own before the game starts, may look more suspicious than any other. Each profile is chosen to fit that client's activity, decoys included (e.g. the foreign-currency decoy is an importer). Deliberate mismatches between profile and activity, used as clues, are a possible extension, not v1.
-- **Ruled.** No artificial decoy built to imitate the one-off-counterparty signal. Instead, every scenario includes a naturally busy innocent client with many one-off counterparties. The lesson is that new counterparties alone aren't enough: look for pass-through (money in, then quickly out, in similar amounts).
+- **Ruled.** Each scenario has at least 2 hard decoys, each targeting a recorded misconception (PRD §4.2). No artificial decoy is built to imitate the one-off-counterparty signal. A naturally busy innocent client with many new counterparties is one decoy type among the others, not required in every scenario (v1 uses it in 211 and 28). Its lesson: new counterparties alone aren't enough. Look for new counterparties that pay once and never return, arriving steadily over several days, with money that moves on. This replaces the earlier ruling that every scenario includes such a client.
+- **Ruled.** The decoys that were picked as CTR or near-$10k-cash decoys stay in their sets, recast as "cash-heavy means suspicious" decoys (see Cash below).
 
 ## Time
 
@@ -27,7 +28,6 @@ These are defaults assumed where the PRD was silent or ambiguous, plus rulings m
 
 ## Amounts and currency
 
-- **Default.** The CTR rule is the US one ($10,000 USD-equivalent) for every scenario, whatever the bank's home currency. Threshold cash reporting isn't an international standard. The info tab should say the game uses the US rule.
 - **Ruled.** Show raw amounts, unscaled, even when single clients move billions.
 - **Ruled.** "Foreign currency" means a currency different from the client's usual one. In practice this matches the bank's home currency, since within a bank almost all clients share one currency.
 
@@ -39,10 +39,12 @@ These are defaults assumed where the PRD was silent or ambiguous, plus rulings m
 ## Out of scope (possible extensions)
 
 - A SAR propagating to other banks that deal with the client, so suspicion can be acted on without the full picture. This would make the non-hub typologies playable.
+- Per-country cash rules (the US CTR, Canada's and Australia's large-cash reports) and structuring as a typology.
+- Each client's expected activity from onboarding (KYC), which would give players a baseline to compare against. In v1 this would conflict with "profiles carry no signal."
 
-## CTR
+## Cash (no CTR in v1)
 
-- **Ruled.** Counted per client per day, summed across all of the client's accounts, using only the Cash payment format, converted to USD. Cash-in and cash-out are totaled separately, and either going over $10,000 triggers the flag (this matches FinCEN aggregation). The flagged transaction is the one that pushes a total past $10,000.
+- **Ruled (now reflected in PRD §3.3 and §6).** No CTR mechanic in v1: no CTR flags, no $10,000 line, no "most CTR flags" baseline. Cash-threshold reporting differs by country (the US CTR; no EU-wide bank equivalent; Canada and Australia have their own), and most v1 banks aren't in the US. In AMLworld, laundering pattern hops are 100% ACH, so CTR would only ever appear as a decoy for a rule that doesn't apply at the bank. Cash stays visible as a payment format, and "most cash" stays a baseline. Per-country cash rules and structuring are an extension. This replaces the earlier CTR aggregation ruling and the US-rule default.
 
 ## Currency
 
@@ -50,9 +52,24 @@ These are defaults assumed where the PRD was silent or ambiguous, plus rulings m
 
 ## SAR and cash-out timing
 
-- **Ruled (overrides PRD §3.8 rule 5).** Cash-out happens on day *k*. A SAR is filed at the end of a day, and its result arrives the next morning. A SAR on the launderer **wins only if it's filed on day ≤ *k* − 1**. A SAR filed on day *k* or later is "too late." The latest winning SAR is the evening before cash-out. This matches §4.2's requirement for enough signal by day *k* − 1.
+- **Ruled.** No SAR on day 1. The first SAR can be filed at the end of day 2 (one setting, `first_sar_day = 2`). On day 1 every counterparty is new, so there's nothing to compare against, and day 2 is the first day regulars can be told apart from new counterparties. Scenarios need k ≥ 3, so at least one winning SAR day exists. The day-by-day baseline check starts at day 2.
+- **Ruled (now reflected in PRD §3.5 and §3.8 rule 5).** Cash-out happens on day *k*. A SAR is filed at the end of a day, and its result arrives the next morning. A SAR on the launderer **wins only if it's filed on day ≤ *k* − 1**. A SAR filed on day *k* or later is "too late." The latest winning SAR is the evening before cash-out. This matches §4.2's requirement for enough signal by day *k* − 1.
 
 ## Tooling
 
 - **Default.** spike/ uses uv with Jupyter notebooks. Key figures are also exported as PNGs to `spike/figures/`.
 - **Default.** The Rust workspace is virtual (`members = []`, resolver 3) until step 3 is agreed.
+
+## Player tools and display
+
+- **Ruled.** Tools, not answers. The player gets the tools a real analyst has for organizing visible data: the per-client counterparty graph, grouping, a marker for a counterparty's first appearance, money-in and money-out charts, filters and a day window. The player never gets tools that rank or score clients (alerts, risk scores). Judging the clients is the player's job.
+- **Ruled.** The per-client counterparty graph and a day window (how the graph looks through day *d*) are part of the player view. Both are built only from transactions already shown.
+- **Ruled.** Grouping, not truncation. Each client's day shows one row per counterparty (repeat payments collapsed into one row with count and total), and new counterparties get a row each. Nothing is dropped: overflow collapses into an expandable "+N more" row, and the raw feed with every column is always available.
+- **Ruled.** No special treatment for day 1. Every counterparty looks new on day 1, and that's fine, because no SAR is allowed then.
+- **Default.** The row limit is 10 per client per day before overflow collapses into "+N more." Tune it in playtests. With grouping, typical client-days have 3–13 rows; only day 1 and one-day bursts exceed 10.
+- **Default.** Each client's chart shows daily money in and money out (USD-equivalent, all formats), plus a line for net flow since day 1. Label it "net flow," not "balance": the dataset has no opening balances, and AMLworld doesn't conserve amounts through a pattern (pattern 28's launderer takes in about $160k and then pays out $2.9M), so a balance would go negative.
+- **Default.** The pass-through lesson (info tab, debrief) doesn't claim money goes out "in similar amounts." That doesn't hold in AMLworld. Teach timing and one-off counterparties instead.
+
+## Scenario picks
+
+- **Ruled.** v1 scenarios: fan-in 183 (Germany Bank #18), fan-out 211 (Japan Bank #8), gather-scatter 28 (UK Bank #29). Pattern 28 was chosen over 15, which passes the baselines too but has only 2 inflows before it pays out and k = 5. All three pass every baseline, on totals and day by day.
