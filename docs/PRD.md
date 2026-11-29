@@ -14,7 +14,6 @@ Two modes:
 | Term | Meaning in this game |
 |---|---|
 | **AML** | Anti-money laundering. |
-| **CTR** | Currency Transaction Report. In the US, banks must file one when a customer's *cash* transactions in one business day add up to more than **$10,000**. Launderers often "structure" deposits to stay just under that line. |
 | **SAR** | Suspicious Activity Report. In this game, filing a SAR means "I think this client is the launderer." It's the player's only accusation action. |
 | **Launderer** | The one client whose activity includes laundering. |
 | **Decoy** | An innocent client designed to trigger a common *misconception* about red flags (see §4.2). |
@@ -25,7 +24,7 @@ Two modes:
 
 ### 3.1 Premise
 
-You're a banker at one bank, with 6 clients. Exactly one of them is laundering money. Each simulated day you see every transaction that touches your bank. You can't see what your clients do at other banks. That's intentional, because real banks can't either. At the end of each day you can file a SAR on one client. You get **two SARs** in total. Catch the launderer **before they cash out**.
+You're a banker at one bank, with 6 clients. Exactly one of them is laundering money. Each simulated day you see every transaction that touches your bank. You can't see what your clients do at other banks. That's intentional, because real banks can't either. From the end of day 2, you can file a SAR on one client at the end of each day. You get **two SARs** in total. Catch the launderer **before they cash out**.
 
 ### 3.2 Day structure
 
@@ -38,21 +37,23 @@ The game moves **one day at a time**. There's no real-time clock, because no dec
 
 1. **Transaction feed** for all 6 clients. For each transaction, show **every column the dataset provides**: timestamp, sending and receiving bank and account, amount paid and payment currency, amount received and receiving currency, payment format. Show a USD-equivalent amount alongside foreign-currency amounts.
    - **Counterparty display:** if the counterparty is another of your clients, show their name. Otherwise show a stable pseudonymous label plus the bank, e.g. `Acct ••4821 @ Harbor Federal`. The same external account must get the same label every time, so the player can notice repeat counterparties.
+   - **Grouped by counterparty.** Within each client's day, repeat payments with the same counterparty collapse into one row with a count and total, and each new counterparty gets its own row. Past about 10 rows (tunable), the rest collapse into an expandable "+N more" row. Nothing is dropped, and the raw feed with every column is always one tap away.
    - **No memos and no purpose field.** Amounts are just amounts.
    - Crypto or Bitcoin transactions (if the dataset has them) appear like any other transaction, with currency and format shown. There's no special mechanic for how exchanges work. The player should know crypto exists, without the details.
-2. **CTR flags.** When a client's cash activity for the day passes $10,000 (USD-equivalent), flag that client for the day, and also flag the transaction that pushed them over.
+2. **Counterparty graph, per client.** The client's accounts sit in the middle, senders on the left, recipients on the right, and counterparties that do both underneath. Each edge is labeled with amount, currency, payment format, and day and time (or count, total and day range for repeat payments). A **day window** shows how the graph looks through any day so far. It's built only from transactions already shown.
 3. **Client detail view:**
    - current balance of each account the client holds at your bank
    - full transaction history since day 1, sortable and filterable by direction, format, currency, and counterparty
    - **minimal profile, for readability only:** individual or business, business category if a business (e.g. "restaurant"), account open date, number of accounts. **The profile must carry no signal.** It should be impossible to infer the launderer from it. The same rule applies to names.
-4. **Activity dashboard.** One chart per client of daily totals in USD-equivalent, with **two series**: *cash only* (drawn against a dashed $10,000 CTR line) and *all formats*.
+4. **Activity dashboard.** One chart per client of daily totals in USD-equivalent: **money in** and **money out** (all formats), plus a line for **net flow since day 1**. It's labeled net flow, not balance, because the data has no opening balances.
 5. **Info tab** (always available):
    - the glossary (§2, player-facing wording)
-   - **"Red flags vs. traps"**: short bullets on things that really point to laundering, and things that look suspicious but often aren't (e.g. "high volume alone isn't a red flag; some businesses just move a lot of money"). It must be written so that it doesn't give away any specific scenario.
+   - **"Red flags vs. traps"**: short bullets on things that really point to laundering, and things that look suspicious but often aren't (e.g. "high volume alone isn't a red flag; some businesses just move a lot of money"). The aim is to teach *why* a pattern is a red flag, not just its shape: a change against the client's own baseline, sustained over several days, with new counterparties that pay once and never return, and money that moves on. It must be written so that it doesn't give away any specific scenario.
+6. **Tools, not answers.** The player gets tools that organize visible data (graph, grouping, a first-appearance marker for counterparties, money-in and money-out charts, filters, the day window). The player never gets tools that rank or score clients (alerts, risk scores).
 
 ### 3.4 Filing a SAR
 
-- At most 1 SAR per day, filed at end of day. A cleared client can't receive a SAR.
+- At most 1 SAR per day, filed at end of day. **No SAR on day 1**: the first SAR can be filed at the end of day 2, because one day of activity gives nothing to compare against. A cleared client can't receive a SAR.
 - **"Why do you suspect them?"** is an optional free-text box. The answer is saved with the SAR and **not used until the debrief** (§3.6). Nothing during the game responds to it.
 - The result arrives **the next morning**, and it's binary:
   - **Launderer, before cash-out** → WIN. Go to debrief.
@@ -63,7 +64,7 @@ The game moves **one day at a time**. There's no real-time clock, because no dec
 ### 3.5 Cash-out (timing pressure)
 
 - Every scenario has a hidden **cash-out day *k***, tied to the data: by default, the day of the launderer's final laundering transaction in the pattern. It's revealed in the debrief, with the transaction that marks it.
-- The game keeps running until day N, but a correct SAR after day *k* counts as a loss.
+- The game keeps running until day N, but a correct SAR filed on day *k* or later counts as a loss (the latest winning SAR is the evening of day *k* − 1).
 - The player is told that cash-out exists, **as a general rule only**: "the launderer will cash out at some point, so catch them as early as you can." Nothing more: no day, no hint, and no countdown.
 - Scenario requirement: there must be enough signal to make a well-reasoned SAR **by day *k* − 1** (see §4.2).
 
@@ -76,7 +77,7 @@ This is where most of the learning happens.
 - Name the typology (e.g. *fan-in*, *fan-out*, *cycle*, *scatter-gather*, *gather-scatter*, *bipartite*, *stack*), with a short plain-English explanation and a small graph of the money flow, **including the hops that were hidden from you at other banks**.
 - **Decoy explanations, framed as misconceptions:** "This looked suspicious because ___, but it isn't really a red flag here because ___."
 - **Your SAR timeline:** each SAR with its day and result.
-- **Tailored feedback on your reasoning**, if you gave any. Example: "You flagged Client C for cash near the CTR line. That was decoy behavior here; the real signal was ___."
+- **Tailored feedback on your reasoning**, if you gave any. Example: "You flagged Client C for its burst of new senders on day 5. That was a one-day event with no money moving on; the real signal was ___."
 
 **How the debrief is produced:**
 - Everything listed above except the tailored feedback is **deterministic**, built straight from the scenario file.
@@ -92,8 +93,8 @@ This is where most of the learning happens.
 A skippable 3–5 card intro covering:
 - who you are (banker)
 - the goal (find 1 of 6 before they cash out)
-- what a CTR is
-- what a SAR is (you get 2)
+- what a SAR is (you get 2, from day 2 onward)
+- how to read a client's graph and the day window
 - that you can only see your own bank
 
 End on a sample transaction with a callout of each field, and point to the info tab. Target reading time is 60 seconds or less.
@@ -103,8 +104,8 @@ End on a sample transaction with a callout of each field, and point to the info 
 1. 6 clients, exactly 1 launderer.
 2. The scenario runs N days, advanced one day at a time by the player.
 3. You see only transactions where at least one side is an account at your bank.
-4. 2 SARs per game, at most 1 per day, filed at end of day, result the next morning.
-5. A correct SAR wins only if it's filed by the cash-out day *k*.
+4. 2 SARs per game, at most 1 per day, filed at end of day from day 2 onward, result the next morning.
+5. A correct SAR wins only if it's filed by day *k* − 1, the evening before the cash-out day *k*.
 6. All transactions are legal and go through. You can't block or deny anything.
 7. The game ends on a correct SAR (win, or loss if late), when SARs run out, or after day N.
 
@@ -129,8 +130,8 @@ Goal: learn what the data supports before locking in the gameplay numbers. Analy
 
 A good scenario has:
 - one launderer whose laundering is **at least partly visible** from your bank
-- enough signal to SAR the launderer with good reasoning **before cash-out** (by day *k* − 1)
-- 5 innocent clients from the same bank, including **at least 2 hard decoys**. **Each decoy targets a specific misconception** about red flags, e.g. "high volume means suspicious," "cash-heavy means suspicious," "triggered a CTR means suspicious," "lots of counterparties means suspicious," "foreign currency means suspicious." Record the misconception, because the debrief uses it.
+- enough signal to SAR the launderer with good reasoning **before cash-out** (by day *k* − 1), with k ≥ 3 so that a winning SAR day exists
+- 5 innocent clients from the same bank, including **at least 2 hard decoys**. **Each decoy targets a specific misconception** about red flags, e.g. "high volume means suspicious," "cash-heavy means suspicious," "lots of counterparties means suspicious," "a burst of new senders in one day means fan-in," "foreign currency means suspicious." Record the misconception, because the debrief uses it.
 - a launderer who **isn't** the most extreme client on any single simple metric (see §6, heuristic baselines)
 - a profile and name for every client that carry no signal
 
@@ -162,9 +163,9 @@ Swap dataset IDs for readable fake names, generated deterministically. Names mus
 
 ## 6. Testing and evals
 
-- **Unit tests** for the game rules: visibility, CTR aggregation (cash only, USD-equivalent, per client per day, > $10,000), the SAR rules, and cash-out timing.
+- **Unit tests** for the game rules: visibility, grouping (no transaction dropped), money-in, money-out and net-flow totals, the SAR rules (including no SAR on day 1), and cash-out timing.
 - **Scenario lint:** for every scenario file, check that there's exactly 1 launderer, 6 clients, only transactions the bank can see, at least 1 laundering transaction visible before day *k*, and every decoy has its misconception and explanation.
-- **Heuristic baselines:** run simple strategies against each scenario: "SAR the highest-volume client," "most CTR flags," "most cash," "most unique counterparties," "most foreign currency." **If any of them wins on the first SAR, the scenario is too easy** and should be redone.
+- **Heuristic baselines:** run simple strategies against each scenario: "SAR the highest-volume client," "most cash," "most unique counterparties," "most foreign currency." **If any of them wins on the first SAR, the scenario is too easy** and should be redone. Check day by day: a baseline files at the end of each day *d* from day 2 to *k* − 1, using only days 1..*d*.
 - **AI agent eval:** a headless harness gives Claude Sonnet the same information and actions as the UI (view the feed, view a client, view the dashboard, advance the day, file a SAR with reasons). Log the result, the day of each SAR, and the stated reasoning. Run about 20–30 games per scenario.
 
 ## 7. Success metrics
@@ -186,7 +187,7 @@ The bar is first-SAR accuracy. The second SAR is a safety net, not the main path
 
 **In scope (Phase 1):** day-by-day single-player game, 3 curated scenarios, the 60-second explainer, the info tab (glossary plus red flags vs. traps), SAR reasons, the debrief with tailored feedback, a mobile-friendly web UI, durable sessions, and an AI agent eval harness.
 
-**Out of scope:** how crypto exchanges work (crypto transactions are shown, but there's no special mechanic for them); playing *as* the launderer in single player; a native mobile app; CDD/EDD workflows; denying or blocking transactions; user accounts, auth, progress tracking, analytics; any LLM use during gameplay (the end-of-game debrief is the only LLM call); ML model training (GNN, GBDT, etc.); collecting multiplayer data.
+**Out of scope:** how crypto exchanges work (crypto transactions are shown, but there's no special mechanic for them); playing *as* the launderer in single player; a native mobile app; CDD/EDD workflows; denying or blocking transactions; user accounts, auth, progress tracking, analytics; any LLM use during gameplay (the end-of-game debrief is the only LLM call); cash-threshold reporting (CTR) and structuring, which are an extension with per-country rules; ML model training (GNN, GBDT, etc.); collecting multiplayer data.
 
 ## 10. Dev plan (Phase 1)
 
