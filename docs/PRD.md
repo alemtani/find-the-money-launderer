@@ -38,9 +38,9 @@ The game moves **one day at a time**. There's no real-time clock, because no dec
 ### 3.3 What the player sees
 
 1. **Transaction feed** for all 6 clients. For each transaction, show **every column the dataset provides**: timestamp, sending and receiving bank and account, amount paid and payment currency, amount received and receiving currency, payment format. Show a USD-equivalent amount alongside foreign-currency amounts.
-   - **Counterparty display:** if the counterparty is another of your clients, show their name. Otherwise show a stable pseudonymous label plus the bank, e.g. `Acct ••4821 @ Harbor Federal`. The same external account must get the same label every time, so the player can notice repeat counterparties.
+   - **Counterparty display:** if the counterparty is another of your clients, show their name. Otherwise show a generated counterparty name plus the bank, e.g. `Kestrel Freight Ltd @ Harbor Federal`, as a real bank would see it. The same external account must get the same name every time, so the player can notice repeat counterparties. Names carry no signal (§4.4).
    - **Grouped by counterparty.** Within each client's day, repeat payments with the same counterparty collapse into one row with a count and total, and each new counterparty gets its own row. Past about 10 rows (tunable), the rest collapse into an expandable "+N more" row. Nothing is dropped, and the raw feed with every column is always one tap away.
-   - **No memos and no purpose field.** Amounts are just amounts.
+   - **Payment reference** on every transaction, as a real bank would see it: a short, unverified reference typed by the payer (e.g. `INV 2210`, `LESSONS x10`), a merchant name for card payments, nothing for cash. No quantities, prices or invoice values. Every transaction gets one, the launderer's included, and references carry no signal on their own (see DECISIONS.md).
    - Crypto or Bitcoin transactions (if the dataset has them) appear like any other transaction, with currency and format shown. There's no special mechanic for how exchanges work. The player should know crypto exists, without the details.
 2. **Counterparty graph, per client.** The client's accounts sit in the middle, senders on the left, recipients on the right, and counterparties that do both underneath. Each edge is labeled with amount, currency, payment format, and day and time (or count, total and day range for repeat payments). A **day window** shows how the graph looks through any day so far. It's built only from transactions already shown.
 3. **Client detail view:**
@@ -144,7 +144,8 @@ Scenarios are **hand-curated with AI help, not generated at runtime.** Candidate
 Each scenario file needs:
 - the clients (name, profile, accounts)
 - every transaction, with all dataset columns plus the ground-truth label
-- external account labels
+- external counterparty names
+- a payment reference for every transaction
 - N and the cash-out day *k*
 - the launderer
 - the typology and its explanation, plus the hidden hops for the debrief graph

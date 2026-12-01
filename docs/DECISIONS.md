@@ -51,7 +51,8 @@ These are defaults assumed where the PRD was silent or ambiguous, plus rulings m
 
 - A SAR propagating to other banks that deal with the client, so suspicion can be acted on without the full picture. This would make the non-hub typologies playable.
 - Per-country cash rules (the US CTR, Canada's and Australia's large-cash reports) and structuring as a typology.
-- Each client's expected activity from onboarding (KYC), which would give players a baseline to compare against. In v1 this would conflict with "profiles carry no signal."
+- Each client's expected activity from onboarding (KYC), which would give players a baseline to compare against. In v1 this would conflict with "profiles carry no signal." **Ruled** out of scope for v1, even though real banks have it.
+- An optional player feedback form at the end of a game (rating plus free text). **Ruled** out of scope for v1.
 
 ## Cash (no CTR in v1)
 
@@ -90,14 +91,14 @@ These are defaults assumed where the PRD was silent or ambiguous, plus rulings m
 ## Game flow (design step 3)
 
 - **Ruled.** Highlighting marks a counterparty's first appearance and mutes counterparties not active today. No strict day-over-day diff: weekday-only payments would flash as new and gone.
-- **Ruled.** The deterministic debrief shows at once; the tailored-feedback section has a spinner until the LLM call returns. Hard ceiling 5 minutes, then the deterministic debrief stands alone with a retry for the feedback.
+- **Ruled.** The deterministic debrief shows at once; the tailored-feedback section has a spinner until the LLM call returns. Target about 5 seconds, hard ceiling 10 seconds, then the deterministic debrief stands alone with a retry for the feedback. This bounds the feedback's length and the model choice.
 - **Ruled.** Each scenario file has an authored day-by-day walkthrough ("when you could have noticed"), shown in every debrief and reviewed with the debrief text before freeze.
 - **Ruled.** No restart and no retry in v1: after a wrong SAR or a finished game you already know too much. A new game is possible once the current one expires. A dev-only reset (enabled by config, never in production) is the testing kill switch. Retry windows can return with long-term user tracking.
 - **Default.** A game expires 7 days after its last action.
 - **Ruled.** Give up is an action at any point in play. It ends the game as a loss and goes to the debrief.
 - **Ruled.** No cross-game debrief cache. The deterministic debrief is rendered from (scenario version, SAR history); the LLM result is stored on the game so refresh and resume never call it again.
 - **Ruled.** Debrief narration is authored and reviewed; the LLM stays grounded in scenario facts. Its style waits on the payment-reference decision.
-- **Ruled.** "End-of-game feedback" means the debrief. No feedback form, no analytics.
+- **Ruled.** "End-of-game feedback" means the debrief. No analytics.
 - **Ruled.** The story briefing names a fictional syndicate and, like profiles and names, carries no signal about any client.
 - **Ruled.** A game is pinned to the scenario ID and version it started on.
-- **Ruled.** v1 is built without payment references (the PRD's "no memos"). References are a planned addition, researched in DESIGN.md §5 P1; the scenario format leaves room for an optional reference and counterparty name per transaction.
+- **Ruled (now reflected in PRD §3.3 and §4.3).** Every transaction shows a payment reference, and external counterparties show generated names, because a real bank sees both. This replaces the PRD's "no memos" and pseudonymous labels. References are short and unverified (no quantities, prices or invoice values), every transaction gets one in the same style, and the launderer's are plausible for its front. AMLworld has none, so they're authored per scenario and reviewed before freeze. A references-based heuristic baseline guards against leaks (to be defined). Research: DESIGN.md §5 P1.

@@ -2,7 +2,7 @@
 
 **Status:** draft 1, the foundation. It covers the player journey, requirements and edge cases. **Architecture isn't written yet.** It comes next, after we discuss the state-machine approach. Everything here is built around scenario 28 (`docs/scenarios/28-gather-scatter.md`). Phase 2 (multiplayer) is out of scope.
 
-Where this draft differs from the PRD or DECISIONS.md, it says so in §5. Rulings from review are recorded in DECISIONS.md under "Game flow"; P1 (payment references) is still open.
+Where this draft differs from the PRD or DECISIONS.md, it says so in §5. Rulings from review are recorded in DECISIONS.md under "Game flow"; P1 (payment references and counterparty names) is ruled in.
 
 ## 1. Goals
 
@@ -54,8 +54,8 @@ A correct **first** SAR also ends the game, and a SAR filed on day 10 resolves w
 3. **Isolated:** each player's game is separate, keyed by an unguessable ID. No game can see or change another.
 4. **Hidden information never reaches the browser** before the debrief: the launderer, labels, k, future days. This includes tampered URLs (asking for day 9 on day 4 returns nothing new).
 5. **Mobile first:** playable on a phone (tabs, graph, table).
-6. **Bounded LLM use:** one call per game at most, only when reasons were given, never repeated on refresh, with reason length capped. Hard ceiling of 5 minutes before falling back to the deterministic debrief.
-7. **No signal outside the data:** the briefing, profiles, names and any payment references (P1) must not point at any client.
+6. **Bounded LLM use:** one call per game at most, only when reasons were given, never repeated on refresh, with reason length capped. Target about 5 seconds, hard ceiling 10 seconds, then fall back to the deterministic debrief.
+7. **No signal outside the data:** the briefing, profiles, counterparty names and payment references (P1) must not point at any client.
 
 ### Out of scope
 Auth, accounts, history across games, recommendations, choosing or rating scenarios from a library, difficulty tiers, restart and retry, multiplayer.
@@ -85,15 +85,15 @@ Auth, accounts, history across games, recommendations, choosing or rating scenar
 
 | # | Topic | Ruling (review, 2026-12-01) |
 |---|---|---|
-| P1 | Payment references on transactions | **Open.** v1 is built bland (no references) first; references are a planned addition. Research below. |
+| P1 | Payment references on transactions | **In.** Every transaction gets a payment reference, and external counterparties get generated names. KYC expected activity is an extension, out of scope. Research and safeguards below. |
 | P2 | Highlighting | Mark first appearances, and mute counterparties not active today. No strict day-over-day diff. |
 | P3 | When the game ends | A correct first SAR ends it too; a SAR on day 10 has no next day. See §2. |
-| P4 | Debrief loading | The deterministic debrief shows at once. A spinner on the tailored-feedback section only. Hard ceiling 5 minutes, then fall back. |
+| P4 | Debrief loading | The deterministic debrief shows at once. A spinner on the tailored-feedback section only. Target about 5 s, hard ceiling 10 s, then fall back. |
 | P5 | "How I could have spotted it" | An authored day-by-day walkthrough in each scenario file, in every debrief. Reviewed with the debrief text before freeze. |
 | P6 | Restart loophole | No restart, no retry. A new game is possible once the current one expires. A dev-only reset for testing. Expiry with retry periods can come back with long-term user tracking. |
 | P7 | Debrief caching | No cross-game cache. The deterministic part is rendered, never generated; the LLM result is stored on the game. |
-| P8 | Creative narration | Authored and reviewed; the LLM stays grounded. The style waits on P1. |
-| P9 | End-of-game feedback | It means the debrief. No separate feedback form, no analytics. |
+| P8 | Creative narration | Authored and reviewed; the LLM stays grounded. References are in, so narration can use the front story. |
+| P9 | End-of-game feedback | It means the debrief. An optional feedback form is an extension, out of scope. No analytics. |
 | P10 | Story briefing | A fictional syndicate. The briefing carries no signal (NFR 7). |
 | P11 | Scenario versions | A game is pinned to the scenario version it started on. |
 
@@ -117,7 +117,7 @@ What this means for the game:
 - **Real banks see counterparty names.** Our pseudonymous `Acct ••4821 @ Harbor Federal` labels are less realistic than names. The same no-signal rule applies.
 - **Real banks have expected activity from KYC.** DECISIONS.md lists it as an extension because it conflicts with "profiles carry no signal." On realism grounds it's a stronger case than references: "expected turnover £5k/month, UK only" against Hartree's €2.5M payment is exactly how real alerts get reviewed.
 
-If we add references:
+Safeguards for references:
 - **Every row gets one,** launderer included, from the same generator style, so "no reference" never marks anything.
 - **The launderer's references are plausible on their face** for the front (e.g. lesson block bookings, a "vehicle purchase" for a driving school's new car). The tell stays the pattern plus the mismatch with the business, not the wording.
 - **A baseline guards against leaks:** add "most unusual references" to the heuristic baselines. If it wins on the first SAR, the references are a giveaway.
