@@ -21,7 +21,7 @@ Two modes:
 | **SAR** | Suspicious Activity Report. In this game, filing a SAR means "I think this client is the launderer." It's the player's only accusation action. |
 | **Launderer** | The one client whose activity includes laundering. |
 | **Decoy** | An innocent client designed to trigger a common *misconception* about red flags (see §4.2). |
-| **Cash-out** | The day the launderer's scheme completes and the money is gone. A correct SAR filed after this is too late. |
+| **Cash-out** | The day the launderer's scheme completes and the money is gone. The game ends that morning if the launderer hasn't been caught. |
 | **AMLworld / HI-Small** | A public synthetic transaction dataset from IBM ("Realistic Synthetic Financial Transactions for Anti-Money Laundering Models", Altman et al., 2023). It's on Kaggle as *IBM Transactions for Anti Money Laundering (AML)*. HI-Small is the small, high-illicit-ratio variant. Every transaction has a ground-truth `Is Laundering` label. |
 
 ## 3. Phase 1: Single-player mode
@@ -60,16 +60,16 @@ The game moves **one day at a time**. There's no real-time clock, because no dec
 - At most 1 SAR per day, filed at end of day. **No SAR on day 1**: the first SAR can be filed at the end of day 2, because one day of activity gives nothing to compare against. A cleared client can't receive a SAR.
 - **"Why do you suspect them?"** is an optional free-text box. The answer is saved with the SAR and **not used until the debrief** (§3.6). Nothing during the game responds to it.
 - The result arrives **the next morning**, and it's binary:
-  - **Launderer, before cash-out** → WIN. Go to debrief.
-  - **Launderer, after cash-out** → "Too late: the funds are already gone." LOSS. Go to debrief.
+  - **Launderer** → WIN. Go to debrief. (A SAR can't be late: the game ends at cash-out, §3.5.)
   - **Innocent** → client is marked cleared; SARs remaining −1. If none remain → LOSS. Go to debrief.
+  - **Innocent, filed on the last day (*k* − 1)** → LOSS even with a SAR left: the money is gone the next morning. No extra day, no extra attempt. Acting earlier is the whole incentive.
 - Wrong SARs give no extra information during the game: the player learns only that it was wrong, not why. The explanation comes in the debrief.
 
 ### 3.5 Cash-out (timing pressure)
 
 - Every scenario has a hidden **cash-out day *k***, tied to the data: by default, the day of the launderer's final laundering transaction in the pattern. It's revealed in the debrief, with the transaction that marks it.
-- The game keeps running until day N, but a correct SAR filed on day *k* or later counts as a loss (the latest winning SAR is the evening of day *k* − 1).
-- The player is told that cash-out exists, **as a general rule only**: "the launderer will cash out at some point, so catch them as early as you can." Nothing more: no day, no hint, and no countdown.
+- *k* is the only timing number; there's no separate game length. The player plays days 1 to *k* − 1. If the launderer hasn't been caught, the game ends on the morning of day *k*: "the money's gone." Day *k*'s transactions (including the final laundering transaction) are shown only in the debrief. The latest winning SAR is the evening of day *k* − 1.
+- The player is told that cash-out exists, **as a general rule only**: "the launderer will cash out at some point, so catch them as early as you can." Nothing more: no day, no hint, and no countdown. **The UI never shows the total number of days** ("Day 5", never "Day 5 of 7"), because that would reveal *k*.
 - Scenario requirement: there must be enough signal to make a well-reasoned SAR **by day *k* − 1** (see §4.2).
 
 ### 3.6 Debrief (end of game, win or lose)
@@ -106,12 +106,12 @@ End on a sample transaction with a callout of each field, and point to the info 
 ### 3.8 Rules summary (canonical)
 
 1. 6 clients, exactly 1 launderer.
-2. The scenario runs N days, advanced one day at a time by the player.
+2. The game advances one day at a time, by the player, until it ends (rule 7).
 3. You see only transactions where at least one side is an account at your bank.
 4. 2 SARs per game, at most 1 per day, filed at end of day from day 2 onward, result the next morning.
-5. A correct SAR wins only if it's filed by day *k* − 1, the evening before the cash-out day *k*.
+5. The launderer cashes out on day *k*, which is hidden. The last day you can file a SAR is *k* − 1, the evening before.
 6. All transactions are legal and go through. You can't block or deny anything.
-7. The game ends on a correct SAR (win, or loss if late), when SARs run out, or after day N.
+7. The game ends on a correct SAR (win), when SARs run out (loss), when the player gives up (loss), or on the morning of day *k* (loss: the money's gone).
 
 ## 4. Scenario data: from AMLworld to a playable case
 
@@ -148,7 +148,7 @@ Each scenario file needs:
 - every transaction, with all dataset columns plus the ground-truth label
 - external counterparty names
 - a payment reference for every transaction
-- N and the cash-out day *k*
+- the cash-out day *k*
 - the launderer
 - the typology and its explanation, plus the hidden hops for the debrief graph
 - each decoy's misconception and its explanation
@@ -198,7 +198,7 @@ The bar is first-SAR accuracy. The second SAR is a safety net, not the main path
 
 1. **Tech spike** (§4.1): data findings plus visualizations. *Checkpoint: review.*
 2. **Scenario drafting** (§4.2–4.3): 3 scenarios, reviewed, frozen, passing scenario lint and heuristic baselines.
-3. **Design:** architecture, data flow, and an end-to-end walkthrough of one scenario with edge cases (refresh mid-game, SAR on the cash-out day, ending every day without filing). *Checkpoint: design review.*
+3. **Design:** architecture, data flow, and an end-to-end walkthrough of one scenario with edge cases (refresh mid-game, a SAR on the last day, ending every day without filing). *Checkpoint: design review.*
 4. **Implementation:** one scenario playable end to end (intro → days → SAR → debrief), then the other two.
 5. **Testing:** unit tests, scenario lint, heuristic baselines, AI agent eval, and manual playtests on a phone.
 

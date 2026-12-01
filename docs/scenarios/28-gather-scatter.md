@@ -136,6 +136,7 @@ Short asides the info tab can carry, none of them hints about this scenario's an
 - **Employee ownership:** in the John Lewis model, the staff own the business through a trust and share the profits.
 
 ## Open items for review
-- The debrief text (before freeze).
+- The debrief text (before freeze). Play now ends after day 7 (the single-deadline ruling), so the C decoy's "every day from day 1 to day 10" needs to become day 7, and every claim should only cite days 1–7 except the cash-out itself.
+- Payment references and counterparty names for every transaction (ruled in; authored before freeze).
 - F: a cover story for the large cash payments out.
 - Account open dates: generate them deterministically between 2009 and 2021, with the launderer neither newest nor oldest. Note: a football club and a department store are plausibly much older than 2009, but these are account open dates, not founding dates.

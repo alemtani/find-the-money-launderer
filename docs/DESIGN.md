@@ -11,7 +11,7 @@ Where this draft differs from the PRD or DECISIONS.md, it says so in §5. Ruling
 
 ## 2. The player journey, illustrated with scenario 28
 
-Six clients at UK Bank #29: **A** The Primrose Tea Rooms, **B** The Wheatsheaf (pub), **C** Ashworths (department store), **D** J. Hartree School of Motoring (the launderer, hidden), **E** Brackenmoor Athletic FC, **F** Wattlebird Travel. N = 10 days, hidden cash-out day k = 8.
+Six clients at UK Bank #29 (days are shown as "Day *d*", never "of 7"): **A** The Primrose Tea Rooms, **B** The Wheatsheaf (pub), **C** Ashworths (department store), **D** J. Hartree School of Motoring (the launderer, hidden), **E** Brackenmoor Athletic FC, **F** Wattlebird Travel. N = 10 days, hidden cash-out day k = 8.
 
 | # | Step | What the player sees and does | Scenario 28 example |
 |---|---|---|---|
@@ -21,7 +21,7 @@ Six clients at UK Bank #29: **A** The Primrose Tea Rooms, **B** The Wheatsheaf (
 | 4 | **Days 3–5** | Same. | Day 4: Hartree starts paying out to new recipients in EUR, USD, CAD and CNY. Day 5: Hartree pays out €2.5M, **and** Brackenmoor receives 42 one-off transfers from 22 banks (£2.4M). That's the trap. |
 | 5 | **File a SAR** | Pick a client from a dropdown and optionally say why. Confirm. The day ends and the next day loads. | End of day 5: SAR on Brackenmoor, reason "42 new senders in one day, looks like fan-in." |
 | 6 | **Wrong SAR** | Next morning: a red banner says the client isn't the launderer. 1 SAR left. Their tab stays visible but faded and marked *Cleared*, and they leave the SAR dropdown. | Day 6: "Brackenmoor Athletic FC is clean. 1 SAR left." |
-| 7 | **Game ends** | No next day. A verdict screen with a short, British-flavoured line, then the debrief. | End of day 6: SAR on Hartree, reason "strangers paying in once, then money going abroad." Verdict: **"Nicked."** (Filed on day 8 or later: **"Done a runner. The money left at 01:16 on day 8."**) |
+| 7 | **Game ends** | No next day. A verdict screen with a short, British-flavoured line, then the debrief. | End of day 6: SAR on Hartree, reason "strangers paying in once, then money going abroad." Verdict: **"Nicked."** (No correct SAR by the end of day 7: day 8 never comes. **"Done a runner. The money left at 01:16 on day 8."**) |
 | 8 | **Debrief** | The deterministic part shows at once; tailored feedback fills in when the LLM call returns, with a spinner on that section only (§5 P4). | Reveal Hartree and day 8. Flow graph: 12 senders → Hartree → 13 recipients. Day-by-day "when you could have noticed." Your SARs: Brackenmoor (day 5, wrong) with feedback on your fan-in reasoning: one day, and the money stayed put. Hartree (day 6, right). Decoy explanations for A, B, C, E, F. |
 | 9 | **After** | The debrief stays viewable. No retry of a case you've already finished: you know the answer. A new game is possible once this one expires (§5 P6). | |
 
@@ -29,13 +29,12 @@ Six clients at UK Bank #29: **A** The Primrose Tea Rooms, **B** The Wheatsheaf (
 
 | Trigger | Result | Verdict line (placeholder) |
 |---|---|---|
-| SAR on the launderer, filed on day ≤ k − 1 (≤ 7) | Win | "Nicked." |
-| SAR on the launderer, filed on day ≥ k (≥ 8) | Loss: too late | "Done a runner." |
-| Second SAR on an innocent client | Loss: out of SARs | "Wrong 'un, twice." |
-| End of day 10 with no correct SAR | Loss: got away | "Scot-free, and laughing." |
-| Player gives up | Loss: gave up | "Fair play for trying." |
+| SAR on the launderer (any day 2 to k − 1, here 2–7) | Caught | "Nicked." |
+| Second SAR on an innocent client | Not caught: out of SARs | "Wrong 'un, twice." |
+| End of day k − 1 (here day 7) with no correct SAR, including a wrong first SAR filed that day | Not caught: the money's gone | "Done a runner." |
+| Player gives up | Not caught: gave up | "Fair play for trying." |
 
-A correct **first** SAR also ends the game, and a SAR filed on day 10 resolves without a "next day." The game keeps running past day 7 even though a win is no longer possible. That's intended: k stays hidden.
+A correct **first** SAR also ends the game. The game never goes past day k − 1, and *k* is the only timing number (no separate game length). There's no "too late": a SAR can only be filed while a win is still possible.
 
 ## 3. Requirements
 
@@ -70,9 +69,9 @@ Auth, accounts, history across games, recommendations, choosing or rating scenar
 | Same game open in two tabs | Each action carries the day it was taken on. A stale action is rejected ("this game moved on in another tab") instead of filing a second SAR or skipping a day. |
 | Double click on "End day" or "File SAR" | Same mechanism; only the first counts. |
 | SAR on day 1, on a cleared client, or on an unknown client | Not offered in the UI and rejected by the server. |
-| SAR on the launderer on day 8 (= k) | Too late, loss. |
-| SAR on day 10 | Resolves straight to the verdict. |
-| Ending every day without filing | After day 10: "got away," debrief. |
+| Wrong first SAR on the last day (day 7) | Not caught: the money's gone the next morning. No extra day or attempt. |
+| Ending every day without filing | After day 7: "the money's gone," debrief. |
+| Counting the days to guess the deadline | No total is ever shown, and scenarios have different *k* (28 and 183: 8, 211: 9). |
 | Wants to start over (mid-game or after the debrief) | Not offered. Give up instead; a new game is possible once this one expires (§5 P6). Clearing cookies also starts fresh; that's accepted without auth. |
 | Developer testing | A dev-only reset, switched on by config and never in production, discards the current game. |
 | LLM call fails or times out | The deterministic debrief shows anyway, with "tailored feedback unavailable" and a retry. |
@@ -87,7 +86,7 @@ Auth, accounts, history across games, recommendations, choosing or rating scenar
 |---|---|---|
 | P1 | Payment references on transactions | **In.** Every transaction gets a payment reference, and external counterparties get generated names. KYC expected activity is an extension, out of scope. Research and safeguards below. |
 | P2 | Highlighting | Mark first appearances, and mute counterparties not active today. No strict day-over-day diff. |
-| P3 | When the game ends | A correct first SAR ends it too; a SAR on day 10 has no next day. See §2. |
+| P3 | When the game ends | A correct first SAR ends it too. *k* is the only timing number: play ends after day k − 1, a wrong SAR that day loses, no total days shown. See §2. |
 | P4 | Debrief loading | The deterministic debrief shows at once. A spinner on the tailored-feedback section only. Target about 5 s, hard ceiling 10 s, then fall back. |
 | P5 | "How I could have spotted it" | An authored day-by-day walkthrough in each scenario file, in every debrief. Reviewed with the debrief text before freeze. |
 | P6 | Restart loophole | No restart, no retry. A new game is possible once the current one expires. A dev-only reset for testing. Expiry with retry periods can come back with long-term user tracking. |
@@ -124,11 +123,45 @@ Safeguards for references:
 - **AMLworld has no references,** so they're authored per scenario (templates by client category, counterparty role and format), reviewed like the debrief text.
 - **Architecture impact:** none beyond an optional reference (and counterparty name) field on each transaction in the scenario file.
 
-## 6. What the architecture must satisfy (for the next round)
+## 6. Architecture
 
-Not decided yet. These are the constraints it has to meet:
+### 6.1 Game state machine (agreed in review)
+
+A finite state machine whose states carry data. Two states:
+
+```rust
+enum Game {
+    Playing { day: u8, sars: Vec<Sar> },                 // day 1 is just Playing { day: 1, .. }
+    Ended   { outcome: Outcome, sars: Vec<Sar>, last_day: u8 },
+}
+enum Action  { EndDay, FileSar { client: ClientId, reason: Option<String> }, GiveUp }
+enum Outcome { Caught, OutOfSars, MoneyGone, GaveUp }
+
+fn apply(game: &Game, action: Action, scenario: &Scenario) -> Result<Game, Rejected>
+```
+
+- **The launderer and k live in the scenario, not the state.** The state is only what the player did, so it can be stored, logged and replayed without holding hidden information.
+- **No "first day" or "intro" state.** "No SAR on day 1" and "no SAR on a cleared client" are checks (`day >= scenario.first_sar_day`, cleared = innocent clients in `sars`). The intro is a screen: before Start there's no game.
+- **The "wrong client" banner** needs no state of its own; it's worked out from the last SAR.
+- **The debrief's LLM feedback is a separate, concurrent machine** on an ended game: not needed → pending → ready or failed. It can't affect the game.
+
+Transitions, with scenario 28 (k = 8, last day 7):
+
+| From | Action | Checks | To |
+|---|---|---|---|
+| Playing(d) | EndDay | — | d < 7: Playing(d+1) · d = 7: Ended(MoneyGone) |
+| Playing(d) | FileSar(c) | d ≥ 2, c is a client, c not cleared | |
+| | | c = Hartree | Ended(Caught) |
+| | | c innocent, now 2 SARs | Ended(OutOfSars) |
+| | | c innocent, 1 SAR, d < 7 | Playing(d+1) |
+| | | c innocent, 1 SAR, d = 7 | Ended(MoneyGone) |
+| Playing(d) | GiveUp | — | Ended(GaveUp) |
+| Ended | anything | — | rejected (the dev reset is outside the machine) |
+
+### 6.2 Still to design (the user proposes first)
+
+Page and endpoint layout, building each day's view, the scenario file format and extraction, storage, the debrief LLM call, and writing references and names. Constraints:
 - Authoritative game state on the server. The browser gets rendered views of visible data only (axum + htmx).
-- A small, explicit set of game states and legal actions per state: intro, playing (day d, SARs left, cleared clients), resolving the debrief, finished.
 - **Game state vs. view state:** the open tab, slider position and open dialogs are view state. They belong in the URL or the browser, not in the game.
 - Durable per-game storage that survives restarts.
 - Easy to replay a game from its recorded actions. That gives resume, tests, the agent eval harness and, later, anonymized play data from the same thing.

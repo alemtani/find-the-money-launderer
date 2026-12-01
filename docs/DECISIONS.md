@@ -34,8 +34,8 @@ These are defaults assumed where the PRD was silent or ambiguous, plus rulings m
 ## Time
 
 - **Default.** One game day is one calendar day of dataset timestamps, and weekends count.
-- **Ruled.** N = 10, using dataset days Sep 1–10. Days 11–18 are a sparse tail where most transactions are laundering. Each scenario's cash-out day satisfies k ≤ 10.
-- **Ruled.** No real calendar dates in the UI. Show "Day 1"–"Day 10" plus the time of day. The year and month of the dataset don't matter to play.
+- **Ruled.** Scenarios use at most dataset days Sep 1–10. Days 11–18 are a sparse tail where most transactions are laundering. Each scenario's cash-out day satisfies k ≤ 10. There's no separate game length N any more: a game plays days 1 to *k* − 1 (see SAR and cash-out timing).
+- **Ruled.** No real calendar dates in the UI. Show "Day *d*" plus the time of day, never the total number of days. The year and month of the dataset don't matter to play.
 
 ## Amounts and currency
 
@@ -66,6 +66,9 @@ These are defaults assumed where the PRD was silent or ambiguous, plus rulings m
 
 - **Ruled.** No SAR on day 1. The first SAR can be filed at the end of day 2 (one setting, `first_sar_day = 2`). On day 1 every counterparty is new, so there's nothing to compare against, and day 2 is the first day regulars can be told apart from new counterparties. Scenarios need k ≥ 3, so at least one winning SAR day exists. The day-by-day baseline check starts at day 2.
 - **Ruled (now reflected in PRD §3.5 and §3.8 rule 5).** Cash-out happens on day *k*. A SAR is filed at the end of a day, and its result arrives the next morning. A SAR on the launderer **wins only if it's filed on day ≤ *k* − 1**. A SAR filed on day *k* or later is "too late." The latest winning SAR is the evening before cash-out. This matches §4.2's requirement for enough signal by day *k* − 1.
+- **Ruled (now reflected in PRD §3.4, §3.5 and §3.8; replaces "too late").** *k* is the only timing number. The game plays days 1 to *k* − 1 and, if the launderer is still free, ends on the morning of day *k*: "the money's gone." Days *k* and later are never played; day *k*'s final laundering transaction appears in the debrief. A SAR can't be late, so the outcomes are caught or not caught (ran out of time, ran out of SARs, gave up).
+- **Ruled.** A wrong SAR on the last day (*k* − 1) loses, even with a SAR left. No extra day, no same-night retry. Acting earlier is the incentive.
+- **Ruled.** The UI never shows the total number of days. "Day 5", never "Day 5 of 7": a visible total would reveal *k*.
 
 ## Tooling
 
