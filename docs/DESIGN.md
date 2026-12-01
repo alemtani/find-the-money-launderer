@@ -1,6 +1,6 @@
 # Design (PRD §10 step 3): single player
 
-**Status:** draft 2, for the design-review checkpoint. The game state machine, the stack (Rust JSON API + React app) and idempotent actions are agreed. This draft adds scenario selection, player identity and authorization, and the debrief prompt. Open items are in §8. Everything is built around scenario 28 (`docs/scenarios/28-gather-scatter.md`). Phase 2 (multiplayer) is out of scope.
+**Status:** draft 3, for the design-review checkpoint. The game state machine, the stack (Rust JSON API + React app) and idempotent actions are agreed. Draft 2 added scenario selection, player identity and authorization, and the debrief prompt. Draft 3 keeps the repository public and moves the answer key out of it, and disguises the source data (§5.3, §7). Open items are in §8. Everything is built around scenario 28 (`docs/scenarios/28-gather-scatter.md`). Phase 2 (multiplayer) is out of scope.
 
 This file holds the decided design. Rejected options appear only in §9, and only where they were viable choices with real trade-offs. Rulings are also recorded in DECISIONS.md.
 
@@ -11,7 +11,7 @@ This file holds the decided design. Rejected options appear only in §9, and onl
 
 ## 2. The player journey, illustrated with scenario 28
 
-Six clients at UK Bank #29 (days are shown as "Day *d*", never "of 7"): **A** The Primrose Tea Rooms, **B** The Wheatsheaf (pub), **C** Ashworths (department store), **D** J. Hartree School of Motoring (the launderer, hidden), **E** Brackenmoor Athletic FC, **F** Wattlebird Travel. Hidden cash-out day k = 8, so play runs days 1–7.
+Six clients at UK Bank #29, the dataset's name; the shipped game shows a generated bank name instead (§5.3). Days are shown as "Day *d*", never "of 7". Clients: **A** The Primrose Tea Rooms, **B** The Wheatsheaf (pub), **C** Ashworths (department store), **D** J. Hartree School of Motoring (the launderer, hidden), **E** Brackenmoor Athletic FC, **F** Wattlebird Travel. Hidden cash-out day k = 8, so play runs days 1–7.
 
 | # | Step | What the player sees and does | Scenario 28 example |
 |---|---|---|---|
@@ -37,7 +37,7 @@ Six clients at UK Bank #29 (days are shown as "Day *d*", never "of 7"): **A** Th
 
 *k* is the only timing number; there's no separate game length and no "too late." A SAR can only be filed while a win is still possible.
 
-**Why a correct SAR on the last day still wins.** A SAR takes effect when it's filed, at the end of the day, and the player only hears the result the next morning. Cash-out is the launderer's final laundering transaction, which happens during day *k*. So a SAR filed at the end of day k − 1 always lands first, whatever time the cash-out is on day *k*. In scenario 28 the last payment was due out at 01:16 on day 8: a SAR at the end of day 7 caught Hartree with about an hour to spare. The verdict screen says so ("Your SAR went in at close of business on day 7. The last payment was due out at 01:16."), because the near miss is part of the lesson.
+**Why a correct SAR on the last day still wins.** A SAR takes effect when it's filed, at the end of the day, and the player only hears the result the next morning. Cash-out is the launderer's final laundering transaction, which happens during day *k*. So a SAR filed at the end of day k − 1 always lands first, whatever time the cash-out is on day *k*. In scenario 28 the last payment was due out at 01:16 on day 8 (the dataset's time; the shipped time is shifted, §5.3): a SAR at the end of day 7 caught Hartree with about an hour to spare. The verdict screen says so ("Your SAR went in at close of business on day 7. The last payment was due out at 01:16."), because the near miss is part of the lesson.
 
 ### 2.2 Verdict lines
 
@@ -119,7 +119,19 @@ What follows for the game:
 
 ### 5.2 Writing the content
 
-References, counterparty names, case titles, verdict lines, the debrief text and the walkthrough get a plain first version during implementation, then improve after the first playtests. Wording doesn't change the architecture, and scenario versioning (a game is pinned to its version) makes a content update a new version, not a migration.
+References, counterparty names, case titles, verdict lines, the debrief text and the walkthrough get a plain first version during implementation, then improve after the first playtests. Wording doesn't change the architecture, and scenario versioning (a game is pinned to its version) makes a content update a new version, not a migration. Shipped content is authored in the private scenario repository (§7).
+
+### 5.3 Disguising the source data
+
+The dataset is public with its labels, so the game shouldn't make a lookup trivial. The extractor (`crates/extract`) applies three transformations, all deterministic from a per-scenario seed kept with the scenario's private config:
+
+- **Bank names:** every bank, ours and every counterparty's, gets a generated name that fits its country ("UK Bank #29" → an invented British-sounding bank). The same dataset bank always maps to the same name within a scenario. Dataset bank IDs never appear. One generator for every bank, so no name stands out.
+- **Account numbers:** every account gets a generated number in its country's style (a sort code and account number in the UK, an IBAN-like number in Germany, a branch and account number in Japan). Dataset account IDs never appear.
+- **Timestamps:** one monotone time-of-day warp per scenario, applied to every transaction: a piecewise-linear map of the 24-hour day with randomly moved knots (each moved by at most ±90 minutes, a default). Because it's one increasing map shared by all days, it keeps every transaction on its day, keeps the order of all transactions, and keeps regularity (a payment at the same time every day still is). Times change, so a timestamp can't be searched for. The cash-out time shown in the verdict and debrief is the warped one.
+
+Kept as they are: amounts, currencies and payment formats (PRD: raw amounts). That means a determined player can still match amounts against the public dataset. Accepted: there's no leaderboard, and a cheater only cheats themselves.
+
+Tests: the warp keeps day membership and order on every scenario; the bank and account maps are one-to-one; no dataset bank name or account ID appears in a scenario file (scenario lint).
 
 ## 6. Architecture
 
@@ -248,7 +260,7 @@ What `GET /games/{id}` and every action return. It's the whole visible state eac
 ### 6.6 Storage (SQLite)
 
 - `players`: ID, token hash, created, last seen.
-- `scenario_versions`: scenario ID, version, content hash, loaded at. The server loads scenario files at startup (§7) and records each version here so games can pin to it.
+- `scenario_versions`: scenario ID, version, content hash, loaded at. The server loads scenario files from `SCENARIOS_DIR` at startup (§7) and records each version here so games can pin to it. A game whose version is no longer deployed still replays: the content hash catches a mismatch, and old versions stay in the private repository and the deployed directory.
 - `games`: ID, player, scenario ID and version, created, last action time. Unique on (player, scenario).
 - `actions`: game, sequence number (the version), idempotency key (unique per game), the action, the stored response, time. The state is `apply` replayed over these.
 - `debriefs`: game, feedback status, attempts, the LLM output, error, time.
@@ -355,26 +367,34 @@ Output schema (`output_config.format`):
 ```
 crates/scenario   scenario types, loading, lint
 crates/game       state machine, visibility, totals (pure; most unit tests)
-crates/extract    CLI: data/raw → scenario files
+crates/extract    CLI: data/raw + private config → scenario files (disguise, §5.3)
 crates/server     axum JSON API, SQLite, players and authorization, debrief call
 crates/eval       agent eval harness (later)
 web/              React + TypeScript app
-scenarios/        frozen scenario files, versioned (but see §7)
+fixtures/         hand-written fixture scenario for tests and CI
 ```
+
+Real scenario files live in the private scenario repository (§7), not here.
 
 ## 7. Scenario data and the answer key
 
-The worry: someone reads the answers on GitHub. Two facts shape the answer.
+**This repository stays public.** It's open source so that, if telemetry is ever added, anyone can read exactly what is collected from their sessions. So the answer key can't live in it.
 
-1. **Where the answers are matters, not whether they're in files or a database.** This repository is public today, and `docs/scenarios/28-gather-scatter.md` already names the launderer, *k* and every decoy's explanation, in the git history too. A database doesn't help if its seed data sits in the same public repository.
-2. **The dataset itself is public, labels included.** Every amount and timestamp the game shows is exact (PRD: raw amounts), so a determined player can look a transaction up in the public HI-Small CSV and read its `Is Laundering` column. Single-player cheating can't be fully prevented without perturbing the data. In v1 that's acceptable: there's no leaderboard, so a cheater only cheats themselves. It starts to matter with ratings or scores (§10). Multiplayer is unaffected, since its transactions are generated by players.
+**Scenario files live in a separate private repository** (e.g. `find-the-money-launderer-scenarios`) and reach the server as deployment configuration:
 
-**Recommendation:** keep scenario files as the source of truth (reviewed in pull requests, linted in CI, versioned, and pinned by games), and keep them out of public view by **making this repository private**. That also settles whether the Kaggle licence allows publishing dataset slices. The alternative, keeping the code public and moving scenario files and drafts to a separate private repository, works for new scenarios but not for scenario 28, whose answer is already in the public history. Either way the server loads the files at startup and records versions in SQLite (§6.6); the database is where games live, not where scenarios are authored. Repository visibility is your call.
+- The server reads scenarios from the directory named by the `SCENARIOS_DIR` environment variable. At deploy, that directory is filled from the private repository (its access key is a deployment secret). The server loads every file at startup and records each version in SQLite (§6.6); games pin to a version.
+- The files themselves don't go into an environment variable or a secret value: a scenario file is a few hundred KB, above typical limits (about 64 KB in managed secret stores, about 128 KB per environment variable on Linux). The variable points at the files instead.
+- The private repository holds the scenario files, each scenario's extractor config (dataset picks and the disguise seed, §5.3) and the authored drafts. Its CI runs scenario lint and the heuristic baselines with the public crates. Changes are still reviewed in pull requests.
+- **The public repository ships a fixture scenario** written by hand, not taken from the dataset, so tests, CI and contributors can run the whole game without the private files.
+- **Already public, left alone:** the git history and the current `docs/scenarios/` drafts give away scenario 28 to anyone who digs. The drafts move to the private repository when it exists; the history stays. Anyone who goes that far is only spoiling their own game.
+- **The dataset can always be traced** through amounts (§5.3). Same answer.
+
+**Licence and credit.** HI-Small is published on Kaggle under the Community Data License Agreement – Sharing 1.0 (CDLA-Sharing-1.0). It allows using and sharing the data, including modified data, provided the licence terms travel with it and no further restrictions are added. The game serves parts of the data to players, so it credits IBM's AMLworld dataset (Altman et al., NeurIPS 2023) and links the licence on an About screen in the app and in the README. Keeping the full scenario files unpublished is allowed: the licence doesn't oblige publishing. (A plain reading of the licence, not legal advice.)
 
 ## 8. Still open
 
-- **Repository visibility** (§7). Your decision.
-- **Scenario file format:** JSON per version (e.g. `scenarios/28/v1.json`) with the contents in PRD §4.3, plus references, counterparty names, verdict lines and the walkthrough. Details are settled with the extraction code.
+- **Scenario file format:** JSON per version (e.g. `28/v1.json` in the private repository) with the contents in PRD §4.3, plus references, counterparty names, verdict lines and the walkthrough. Details are settled with the extraction code.
+- **Generators for bank names and account numbers** per country, and the warp's limits, checked against the scenarios so business-hours payments stay plausible.
 - **Rate-limit numbers** for player creation and game starts.
 - **Feedback eval** (step 5): a dozen sample SAR histories per scenario, graded for grounding and usefulness, to tune effort and the prompt.
 
@@ -386,7 +406,10 @@ The worry: someone reads the answers on GitHub. Two facts shape the answer.
 | Postgres | Scales out; richer queries for future play data | A database server to run for a tiny workload | SQLite now. The storage layer is small enough to move later. |
 | Real accounts and sign-in now | Cross-device games, real no-replay rule | Sign-up friction for a short game; PRD keeps accounts out of v1 | Anonymous player tokens, upgradeable to accounts (§6.3) |
 | Random scenario at start | Simplest; no list to design | Can't choose or come back to a case; a replay rule per random draw is awkward | Case list (§2) |
-| Scenarios authored in the database | Answers out of the code | Loses review in pull requests and CI lint; doesn't fix the leak (§7) | Files, kept private |
+| Scenarios authored in the database | Answers out of the code | Loses review in pull requests and CI lint; the content still needs a reviewed source | Files in a private repository (§7) |
+| Making this repository private | Simplest way to hide the answers | No public view of the code, and so of any future telemetry | Public code, private scenario repository |
+| Scenario files encrypted in this repository (e.g. sops or age), key as a secret | One repository; files versioned with the code | Diffs are unreadable in review; contributors can't run real scenarios anyway | Private repository |
+| Per-transaction random time jitter | Simple | Breaks order within a day and same-time-every-day regularity | One monotone warp per scenario (§5.3) |
 | Streaming the feedback text as it's written | Feels faster | Can't validate the JSON or the grounding before showing it | Structured output, shown whole when it passes the checks |
 
 ## 10. Future extensions

@@ -8,7 +8,7 @@ A browser game for practicing anti-money-laundering (AML) detection. In single p
 1. Tech spike (§4.1): data findings and visualizations → `spike/FINDINGS.md`. **Checkpoint: review.** Done.
 2. Scenario drafting (§4.2–4.3): 3 scenarios, reviewed, frozen, passing lint and heuristic baselines. Essentially done.
    Start from `spike/FINDINGS.md` and `docs/DECISIONS.md`. Picks (ruled): fan-in 183, fan-out 211, gather-scatter 28. Drafts: `docs/scenarios/`, data export: `spike/scenario_drafts.py`. **Scenario 28 goes first**: review, freeze, then design and build it end to end. 183 and 211 are reviewed later. 28's profiles are agreed; its debrief text is reviewed before freeze (DECISIONS.md).
-3. Design: architecture, data flow, and an end-to-end walkthrough with edge cases. **Checkpoint: design review.** ← **CURRENT STEP** (designed around scenario 28). `docs/DESIGN.md` draft 2: journey, edge cases, state machine, stack (Rust JSON API + React app), case selection, player authorization, API and debrief prompt. In checkpoint review; open items in its §8.
+3. Design: architecture, data flow, and an end-to-end walkthrough with edge cases. **Checkpoint: design review.** ← **CURRENT STEP** (designed around scenario 28). `docs/DESIGN.md` draft 3: journey, edge cases, state machine, stack (Rust JSON API + React app), case selection, player authorization, API, debrief prompt, data disguise and the private scenario repository. In checkpoint review; open items in its §8.
 4. Implementation: one scenario end to end, then the other two.
 5. Testing: unit tests, scenario lint, heuristic baselines, AI agent eval, and phone playtests.
 
@@ -18,6 +18,7 @@ Phase 2 (multiplayer) is context only. Don't build it.
 
 - Rust for everything authoritative: game logic, hidden information, scenario extraction and the axum JSON API. TypeScript (React) only for the browser app in `web/`, which displays and never decides. Python only in `spike/`, for throwaway analysis.
 - Never commit `data/` (it's gitignored). Never commit secrets (`.env`, `kaggle.json`).
+- Never commit real scenario files, their extractor config or the disguise seed to this public repository. They belong in the private scenario repository (DESIGN.md §7). Tests use the hand-written fixture.
 - Hidden information never reaches the browser before the debrief: the launderer, the `Is Laundering` labels, the cash-out day, and future days' transactions.
 - The only LLM call in the product is the end-of-game debrief. No LLM use during gameplay.
 - Architecture is proposed and agreed in the design review, not decided unilaterally.
