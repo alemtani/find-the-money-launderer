@@ -159,8 +159,8 @@ Swap dataset IDs for readable fake names, generated deterministically. Names mus
 
 ## 5. Technical requirements
 
-- **Language:** Rust for anything that serves the game, including scenario extraction (dataset → scenario files). **Python is fine for throwaway analysis and visualization notebooks**, i.e. anything that isn't part of the core product.
-- **Web:** axum + htmx, mobile-friendly. Single player can be plain request/response. axum supports SSE and WebSockets natively, and htmx has extensions for both, which leaves room for multiplayer rooms later.
+- **Language:** Rust for everything authoritative: game logic, hidden information, scenario extraction (dataset → scenario files) and the API. **TypeScript only for the browser app, which displays and never decides.** **Python is fine for throwaway analysis and visualization notebooks**, i.e. anything that isn't part of the core product.
+- **Web:** an axum JSON API and a mobile-first TypeScript (React) browser app that holds the days already released and draws them locally. The north star is an app-store mobile app (out of scope now), wrapping the same app or reusing the same API. axum supports SSE and WebSockets natively for multiplayer later. Details: `docs/DESIGN.md` §6.
 - **LLM:** the Claude API is used only for the end-of-game debrief call (§3.6). The API key stays on the server.
 - **Hidden information stays on the server.** The browser never receives the launderer's identity, laundering labels, the cash-out day, or future days' transactions before the debrief.
 - **Durable sessions:** a game in progress survives a page refresh and a server restart. No auth.
@@ -222,5 +222,5 @@ The bar is first-SAR accuracy. The second SAR is a safety net, not the main path
 
 **Stack**
 - axum: https://github.com/tokio-rs/axum
-- htmx: https://htmx.org (SSE and WebSocket extensions are on the same site, for later multiplayer)
+- React: https://react.dev · Vite: https://vite.dev · Capacitor (web app → app stores): https://capacitorjs.com
 - Claude API (debrief call and the agent eval harness): https://docs.claude.com

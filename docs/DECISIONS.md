@@ -105,3 +105,12 @@ These are defaults assumed where the PRD was silent or ambiguous, plus rulings m
 - **Ruled.** The story briefing names a fictional syndicate and, like profiles and names, carries no signal about any client.
 - **Ruled.** A game is pinned to the scenario ID and version it started on.
 - **Ruled (now reflected in PRD §3.3 and §4.3).** Every transaction shows a payment reference, and external counterparties show generated names, because a real bank sees both. This replaces the PRD's "no memos" and pseudonymous labels. References are short and unverified (no quantities, prices or invoice values), every transaction gets one in the same style, and the launderer's are plausible for its front. AMLworld has none, so they're authored per scenario and reviewed before freeze. A references-based heuristic baseline guards against leaks (to be defined). Research: DESIGN.md §5 P1.
+
+## Architecture (design step 3)
+
+- **Ruled.** The north star is an app-store mobile app (out of scope now). So the server speaks JSON, not HTML, and still releases each day: an app bundle is as inspectable as a browser.
+- **Ruled (now reflected in PRD §5 and CLAUDE.md).** Stack: Rust for everything authoritative (game logic, hidden information, extraction, an axum JSON API) with SQLite storage; a TypeScript React + Vite browser app that holds released days and draws them locally, later wrapped with Capacitor. Replaces axum + htmx: an instant slider and swipe need released days in the browser, and htmx's HTML responses can't serve a native app.
+- **Ruled.** The browser only displays; Rust decides. Rust computes visibility, first-appearance days, daily totals and the state machine; the browser does slider filtering, grouping and layout.
+- **Ruled.** Every action requires `If-Match` (the game version: number of actions applied) and an `Idempotency-Key`. A seen key returns its stored response; a stale version gets `412` with the current view. The game token travels as `Authorization: Bearer`, never in the URL. The API is versioned under `/api/v1/`.
+- **Default.** Every response carries the whole visible view, no partial updates. The counterparty graph is plain SVG with its own layered layout, no graph library.
+

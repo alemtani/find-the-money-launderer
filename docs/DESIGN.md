@@ -63,16 +63,16 @@ Auth, accounts, history across games, recommendations, choosing or rating scenar
 
 | Case | Behaviour |
 |---|---|
-| Refresh, quit and come back | Resume the same screen (game ID in a cookie). |
+| Refresh, quit and come back | Resume the same screen (game token kept on the device, §6.3). |
 | Server restarts mid-game | Resume. Games are in durable storage. |
-| Cookie cleared, or a different device | The game is lost; start a new one. Accepted without auth. (Possible: a "resume link" with the game ID.) |
-| Same game open in two tabs | Each action carries the day it was taken on. A stale action is rejected ("this game moved on in another tab") instead of filing a second SAR or skipping a day. |
-| Double click on "End day" or "File SAR" | Same mechanism; only the first counts. |
+| Browser storage cleared, or a different device | The game is lost; start a new one. Accepted without auth. (Possible: a "resume link" with the game ID.) |
+| Same game open in two tabs | Each action carries the game version it was taken on. A stale action is rejected ("this game moved on in another tab") instead of filing a second SAR or skipping a day (§6.3). |
+| Double click on "End day" or "File SAR" | Same mechanism, plus an idempotency key per tap; only the first counts. |
 | SAR on day 1, on a cleared client, or on an unknown client | Not offered in the UI and rejected by the server. |
 | Wrong first SAR on the last day (day 7) | Not caught: the money's gone the next morning. No extra day or attempt. |
 | Ending every day without filing | After day 7: "the money's gone," debrief. |
 | Counting the days to guess the deadline | No total is ever shown, and scenarios have different *k* (28 and 183: 8, 211: 9). |
-| Wants to start over (mid-game or after the debrief) | Not offered. Give up instead; a new game is possible once this one expires (§5 P6). Clearing cookies also starts fresh; that's accepted without auth. |
+| Wants to start over (mid-game or after the debrief) | Not offered. Give up instead; a new game is possible once this one expires (§5 P6). Clearing browser storage also starts fresh; that's accepted without auth. |
 | Developer testing | A dev-only reset, switched on by config and never in production, discards the current game. |
 | LLM call fails or times out | The deterministic debrief shows anyway, with "tailored feedback unavailable" and a retry. |
 | Refresh while feedback is generating | No second call; the page picks up the same pending result. |
@@ -158,10 +158,115 @@ Transitions, with scenario 28 (k = 8, last day 7):
 | Playing(d) | GiveUp | — | Ended(GaveUp) |
 | Ended | anything | — | rejected (the dev reset is outside the machine) |
 
-### 6.2 Still to design (the user proposes first)
+### 6.2 Stack and shape (agreed in review)
 
-Page and endpoint layout, building each day's view, the scenario file format and extraction, storage, the debrief LLM call, and writing references and names. Constraints:
-- Authoritative game state on the server. The browser gets rendered views of visible data only (axum + htmx).
-- **Game state vs. view state:** the open tab, slider position and open dialogs are view state. They belong in the URL or the browser, not in the game.
+**North star:** an app-store mobile app (out of scope now). Two consequences: the server speaks **JSON**, not HTML, so a future app reuses it; and the server still releases each day, because an app bundle is as inspectable as a browser (no offline play, and hidden information stays on the server).
+
+**Interactivity:** scrubbing the slider and swiping between days must feel instant. Days 1..*d* are no longer hidden once released, so the browser holds all of them and redraws locally with no network round trip.
+
+| Layer | Choice | Why |
+|---|---|---|
+| Authoritative core | Rust: `scenario`, `game`, `extract`, `server` (axum JSON API), later `eval` | Hidden information, rules and extraction in one tested place. |
+| Storage | SQLite, one file | Durable across restarts, no database server, enough for this scale. |
+| Browser app | TypeScript, React + Vite, installable as a web app | Most mature tooling for charts, SVG and gestures. Later wrapped with Capacitor for the app stores. |
+| Counterparty graph | Plain SVG, own layered layout | The PRD fixes the layout (senders left, recipients right, both ways underneath); no graph library needed, and it ports to an app. |
+
+**The browser only displays; Rust decides.** Rust computes everything the PRD says is tested (visibility, first-appearance day per counterparty, daily money in, money out and net flow, the state machine). The browser does presentation only: slider filtering, grouping rows, layout. The agent eval harness uses the same API, so it sees exactly what a player sees.
+
+```
+Rust (authoritative)                          Browser (displays only)
+────────────────────────────────────         ─────────────────────────────
+extract  CLI: data/raw → scenario files        React + TS app
+scenario types, loading, lint                  · tabs, slider, swipe
+game     state machine, visibility, totals     · graph, charts, tables
+server   axum JSON API + SQLite   ◄── JSON ──► · holds days 1..d, draws locally
+```
+
+### 6.3 API
+
+All under `/api/v1/` (versioned: app-store clients lag behind the server).
+
+| Method and path | Does | Returns |
+|---|---|---|
+| `POST /api/v1/games` | Start a game: random scenario, pinned version | `201`, the game token and the view |
+| `GET /api/v1/game` | Read the current game (resume) | `200` view with `ETag`, or `304 Not Modified` |
+| `POST /api/v1/game/actions` | `{ "type": "end_day" }`, `{ "type": "file_sar", "client": "D", "reason": "…" }` or `{ "type": "give_up" }` | `200` new view with `ETag` |
+| `GET /api/v1/game/debrief` | The debrief, once the game has ended | `200` deterministic part plus feedback status (`not_needed`, `pending`, `ready`, `failed`) |
+| `DELETE /api/v1/game` | Dev reset; exists only when dev mode is on | `204` |
+
+**Headers**
+
+| Header | On | Purpose |
+|---|---|---|
+| `Authorization: Bearer <token>` | every game request | Identifies the game. The token is random and unguessable, kept on the device (browser storage now, secure storage in an app). It goes in a header, not the URL, so it doesn't end up in logs or history. |
+| `ETag: "v<n>"` | every view response | The game's version: the number of actions applied so far. |
+| `If-None-Match: "v<n>"` | `GET /game` | Cheap re-checks: `304` if nothing changed. |
+| `If-Match: "v<n>"` | every action | "I'm acting on version *n*." Catches a second tab or a stale screen. Missing → `428 Precondition Required`. |
+| `Idempotency-Key: <uuid>` | every action | One key per player intent, made by the browser and reused on every retry of that intent. Missing → `428`. |
+
+**How an action is handled** (in one SQLite transaction):
+1. The `Idempotency-Key` has already been seen for this game → return the stored response for it. Nothing is applied again.
+2. `If-Match` isn't the current version → `412 Precondition Failed`, with the current view, so the browser shows "this game moved on" and redraws.
+3. Otherwise run `apply`. Illegal (day 1 SAR, cleared client, ended game) → `422` with a reason, nothing stored. Legal → store the action with its key, return `200` with the new view and the new `ETag`.
+
+**Disconnects and resume**
+
+| What happened | What the player sees |
+|---|---|
+| The request never reached the server | The browser retries with the same key and version; it's applied once. |
+| The server applied it but the response was lost | The retry hits rule 1 and gets the stored response. Never a double SAR or a skipped day. |
+| The browser closed before retrying | On reopen, `GET /game` returns the true state: the action either happened or it didn't. |
+| Refresh, come back days later, server restarted | `GET /game` with the stored token rebuilds the view from the stored actions. |
+| Second tab, or a double tap | Same version for both: the first wins, the second gets `412` (or the stored response, if it's a retry of the same tap). |
+| Token lost (storage cleared, other device) | No game; start a new one. Accepted without auth. |
+
+Why a version and not the day: a wrong SAR and "End day" both move the day forward, but give up doesn't, and the version is a plain counter that changes on every action.
+
+### 6.4 The view
+
+What `GET /game` and every action return. It's the whole visible state each time (about 100 KB of JSON for days 1–7, about 15 KB compressed), so there are no partial updates to get out of sync.
+
+- **Status:** `playing` with the current day, or `ended` with the outcome. SARs filed (day, client, result, reason), SARs left, cleared clients, and the latest SAR result for the morning banner.
+- **Clients:** name, profile, accounts, one-line description.
+- **Transactions, days 1..*d* only:** every dataset column except the label, plus the payment reference, counterparty name and bank, and a USD equivalent.
+- **Facts computed by Rust:** first-appearance day per counterparty and client, daily money in, money out and net flow per client.
+- **Never included before the game ends:** the launderer, the labels, *k*, days after *d*, and the number of days left or in total (which would reveal *k*).
+
+### 6.5 Storage (SQLite)
+
+- `games`: token, scenario ID and version, created, last action time (the 7-day expiry runs off this).
+- `actions`: game, sequence number (the version), idempotency key (unique per game), the action, the stored response, time. The state is `apply` replayed over these.
+- `debriefs`: game, feedback status, the LLM output, error, time.
+
+An hourly sweep deletes games with no action in 7 days.
+
+### 6.6 Debrief
+
+- The deterministic part is rendered from (scenario version, SAR history) whenever it's asked for; it's never stored or generated.
+- When a game ends with at least one SAR reason, the server starts the LLM call in the background (one per game). The browser polls `GET /game/debrief` about once a second. The target is about 5 s; at 10 s the call is abandoned, the status becomes `failed`, and the browser offers a retry.
+- The prompt holds the scenario's ground truth and the SAR history. Reasons are capped in length and marked as player text, not instructions.
+
+### 6.7 Repository layout
+
+```
+crates/scenario   scenario types, loading, lint
+crates/game       state machine, visibility, totals (pure; most unit tests)
+crates/extract    CLI: data/raw → scenario files
+crates/server     axum JSON API, SQLite, debrief call
+crates/eval       agent eval harness (later)
+web/              React + TypeScript app
+scenarios/        frozen scenario files, versioned
+```
+
+### 6.8 Still open
+
+- **Scenario file format:** JSON per version (e.g. `scenarios/28/v1.json`) with the contents in PRD §4.3. Details are settled with the extraction code.
+- **Committing scenario files:** they contain a slice of the dataset. Check that the Kaggle licence allows sharing a subset before committing them.
+- **Writing references and counterparty names** for scenario 28, before freeze.
+- **The debrief prompt** and model choice, inside the 10 s limit.
+
+### 6.9 Constraints carried from earlier
+
+- **Game state vs. view state:** the open tab, slider position and open dialogs are view state. They live in the browser, not the game.
 - Durable per-game storage that survives restarts.
-- Easy to replay a game from its recorded actions. That gives resume, tests, the agent eval harness and, later, anonymized play data from the same thing.
+- Replaying a game from its recorded actions gives resume, tests, the agent eval harness and, later, anonymized play data from the same thing.
