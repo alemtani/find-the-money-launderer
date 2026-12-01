@@ -11,6 +11,8 @@ Two modes:
 - **Single player (Phase 1):** You're a banker with 6 clients. One is laundering money. Catch them before they cash out.
 - **Multiplayer (Phase 2):** An Among Us-style social deduction game. Friends watch each other's transactions while also running their own finances, and one of them is the launderer.
 
+**Multiplayer is the main product.** Single player is the practice mode: you're just a banker, and it's where you learn to read the data and get good before playing against friends. That's why it stays deliberately minimal. It's still built first, because multiplayer builds on it.
+
 ## 2. Glossary
 
 | Term | Meaning in this game |
