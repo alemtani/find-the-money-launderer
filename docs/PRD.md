@@ -163,7 +163,7 @@ Swap dataset IDs for readable fake names, generated deterministically. Names mus
 - **Web:** an axum JSON API and a mobile-first TypeScript (React) browser app that holds the days already released and draws them locally. The north star is an app-store mobile app (out of scope now), wrapping the same app or reusing the same API. axum supports SSE and WebSockets natively for multiplayer later. Details: `docs/DESIGN.md` §6.
 - **LLM:** the Claude API is used only for the end-of-game debrief call (§3.6). The API key stays on the server.
 - **Hidden information stays on the server.** The browser never receives the launderer's identity, laundering labels, the cash-out day, or future days' transactions before the debrief.
-- **Durable sessions:** a game in progress survives a page refresh and a server restart. No auth.
+- **Durable sessions:** a game in progress survives a page refresh and a server restart. No accounts or sign-in, but every request is authorized with an anonymous player token, and a player can only reach their own games.
 - Architecture, storage, and data flow are settled in the design review (§10, step 3) before implementation.
 
 ## 6. Testing and evals
@@ -192,7 +192,7 @@ The bar is first-SAR accuracy. The second SAR is a safety net, not the main path
 
 **In scope (Phase 1):** day-by-day single-player game, 3 curated scenarios, the 60-second explainer, the info tab (glossary plus red flags vs. traps), SAR reasons, the debrief with tailored feedback, a mobile-friendly web UI, durable sessions, and an AI agent eval harness.
 
-**Out of scope:** how crypto exchanges work (crypto transactions are shown, but there's no special mechanic for them); playing *as* the launderer in single player; a native mobile app; CDD/EDD workflows; denying or blocking transactions; user accounts, auth, progress tracking, analytics; any LLM use during gameplay (the end-of-game debrief is the only LLM call); cash-threshold reporting (CTR) and structuring, which are an extension with per-country rules; ML model training (GNN, GBDT, etc.); collecting multiplayer data.
+**Out of scope:** how crypto exchanges work (crypto transactions are shown, but there's no special mechanic for them); playing *as* the launderer in single player; a native mobile app; CDD/EDD workflows; denying or blocking transactions; user accounts and sign-in, progress tracking, analytics; any LLM use during gameplay (the end-of-game debrief is the only LLM call); cash-threshold reporting (CTR) and structuring, which are an extension with per-country rules; ML model training (GNN, GBDT, etc.); collecting multiplayer data.
 
 ## 10. Dev plan (Phase 1)
 

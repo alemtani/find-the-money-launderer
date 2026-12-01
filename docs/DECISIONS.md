@@ -52,7 +52,8 @@ These are defaults assumed where the PRD was silent or ambiguous, plus rulings m
 - A SAR propagating to other banks that deal with the client, so suspicion can be acted on without the full picture. This would make the non-hub typologies playable.
 - Per-country cash rules (the US CTR, Canada's and Australia's large-cash reports) and structuring as a typology.
 - Each client's expected activity from onboarding (KYC), which would give players a baseline to compare against. In v1 this would conflict with "profiles carry no signal." **Ruled** out of scope for v1, even though real banks have it.
-- An optional player feedback form at the end of a game (rating plus free text). **Ruled** out of scope for v1.
+- An optional player feedback form at the end of a game (rating plus free text). **Ruled** out of scope for v1. It comes back as case ratings and feedback in a case library (DESIGN.md §10).
+- KYC expected activity in-game is a strong extension, not a footnote: it's the baseline real analysts compare against (DESIGN.md §10).
 
 ## Cash (no CTR in v1)
 
@@ -94,23 +95,30 @@ These are defaults assumed where the PRD was silent or ambiguous, plus rulings m
 ## Game flow (design step 3)
 
 - **Ruled.** Highlighting marks a counterparty's first appearance and mutes counterparties not active today. No strict day-over-day diff: weekday-only payments would flash as new and gone.
-- **Ruled.** The deterministic debrief shows at once; the tailored-feedback section has a spinner until the LLM call returns. Target about 5 seconds, hard ceiling 10 seconds, then the deterministic debrief stands alone with a retry for the feedback. This bounds the feedback's length and the model choice.
+- **Ruled.** The deterministic debrief shows at once (under 1 s; no LLM involved), and a game with no SAR reasons never calls the LLM. The tailored-feedback section has a spinner until the call returns. No fixed latency ceiling, because inference time varies: a 120 s safety timeout only stops a hung call, and a failure offers a retry (at most 3 per game). This replaces the 5 s target and 10 s ceiling.
+- **Ruled.** The debrief model is Claude Opus 5.5 (`claude-opus-5-5`), with structured output and the prompt in DESIGN.md §6.7.
 - **Ruled.** Each scenario file has an authored day-by-day walkthrough ("when you could have noticed"), shown in every debrief and reviewed with the debrief text before freeze.
-- **Ruled.** No restart and no retry in v1: after a wrong SAR or a finished game you already know too much. A new game is possible once the current one expires. A dev-only reset (enabled by config, never in production) is the testing kill switch. Retry windows can return with long-term user tracking.
-- **Default.** A game expires 7 days after its last action.
+- **Ruled.** No restart and no retry in v1: after a wrong SAR or a finished game you already know too much. A dev-only reset (enabled by config, never in production) is the testing kill switch. Retry windows can return with accounts.
+- **Default (replaces "a new game once the current one expires" and the 7-day game expiry).** One game per scenario per player, kept until the player is inactive for 180 days. Starting a scenario you already have a game for returns that game.
+- **Ruled.** A correct SAR on the last day (k − 1) wins. A SAR takes effect when filed at the end of the day; the cash-out is during day *k*, so the SAR always lands first. In scenario 28 the cash-out is at 01:16 on day 8, and the verdict screen shows the near miss.
+- **Default.** Verdict lines (caught, out of SARs, money gone, gave up) are authored per scenario in the flavour of the bank's country (British for 28, German for 183, Japanese for 211), with an English gloss where needed. The rest of the UI stays English.
+- **Ruled.** Content (references, counterparty names, case titles, verdict lines, debrief text, walkthrough) gets a plain first version during implementation and improves after playtests. It doesn't affect the architecture; each update is a new scenario version.
 - **Ruled.** Give up is an action at any point in play. It ends the game as a loss and goes to the debrief.
 - **Ruled.** No cross-game debrief cache. The deterministic debrief is rendered from (scenario version, SAR history); the LLM result is stored on the game so refresh and resume never call it again.
 - **Ruled.** Debrief narration is authored and reviewed; the LLM stays grounded in scenario facts. Its style waits on the payment-reference decision.
 - **Ruled.** "End-of-game feedback" means the debrief. No analytics.
 - **Ruled.** The story briefing names a fictional syndicate and, like profiles and names, carries no signal about any client.
 - **Ruled.** A game is pinned to the scenario ID and version it started on.
-- **Ruled (now reflected in PRD §3.3 and §4.3).** Every transaction shows a payment reference, and external counterparties show generated names, because a real bank sees both. This replaces the PRD's "no memos" and pseudonymous labels. References are short and unverified (no quantities, prices or invoice values), every transaction gets one in the same style, and the launderer's are plausible for its front. AMLworld has none, so they're authored per scenario and reviewed before freeze. A references-based heuristic baseline guards against leaks (to be defined). Research: DESIGN.md §5 P1.
+- **Ruled (now reflected in PRD §3.3 and §4.3).** Every transaction shows a payment reference, and external counterparties show generated names, because a real bank sees both. This replaces the PRD's "no memos" and pseudonymous labels. References are short and unverified (no quantities, prices or invoice values), every transaction gets one in the same style, and the launderer's are plausible for its front. AMLworld has none, so they're authored per scenario and reviewed before freeze. A references-based heuristic baseline guards against leaks (to be defined). Research: DESIGN.md §5.1.
 
 ## Architecture (design step 3)
 
 - **Ruled.** The north star is an app-store mobile app (out of scope now). So the server speaks JSON, not HTML, and still releases each day: an app bundle is as inspectable as a browser.
 - **Ruled (now reflected in PRD §5 and CLAUDE.md).** Stack: Rust for everything authoritative (game logic, hidden information, extraction, an axum JSON API) with SQLite storage; a TypeScript React + Vite browser app that holds released days and draws them locally, later wrapped with Capacitor. Replaces axum + htmx: an instant slider and swipe need released days in the browser, and htmx's HTML responses can't serve a native app.
 - **Ruled.** The browser only displays; Rust decides. Rust computes visibility, first-appearance days, daily totals and the state machine; the browser does slider filtering, grouping and layout.
-- **Ruled.** Every action requires `If-Match` (the game version: number of actions applied) and an `Idempotency-Key`. A seen key returns its stored response; a stale version gets `412` with the current view. The game token travels as `Authorization: Bearer`, never in the URL. The API is versioned under `/api/v1/`.
+- **Ruled.** Every action requires `If-Match` (the game version: number of actions applied) and an `Idempotency-Key`. A seen key returns its stored response; a stale version gets `412` with the current view. The player token travels as `Authorization: Bearer`, never in the URL. The API is versioned under `/api/v1/`.
+- **Default.** Players pick a case from a list; there's no random draw. A game is started with `POST /api/v1/scenarios/{scenario_id}/games` and then addressed as `/api/v1/games/{game_id}` (DESIGN.md §6.4). The case list never reveals a typology.
+- **Default.** Every request except creating a player is authorized with an anonymous player token (random, stored hashed, no personal data). Games are looked up by ID and owner; someone else's game returns `404`. Rate limits per IP on creating players and starting games. Accounts, later, claim a player (DESIGN.md §6.3).
+- **Default (pending the repository-visibility decision).** Scenario files stay the source of truth, loaded at startup with versions recorded in SQLite. The answer key is protected by keeping the files private, not by moving them into the database; the public dataset's labels mean single-player cheating can't be fully prevented anyway (DESIGN.md §7).
 - **Default.** Every response carries the whole visible view, no partial updates. The counterparty graph is plain SVG with its own layered layout, no graph library.
 

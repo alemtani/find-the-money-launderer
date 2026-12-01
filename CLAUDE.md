@@ -8,7 +8,7 @@ A browser game for practicing anti-money-laundering (AML) detection. In single p
 1. Tech spike (§4.1): data findings and visualizations → `spike/FINDINGS.md`. **Checkpoint: review.** Done.
 2. Scenario drafting (§4.2–4.3): 3 scenarios, reviewed, frozen, passing lint and heuristic baselines. Essentially done.
    Start from `spike/FINDINGS.md` and `docs/DECISIONS.md`. Picks (ruled): fan-in 183, fan-out 211, gather-scatter 28. Drafts: `docs/scenarios/`, data export: `spike/scenario_drafts.py`. **Scenario 28 goes first**: review, freeze, then design and build it end to end. 183 and 211 are reviewed later. 28's profiles are agreed; its debrief text is reviewed before freeze (DECISIONS.md).
-3. Design: architecture, data flow, and an end-to-end walkthrough with edge cases. **Checkpoint: design review.** ← **CURRENT STEP** (designed around scenario 28). `docs/DESIGN.md` has the journey, requirements, edge cases, rulings, state machine, stack (Rust JSON API + React app) and API. Ready for the checkpoint review; open items in its §6.8.
+3. Design: architecture, data flow, and an end-to-end walkthrough with edge cases. **Checkpoint: design review.** ← **CURRENT STEP** (designed around scenario 28). `docs/DESIGN.md` draft 2: journey, edge cases, state machine, stack (Rust JSON API + React app), case selection, player authorization, API and debrief prompt. In checkpoint review; open items in its §8.
 4. Implementation: one scenario end to end, then the other two.
 5. Testing: unit tests, scenario lint, heuristic baselines, AI agent eval, and phone playtests.
 
@@ -26,6 +26,7 @@ Phase 2 (multiplayer) is context only. Don't build it.
 
 - Stop for review at each checkpoint above. Don't run ahead into the next step.
 - Keep the "current step" marker above and the README status line up to date.
+- Pushed docs hold finalized context only: what was decided and why. No history of how we got there. The exception is a legitimate alternative that was viable but not chosen, recorded with its concrete pros and cons.
 
 ## Run / test / lint
 
