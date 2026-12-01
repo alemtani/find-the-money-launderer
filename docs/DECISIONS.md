@@ -86,3 +86,18 @@ These are defaults assumed where the PRD was silent or ambiguous, plus rulings m
 - **Ruled.** v1 scenarios: fan-in 183 (Germany Bank #18), fan-out 211 (Japan Bank #8), gather-scatter 28 (UK Bank #29). Pattern 28 was chosen over 15, which passes the baselines too but has only 2 inflows before it pays out and k = 5. Drafts live in `docs/scenarios/`.
 - **Ruled.** 211's client set swaps in `800A60A40` (small daily USD payments) for `800A5D9E0` (near-$10k cash). Under the home-currency definition of "foreign," the spike's set let the launderer lead "most foreign currency" on days 6–8. With the swap, all three scenarios pass every baseline on every SAR day (2 to *k* − 1). The baselines are highest volume, most cash, most unique counterparties, most foreign currency and most one-off counterparties. Ties count as a hit.
 - **Ruled.** One scenario first. Scenario 28 is reviewed, frozen, designed and built end to end before 183 and 211 are reviewed in detail. Their drafts are saved for later review.
+
+## Game flow (design step 3)
+
+- **Ruled.** Highlighting marks a counterparty's first appearance and mutes counterparties not active today. No strict day-over-day diff: weekday-only payments would flash as new and gone.
+- **Ruled.** The deterministic debrief shows at once; the tailored-feedback section has a spinner until the LLM call returns. Hard ceiling 5 minutes, then the deterministic debrief stands alone with a retry for the feedback.
+- **Ruled.** Each scenario file has an authored day-by-day walkthrough ("when you could have noticed"), shown in every debrief and reviewed with the debrief text before freeze.
+- **Ruled.** No restart and no retry in v1: after a wrong SAR or a finished game you already know too much. A new game is possible once the current one expires. A dev-only reset (enabled by config, never in production) is the testing kill switch. Retry windows can return with long-term user tracking.
+- **Default.** A game expires 7 days after its last action.
+- **Ruled.** Give up is an action at any point in play. It ends the game as a loss and goes to the debrief.
+- **Ruled.** No cross-game debrief cache. The deterministic debrief is rendered from (scenario version, SAR history); the LLM result is stored on the game so refresh and resume never call it again.
+- **Ruled.** Debrief narration is authored and reviewed; the LLM stays grounded in scenario facts. Its style waits on the payment-reference decision.
+- **Ruled.** "End-of-game feedback" means the debrief. No feedback form, no analytics.
+- **Ruled.** The story briefing names a fictional syndicate and, like profiles and names, carries no signal about any client.
+- **Ruled.** A game is pinned to the scenario ID and version it started on.
+- **Ruled.** v1 is built without payment references (the PRD's "no memos"). References are a planned addition, researched in DESIGN.md §5 P1; the scenario format leaves room for an optional reference and counterparty name per transaction.

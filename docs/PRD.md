@@ -4,6 +4,8 @@
 
 This game offers hands-on challenges that build your ability to detect money laundering. The player reads real-looking transaction data and has to work out who is laundering money with the same limited view a real investigator gets. Each case should teach something concrete: what a real red flag looks like, and which "suspicious-looking" patterns aren't red flags. Winning should come from deduction, not from luck.
 
+Longer term, the game should also improve detection itself. Anonymized multiplayer games show which laundering strategies get past human investigators and which red flags players catch, which can surface patterns nobody has thought of yet and help train detection against them. The aim is to keep up with the latest laundering techniques and counter-techniques. Phase 1 collects nothing (§9), but shouldn't make this hard later.
+
 Two modes:
 
 - **Single player (Phase 1):** You're a banker with 6 clients. One is laundering money. Catch them before they cash out.

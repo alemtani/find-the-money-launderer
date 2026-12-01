@@ -2,7 +2,7 @@
 
 **Status:** draft 1, the foundation. It covers the player journey, requirements and edge cases. **Architecture isn't written yet.** It comes next, after we discuss the state-machine approach. Everything here is built around scenario 28 (`docs/scenarios/28-gather-scatter.md`). Phase 2 (multiplayer) is out of scope.
 
-Where this draft differs from the PRD or DECISIONS.md, it says so in §5 (Pivots). Nothing in §5 is ruled yet.
+Where this draft differs from the PRD or DECISIONS.md, it says so in §5. Rulings from review are recorded in DECISIONS.md under "Game flow"; P1 (payment references) is still open.
 
 ## 1. Goals
 
@@ -22,8 +22,8 @@ Six clients at UK Bank #29: **A** The Primrose Tea Rooms, **B** The Wheatsheaf (
 | 5 | **File a SAR** | Pick a client from a dropdown and optionally say why. Confirm. The day ends and the next day loads. | End of day 5: SAR on Brackenmoor, reason "42 new senders in one day, looks like fan-in." |
 | 6 | **Wrong SAR** | Next morning: a red banner says the client isn't the launderer. 1 SAR left. Their tab stays visible but faded and marked *Cleared*, and they leave the SAR dropdown. | Day 6: "Brackenmoor Athletic FC is clean. 1 SAR left." |
 | 7 | **Game ends** | No next day. A verdict screen with a short, British-flavoured line, then the debrief. | End of day 6: SAR on Hartree, reason "strangers paying in once, then money going abroad." Verdict: **"Nicked."** (Filed on day 8 or later: **"Done a runner. The money left at 01:16 on day 8."**) |
-| 8 | **Debrief** | The deterministic part shows at once; tailored feedback fills in when the LLM call returns (see §5 P4). | Reveal Hartree and day 8. Flow graph: 12 senders → Hartree → 13 recipients. Day-by-day "when you could have noticed." Your SARs: Brackenmoor (day 5, wrong) with feedback on your fan-in reasoning: one day, and the money stayed put. Hartree (day 6, right). Decoy explanations for A, B, C, E, F. |
-| 9 | **After** | Rate the case and leave feedback (optional). **Retry** this case, or **New case** (random). | |
+| 8 | **Debrief** | The deterministic part shows at once; tailored feedback fills in when the LLM call returns, with a spinner on that section only (§5 P4). | Reveal Hartree and day 8. Flow graph: 12 senders → Hartree → 13 recipients. Day-by-day "when you could have noticed." Your SARs: Brackenmoor (day 5, wrong) with feedback on your fan-in reasoning: one day, and the money stayed put. Hartree (day 6, right). Decoy explanations for A, B, C, E, F. |
+| 9 | **After** | The debrief stays viewable. No retry of a case you've already finished: you know the answer. A new game is possible once this one expires (§5 P6). | |
 
 ### How a game can end
 
@@ -43,11 +43,10 @@ A correct **first** SAR also ends the game, and a SAR filed on day 10 resolves w
 1. The journey in §2, with the end states in the table above.
 2. **Primer and briefing:** a skippable intro at the start, and both reachable at any time (info tab).
 3. **Resume:** leaving and coming back returns you to the same day and state.
-4. **Restart** the current case, and **give up** (go straight to the debrief). Both ask to confirm.
+4. **Give up** (go straight to the debrief), with a confirm. There's no restart and no retry (§5 P6). A dev-only reset exists for testing.
 5. **Day slider:** look at any earlier day's view. It's view only; you can't act on a past day.
 6. **Debrief** as in PRD §3.6, plus a day-by-day walkthrough (§5 P5) and per-SAR tailored feedback when reasons were given.
-7. **Feedback** on the case and the product, at the end (§5 P9).
-8. Scenario picked at random from the available set.
+7. Scenario picked at random from the available set.
 
 ### Non-functional
 1. **Fast:** any day loads in under 1 s. (The data is tiny: scenario 28 has about 740 transactions in total.)
@@ -55,10 +54,11 @@ A correct **first** SAR also ends the game, and a SAR filed on day 10 resolves w
 3. **Isolated:** each player's game is separate, keyed by an unguessable ID. No game can see or change another.
 4. **Hidden information never reaches the browser** before the debrief: the launderer, labels, k, future days. This includes tampered URLs (asking for day 9 on day 4 returns nothing new).
 5. **Mobile first:** playable on a phone (tabs, graph, table).
-6. **Bounded LLM use:** one call per game at most, only when reasons were given, never repeated on refresh, with reason length capped.
+6. **Bounded LLM use:** one call per game at most, only when reasons were given, never repeated on refresh, with reason length capped. Hard ceiling of 5 minutes before falling back to the deterministic debrief.
+7. **No signal outside the data:** the briefing, profiles, names and any payment references (P1) must not point at any client.
 
 ### Out of scope
-Auth, accounts, history across games, recommendations, choosing or rating scenarios from a library, difficulty tiers, multiplayer.
+Auth, accounts, history across games, recommendations, choosing or rating scenarios from a library, difficulty tiers, restart and retry, multiplayer.
 
 ## 4. Edge cases
 
@@ -73,44 +73,56 @@ Auth, accounts, history across games, recommendations, choosing or rating scenar
 | SAR on the launderer on day 8 (= k) | Too late, loss. |
 | SAR on day 10 | Resolves straight to the verdict. |
 | Ending every day without filing | After day 10: "got away," debrief. |
-| Restart mid-game | New game of the same scenario; the old one is abandoned. See §5 P6. |
+| Wants to start over (mid-game or after the debrief) | Not offered. Give up instead; a new game is possible once this one expires (§5 P6). Clearing cookies also starts fresh; that's accepted without auth. |
+| Developer testing | A dev-only reset, switched on by config and never in production, discards the current game. |
 | LLM call fails or times out | The deterministic debrief shows anyway, with "tailored feedback unavailable" and a retry. |
 | Refresh while feedback is generating | No second call; the page picks up the same pending result. |
 | Huge or hostile reason text | Capped length; treated as data in the prompt; output must only reference the scenario's facts. |
 | Scenario file updated while a game is in progress | A game is pinned to the scenario version it started on. |
 | Revisiting a finished game | Shows the same stored debrief. |
 
-## 5. Pivots: where I'd change the brain dump (or the PRD)
+## 5. Pivots from the brain dump, and their rulings
 
-**P1. Business labels on transactions** (e.g. "beer delivery," "loan repayment"). *Conflicts with PRD §3.3, "no memos and no purpose field."* The risk is that labels become the answer key:
-- If only the explainable payments get labels, the launderer's strangers are the only unlabeled rows.
-- If every row gets a label, including cover memos on the laundering ("lesson fees" on a €2.5M payment), the memo becomes the clue instead of the pattern. That's realistic (real payment references exist), but it changes what the game teaches, and it's a lot of authoring.
+| # | Topic | Ruling (review, 2026-12-01) |
+|---|---|---|
+| P1 | Payment references on transactions | **Open.** v1 is built bland (no references) first; references are a planned addition. Research below. |
+| P2 | Highlighting | Mark first appearances, and mute counterparties not active today. No strict day-over-day diff. |
+| P3 | When the game ends | A correct first SAR ends it too; a SAR on day 10 has no next day. See §2. |
+| P4 | Debrief loading | The deterministic debrief shows at once. A spinner on the tailored-feedback section only. Hard ceiling 5 minutes, then fall back. |
+| P5 | "How I could have spotted it" | An authored day-by-day walkthrough in each scenario file, in every debrief. Reviewed with the debrief text before freeze. |
+| P6 | Restart loophole | No restart, no retry. A new game is possible once the current one expires. A dev-only reset for testing. Expiry with retry periods can come back with long-term user tracking. |
+| P7 | Debrief caching | No cross-game cache. The deterministic part is rendered, never generated; the LLM result is stored on the game. |
+| P8 | Creative narration | Authored and reviewed; the LLM stays grounded. The style waits on P1. |
+| P9 | End-of-game feedback | It means the debrief. No separate feedback form, no analytics. |
+| P10 | Story briefing | A fictional syndicate. The briefing carries no signal (NFR 7). |
+| P11 | Scenario versions | A game is pinned to the scenario version it started on. |
 
-*Recommendation:* no memos in v1. Get the mental model from the client header instead (category plus one line, e.g. "tea room: afternoon tea, cakes and scones"). Optionally let players label counterparties themselves ("bakery?"). Keep cover memos as an extension idea.
+### P1 research: what does a real banker see about a payment?
 
-**P2. "Diff from yesterday" highlighting.** A strict day-over-day diff is noisy: Hartree's lesson fees and Primrose's dairy payments skip weekends, so they'd flash as "gone" and "new" every few days. *Recommendation:* mark **first appearances** (already ruled) and mute counterparties that aren't active today. That keeps the real signal (new, once-only counterparties) without the noise.
+The principle is to show what a real bank sees. From memory of the main payment systems (worth verifying before we fix limits in code):
 
-**P3. When the game ends.** The brain dump has the second SAR as the end case. A correct first SAR ends it too, and a SAR on day 10 has no next day. Covered in §2's table.
+| Payment type | What the bank sees beyond amount, date and accounts |
+|---|---|
+| UK Faster Payments, Bacs | Payee name (checked by Confirmation of Payee) and an **18-character reference** the payer types. Unverified. |
+| International wire (SWIFT MT103) | Names and addresses of both parties, plus **remittance info: 4 lines of 35 characters**, free text from the payer (e.g. `INV 2210`). |
+| International wire (ISO 20022) | The same, plus up to **140 characters** of remittance text, optional structured invoice references, and an optional **purpose code** (`GDDS` goods, `SUPP` supplier payment, `SALA` salary). |
+| Card | Merchant name and a **merchant category code** (e.g. 5812 restaurants). |
+| Cheque | Payee name; the memo line, if any, is rarely captured. |
+| Cash | Amount and branch. Nothing else. |
+| Trade finance (letters of credit) | Invoices, bills of lading, a description of the goods. **But most trade is "open account,"** often cited as about 80%, where the bank sees only the wire and its reference. |
+| KYC file (onboarding) | Business type, **expected activity** (turnover, main countries, purpose of the account), and periodic reviews. |
 
-**P4. Debrief loading.** An LLM call has no knowable duration, so a true progress bar isn't possible. *Recommendation:* show the deterministic debrief immediately (verdict, reveal, graph, timeline, decoys) and fill in the tailored-feedback section when it arrives, with a spinner there only. Nobody waits on a blank screen, and games with no reasons skip the wait entirely.
+What this means for the game:
+- **A bank sees a short, unverified reference, not the substance.** No quantities, unit prices or invoice values. A payer can type anything. That's why trade-based laundering (over-invoicing) is so hard for banks to catch: they don't know what the goods were worth. So references are naturally discreet; they won't say "£8M overpaid."
+- **Real banks see counterparty names.** Our pseudonymous `Acct ••4821 @ Harbor Federal` labels are less realistic than names. The same no-signal rule applies.
+- **Real banks have expected activity from KYC.** DECISIONS.md lists it as an extension because it conflicts with "profiles carry no signal." On realism grounds it's a stronger case than references: "expected turnover £5k/month, UK only" against Hartree's €2.5M payment is exactly how real alerts get reviewed.
 
-**P5. "Walk me through how I could have spotted it."** Good idea, and not just for give-ups. *Recommendation:* an authored, day-by-day "analyst's notebook" in each scenario file (day 2: strangers paying once; day 4: money going abroad; ...), shown in every debrief and most prominent after a loss or give-up. It's deterministic, so it's reviewed with the debrief text before freeze. It adds a little authoring work to scenario freeze.
-
-**P6. Restart is a loophole.** Restarting after a wrong SAR gives you a fresh pair of SARs while you already know one client is clean. Without auth we can't stop it, and it only cheats yourself. *Recommendation:* allow it, and show "attempt 2" in the debrief. The agent eval never restarts.
-
-**P7. Caching the debrief.** Agreed, and it simplifies further. The deterministic debrief is a pure function of (scenario version, SAR history), so it's never "generated," only rendered. The LLM runs only when reasons exist, and its result is stored on the game, so a refresh or resume never calls it again. A cache shared across games would almost never hit, because free text is unique. Not worth building.
-
-**P8. Creative debrief narration.** Flavour goes in **authored, reviewed** text. The LLM stays grounded in the scenario's facts (PRD §3.6). The flavour also has to match the typology: "paid £10M for a £2M stadium" is trade-based laundering (overpaying for an asset), not gather-scatter. For Hartree it's more like "a driving instructor who suddenly had strangers paying in, then wired €2.5M abroad."
-
-**P9. End-of-game feedback.** It's new, and PRD §9 lists analytics as out of scope. *Recommendation:* a small, anonymous form (rating plus free text, tagged with scenario version and game ID), recorded as a DECISIONS ruling so it doesn't creep into analytics.
-
-**P10. The story briefing.** Two constraints:
-- Use a fictional syndicate, not a real nationality or organized-crime group.
-- **The briefing must carry no signal**, same as profiles. "Overheard down the pub" would point at the Wheatsheaf.
-
-The London angle ("money-laundering capital of the world") fits scenario 28's UK bank well and can live in the briefing text. Each scenario gets its own briefing field, so this doesn't block anything.
-
-**P11. Scenario versions.** A game records the scenario ID and version it started on, so editing a scenario never breaks a game in progress (§4).
+If we add references:
+- **Every row gets one,** launderer included, from the same generator style, so "no reference" never marks anything.
+- **The launderer's references are plausible on their face** for the front (e.g. lesson block bookings, a "vehicle purchase" for a driving school's new car). The tell stays the pattern plus the mismatch with the business, not the wording.
+- **A baseline guards against leaks:** add "most unusual references" to the heuristic baselines. If it wins on the first SAR, the references are a giveaway.
+- **AMLworld has no references,** so they're authored per scenario (templates by client category, counterparty role and format), reviewed like the debrief text.
+- **Architecture impact:** none beyond an optional reference (and counterparty name) field on each transaction in the scenario file.
 
 ## 6. What the architecture must satisfy (for the next round)
 
