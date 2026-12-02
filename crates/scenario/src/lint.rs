@@ -415,7 +415,7 @@ fn cash_out(ctx: &Ctx) -> Vec<Problem> {
     p
 }
 
-/// `YYYY-MM-DD` with a month from 1 to 12 and a day from 1 to 31.
+/// `YYYY-MM-DD` naming a real calendar day.
 fn is_iso_date(s: &str) -> bool {
     let b = s.as_bytes();
     let digits = |r: std::ops::Range<usize>| b[r.clone()].iter().all(u8::is_ascii_digit);
@@ -428,7 +428,20 @@ fn is_iso_date(s: &str) -> bool {
     {
         return false;
     }
+    let year: u16 = s[0..4].parse().unwrap_or(0);
     let month: u8 = s[5..7].parse().unwrap_or(0);
     let day: u8 = s[8..10].parse().unwrap_or(0);
-    (1..=12).contains(&month) && (1..=31).contains(&day)
+    (1..=days_in_month(year, month)).contains(&day)
+}
+
+/// Days in `month` of `year` in the Gregorian calendar; 0 for a month that doesn't exist.
+fn days_in_month(year: u16, month: u8) -> u8 {
+    let leap = year.is_multiple_of(4) && (!year.is_multiple_of(100) || year.is_multiple_of(400));
+    match month {
+        1 | 3 | 5 | 7 | 8 | 10 | 12 => 31,
+        4 | 6 | 9 | 11 => 30,
+        2 if leap => 29,
+        2 => 28,
+        _ => 0,
+    }
 }

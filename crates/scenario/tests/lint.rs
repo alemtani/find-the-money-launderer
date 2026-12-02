@@ -280,6 +280,9 @@ fn account_open_dates_must_be_iso_dates() {
         "2014-00-10", // month zero
         "2014-03-32", // day too large
         "2014-03-00", // day zero
+        "2014-04-31", // past the end of a 30-day month
+        "2014-02-29", // February 29 in a common year
+        "1900-02-29", // February 29 in a century year not divisible by 400
     ];
     for bad in bad_dates {
         assert!(
@@ -292,7 +295,13 @@ fn account_open_dates_must_be_iso_dates() {
             "{bad} should be refused"
         );
     }
-    for good in ["2009-01-01", "2021-12-31"] {
+    for good in [
+        "2009-01-01",
+        "2021-12-31",
+        "2012-02-29",
+        "2000-02-29",
+        "2014-04-30",
+    ] {
         clean(|v| v["accounts"][0]["holder"]["opened"] = json!(good));
     }
 }
