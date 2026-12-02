@@ -1,6 +1,6 @@
 # Design (PRD §10 step 3): single player
 
-**Status:** agreed at the design-review checkpoint. Open items, settled during implementation, are in §7. Everything is built around scenario 28 (`docs/scenarios/28-gather-scatter.md`). Phase 2 (multiplayer) is out of scope.
+**Status:** agreed at the design-review checkpoint. Open items, settled during implementation, are in §7. Everything is built around scenario 28 (`drafts/28-gather-scatter.md` in the private admin repository). Phase 2 (multiplayer) is out of scope.
 
 This file holds the decided design. Rejected options appear only in §8, and only where they were viable choices with real trade-offs. Rulings are also recorded in DECISIONS.md.
 
@@ -387,7 +387,7 @@ Scenario files are the answer key, so they live in a separate private repository
 - **How it reaches the server:** the server loads every file in the directory named by `SCENARIOS_DIR` at startup and records each version in SQLite (§6.6). At deploy, that directory is filled from a checkout of the admin repository, using a read-only deploy key kept as a deployment secret. At a few hundred KB, a scenario file is too big for an environment variable or a managed secret, so the variable points at the files.
 - **Format changes touch both repositories:** each file carries a format version, and the loader refuses a version it doesn't know, so a mismatch fails at startup, not mid-game.
 - **This repository ships a fixture scenario** written by hand, not taken from the dataset, so tests, CI and contributors can run the whole game without the private files.
-- **Already public, left alone:** the git history, the current `docs/scenarios/` drafts and `spike/` give scenario 28 away to anyone who digs, and amounts can always be traced to the dataset (§5.3). The drafts move to the admin repository when it exists; the history stays. Anyone who goes that far only spoils their own game.
+- **Already public, left alone:** the git history, the drafts that were once in `docs/scenarios/` and `spike/` give scenario 28 away to anyone who digs, and amounts can always be traced to the dataset (§5.3). The drafts now live in the admin repository; the history stays. Anyone who goes that far only spoils their own game.
 
 ## 7. Still open
 

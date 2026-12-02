@@ -1,5 +1,23 @@
-# Virtual workspace: no crates yet. Crates get added in dev-plan step 4,
-# once the architecture (step 3) is agreed.
 [workspace]
 resolver = "3"
-members = []
+members = ["crates/scenario", "crates/game", "crates/server"]
+
+[workspace.package]
+edition = "2024"
+publish = false
+
+[workspace.dependencies]
+scenario = { path = "crates/scenario" }
+game = { path = "crates/game" }
+serde = { version = "1", features = ["derive"] }
+serde_json = { version = "1", features = ["float_roundtrip"] }
+thiserror = "2"
+ts-rs = { version = "12", features = ["serde-compat", "no-serde-warnings"] }
+proptest = "1"
+
+[workspace.lints.rust]
+unsafe_code = "forbid"
+
+[workspace.lints.clippy]
+all = { level = "warn", priority = -1 }
+too_many_lines = "warn"

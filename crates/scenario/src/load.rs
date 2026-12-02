@@ -1,0 +1,50 @@
+//! Loading a scenario file: format version and parsing only.
+
+use std::path::Path;
+
+use serde::Deserialize;
+
+use thiserror::Error;
+
+use crate::model::Scenario;
+
+/// Every format version this loader can read. Old versions stay readable: games are pinned to
+/// the scenario version they started on.
+pub const SUPPORTED_FORMAT_VERSIONS: &[u32] = &[1];
+
+#[derive(Debug, Error, PartialEq)]
+pub enum LoadError {
+    #[error("can't read {path}: {message}")]
+    Io { path: String, message: String },
+    #[error("not a valid scenario file: {0}")]
+    Parse(String),
+    #[error("format version {0} isn't supported (supported: {SUPPORTED_FORMAT_VERSIONS:?})")]
+    UnsupportedFormat(u32),
+}
+
+/// Parse a scenario file's contents: check the format version, then read it, refusing unknown
+/// fields. Structural and content checks are [`crate::lint()`], run as a CI control in the admin
+/// repository before a file can be deployed, not at load time.
+pub fn from_json(json: &str) -> Result<Scenario, LoadError> {
+    // Read the format version alone first: another version may have different fields.
+    #[derive(Deserialize)]
+    struct Probe {
+        format_version: u32,
+    }
+    let parse = |e: serde_json::Error| LoadError::Parse(e.to_string());
+    let probe: Probe = serde_json::from_str(json).map_err(parse)?;
+    if !SUPPORTED_FORMAT_VERSIONS.contains(&probe.format_version) {
+        return Err(LoadError::UnsupportedFormat(probe.format_version));
+    }
+    // Only format 1 exists. A later format adds an upgrade from 1 here.
+    serde_json::from_str(json).map_err(parse)
+}
+
+/// Read and parse a scenario file. See [`from_json`].
+pub fn load_file(path: &Path) -> Result<Scenario, LoadError> {
+    let json = std::fs::read_to_string(path).map_err(|e| LoadError::Io {
+        path: path.display().to_string(),
+        message: e.to_string(),
+    })?;
+    from_json(&json)
+}

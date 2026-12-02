@@ -7,7 +7,7 @@ A browser game for practicing anti-money-laundering (AML) detection. In single p
 
 1. Tech spike (§4.1): data findings and visualizations → `spike/FINDINGS.md`. **Checkpoint: review.** Done.
 2. Scenario drafting (§4.2–4.3): 3 scenarios, reviewed, frozen, passing lint and heuristic baselines. Essentially done.
-   Start from `spike/FINDINGS.md` and `docs/DECISIONS.md`. Picks (ruled): fan-in 183, fan-out 211, gather-scatter 28. Drafts: `docs/scenarios/`, data export: `spike/scenario_drafts.py`. **Scenario 28 goes first**: review, freeze, then design and build it end to end. 183 and 211 are reviewed later. 28's profiles are agreed; its debrief text is reviewed before freeze (DECISIONS.md).
+   Start from `spike/FINDINGS.md` and `docs/DECISIONS.md`. Picks (ruled): fan-in 183, fan-out 211, gather-scatter 28. Drafts: `drafts/` in the private admin repository (`alemtani/find-the-money-launderer-admin`), data export: `spike/scenario_drafts.py`. **Scenario 28 goes first**: review, freeze, then design and build it end to end. 183 and 211 are reviewed later. 28's profiles are agreed; its debrief text is reviewed before freeze (DECISIONS.md).
 3. Design: architecture, data flow, and an end-to-end walkthrough with edge cases. **Checkpoint: design review.** Done: `docs/DESIGN.md` (designed around scenario 28); open items in its §7.
 4. Implementation: one scenario end to end, then the other two. ← **CURRENT STEP**. Plan in DECISIONS.md, "Implementation plan (step 4)": M0 contract (scenario types, fixture, `ts-rs` view types, private admin repo) → M1 core flow end to end on the fixture (tracks: data, Rust core, web, deploy) → M2 features in parallel → M3 content, freeze 28, then 183 and 211.
 5. Testing: unit tests, scenario lint, heuristic baselines, AI agent eval, and phone playtests.
@@ -33,7 +33,7 @@ Phase 2 (multiplayer) is context only. Don't build it.
 
 Rules in `docs/DECISIONS.md`, "Verification". In short:
 
-- Red-green-refactor for `crates/*`: write the test, see it fail for the intended reason, then make it pass. Expected values come from the fixture by hand, never from the code under test.
+- Red-green-refactor for `crates/*`: write the test, see it fail for the intended reason, make it pass, then refactor as its own step (own commit, tests unchanged and green) and record it in the PR's "Refactor" section. Expected values come from the fixture by hand, never from the code under test. Functions stay under 80 lines (`clippy.toml`).
 - Unit, integration (real HTTP, temp SQLite, fixture), the leak test and Playwright E2E as each applies. All CI checks green, including `cargo-mutants --in-diff` (no missed mutants) and coverage floors (`crates/game` ≥ 90%).
 - Frontend changes: phone and desktop screenshots from the Playwright run, pushed to the orphan `pr-evidence` branch (folder named after the working branch) and embedded in the PR.
 - Finish with a PR filled in from `.github/pull_request_template.md`: red run, green run, mutants, evidence, what wasn't verified. Never merge.
@@ -42,4 +42,7 @@ Rules in `docs/DECISIONS.md`, "Verification". In short:
 
 - Spike: `cd spike && uv sync`, then `uv run jupyter lab` (or `uv run jupyter nbconvert --execute --to notebook --inplace <nb>.ipynb`).
 - Data: HI-Small CSVs in `data/raw/` (see README).
-- Rust: none yet. The workspace has no crates. Fill this in during step 4.
+- Rust (toolchain pinned in `rust-toolchain.toml`): `cargo test --workspace` (also regenerates the `ts-rs` types in `web/src/api/generated/`; commit them), `cargo fmt --all --check`, `cargo clippy --workspace --all-targets -- -D warnings`.
+- Mutants: `git diff origin/main -- '*.rs' > target/pr.diff && cargo mutants --workspace --in-diff target/pr.diff`. Coverage: `cargo llvm-cov --workspace --json --summary-only --output-path target/cov.json && scripts/check-coverage.sh target/cov.json` (floors in `coverage-floors.json`).
+- Web: `cd web && npm ci && npm run typecheck`.
+- Fixture: `fixtures/scenarios/fixture/v1.json`, with hand-worked expected values in `EXPECTED.md` next to it.

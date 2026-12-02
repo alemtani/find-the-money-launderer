@@ -1,0 +1,325 @@
+//! The scenario file format, version 1 (DESIGN.md §6.9, DECISIONS.md "Contract (M0)").
+//!
+//! Everything hidden from the player lives in [`AnswerKey`]. Transactions, clients and accounts
+//! carry no label, role or cash-out field, so code that builds a player view can't reach hidden
+//! information without going through `answer`.
+
+use std::collections::{BTreeMap, BTreeSet};
+
+use serde::{Deserialize, Serialize};
+use ts_rs::TS;
+
+/// A game day, starting at 1. Day 1 is the first day of play.
+pub type Day = u8;
+
+/// Minutes since midnight, 0..1440, after the scenario's time-of-day warp (DESIGN.md §5.3).
+pub type Minute = u16;
+
+macro_rules! id_type {
+    ($(#[$doc:meta])* $name:ident) => {
+        $(#[$doc])*
+        #[derive(Debug, Clone, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize, TS)]
+        #[serde(transparent)]
+        #[ts(export)]
+        pub struct $name(pub String);
+
+        impl $name {
+            pub fn new(id: impl Into<String>) -> Self {
+                Self(id.into())
+            }
+            pub fn as_str(&self) -> &str {
+                &self.0
+            }
+        }
+
+        impl std::fmt::Display for $name {
+            fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+                f.write_str(&self.0)
+            }
+        }
+    };
+}
+
+id_type!(
+    /// A scenario, e.g. `"28"`.
+    ScenarioId
+);
+id_type!(
+    /// A client, `"A"` to `"F"`. The letter is assigned by a stable shuffle, so it says nothing.
+    ClientId
+);
+id_type!(
+    /// An account. Opaque: generated from the scenario seed, never a dataset ID.
+    AccountId
+);
+id_type!(
+    /// A bank. Opaque: generated from the scenario seed, never a dataset ID.
+    BankId
+);
+id_type!(
+    /// A transaction. Opaque: generated from the scenario seed.
+    TxnId
+);
+
+/// Currencies in AMLworld HI-Small, as ISO 4217 codes (BTC for Bitcoin).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize, TS)]
+#[ts(export)]
+pub enum Currency {
+    AUD,
+    BRL,
+    BTC,
+    CAD,
+    CHF,
+    CNY,
+    EUR,
+    GBP,
+    ILS,
+    INR,
+    JPY,
+    MXN,
+    RUB,
+    SAR,
+    USD,
+}
+
+/// Payment formats in AMLworld HI-Small.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize, TS)]
+#[serde(rename_all = "snake_case")]
+#[ts(export)]
+pub enum PaymentFormat {
+    Ach,
+    Bitcoin,
+    Cash,
+    Cheque,
+    CreditCard,
+    Reinvestment,
+    Wire,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[serde(rename_all = "snake_case")]
+#[ts(export)]
+pub enum Weekday {
+    Monday,
+    Tuesday,
+    Wednesday,
+    Thursday,
+    Friday,
+    Saturday,
+    Sunday,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[serde(rename_all = "snake_case")]
+#[ts(export)]
+pub enum ClientKind {
+    Individual,
+    Business,
+}
+
+/// AMLworld's laundering typologies (PRD §3.6).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[serde(rename_all = "snake_case")]
+#[ts(export)]
+pub enum Typology {
+    FanIn,
+    FanOut,
+    GatherScatter,
+    ScatterGather,
+    Cycle,
+    Bipartite,
+    Stack,
+    Random,
+}
+
+/// A whole scenario file.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct Scenario {
+    pub format_version: u32,
+    pub id: ScenarioId,
+    /// Content version. A game is pinned to the version it started on.
+    pub version: u32,
+    pub case: CaseMeta,
+    pub rules: Rules,
+    pub banks: Vec<Bank>,
+    /// Every account that appears in `transactions`: the clients' and their counterparties'.
+    pub accounts: Vec<Account>,
+    pub clients: Vec<Client>,
+    /// Days 1 to *k*, only transactions the bank can see.
+    pub transactions: Vec<Txn>,
+    /// USD per one unit of each currency used. Frozen into the file (DECISIONS.md, Currency).
+    pub usd_rates: BTreeMap<Currency, f64>,
+    pub answer: AnswerKey,
+}
+
+/// What the case list and the briefing show. Carries no signal about any client.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct CaseMeta {
+    pub title: String,
+    /// The player's bank.
+    pub bank: BankId,
+    pub country: String,
+    pub home_currency: Currency,
+    pub day1_weekday: Weekday,
+    pub briefing: String,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct Rules {
+    /// The first day a SAR can be filed (DECISIONS.md: 2).
+    pub first_sar_day: Day,
+    /// SARs per game (PRD: 2).
+    pub max_sars: u8,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct Bank {
+    pub id: BankId,
+    /// Generated, fitting its country (DESIGN.md §5.3).
+    pub name: String,
+    pub country: String,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct Account {
+    pub id: AccountId,
+    pub bank: BankId,
+    /// Generated in the country's style, e.g. a UK sort code and account number.
+    pub number: String,
+    pub holder: Holder,
+}
+
+/// Who holds an account.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(tag = "kind", rename_all = "snake_case", deny_unknown_fields)]
+pub enum Holder {
+    /// One of the six clients. `opened` is the account open date, `YYYY-MM-DD`.
+    Client { client: ClientId, opened: String },
+    /// Anyone else, shown by a generated name (PRD §3.3).
+    External { name: String },
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct Client {
+    pub id: ClientId,
+    pub name: String,
+    pub kind: ClientKind,
+    /// Business category, e.g. "tea room". `None` for an individual.
+    pub category: Option<String>,
+    /// One line for the client card.
+    pub description: String,
+}
+
+/// One transaction: every dataset column except the label, plus a payment reference.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct Txn {
+    pub id: TxnId,
+    pub day: Day,
+    pub minute: Minute,
+    pub from: AccountId,
+    pub to: AccountId,
+    pub amount_paid: f64,
+    pub currency_paid: Currency,
+    pub amount_received: f64,
+    pub currency_received: Currency,
+    pub format: PaymentFormat,
+    pub reference: String,
+}
+
+/// Everything the player must not see before the debrief.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct AnswerKey {
+    pub launderer: ClientId,
+    /// *k*: play runs days 1 to *k* − 1.
+    pub cash_out_day: Day,
+    /// The launderer's final laundering transaction, on day *k*.
+    pub cash_out_txn: TxnId,
+    /// The dataset's `Is Laundering` labels, as the set of labelled transactions.
+    pub laundering_txns: BTreeSet<TxnId>,
+    pub typology: Typology,
+    pub typology_text: String,
+    /// Accounts that only appear in `hidden_hops` (at other banks).
+    pub hidden_accounts: Vec<Account>,
+    /// Pattern hops the bank couldn't see, for the debrief flow graph.
+    pub hidden_hops: Vec<HiddenHop>,
+    pub launderer_text: LaundererText,
+    pub walkthrough: Vec<WalkthroughStep>,
+    pub decoys: Vec<Decoy>,
+    pub verdicts: Verdicts,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct HiddenHop {
+    pub day: Day,
+    pub minute: Minute,
+    pub from: AccountId,
+    pub to: AccountId,
+    pub amount_paid: f64,
+    pub currency_paid: Currency,
+    pub format: PaymentFormat,
+}
+
+/// The debrief's account of the launderer (scenario drafts, "The launderer").
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, TS)]
+#[serde(deny_unknown_fields)]
+#[ts(export)]
+pub struct LaundererText {
+    pub normal: String,
+    pub changed: Vec<String>,
+    pub why: String,
+    pub when_visible: String,
+}
+
+/// One step of the "when you could have noticed" walkthrough.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, TS)]
+#[serde(deny_unknown_fields)]
+#[ts(export)]
+pub struct WalkthroughStep {
+    pub day: Day,
+    pub text: String,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct Decoy {
+    pub client: ClientId,
+    pub misconception: String,
+    pub explanation: String,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct Verdicts {
+    pub caught: VerdictLine,
+    pub out_of_sars: VerdictLine,
+    pub money_gone: VerdictLine,
+    pub gave_up: VerdictLine,
+}
+
+/// A short line in the flavour of the bank's country, with an English gloss where needed.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, TS)]
+#[serde(deny_unknown_fields)]
+#[ts(export)]
+pub struct VerdictLine {
+    pub text: String,
+    pub gloss: Option<String>,
+}
+
+impl Scenario {
+    pub fn client(&self, id: &ClientId) -> Option<&Client> {
+        self.clients.iter().find(|c| &c.id == id)
+    }
+
+    pub fn account(&self, id: &AccountId) -> Option<&Account> {
+        self.accounts.iter().find(|a| &a.id == id)
+    }
+}

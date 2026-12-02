@@ -1,0 +1,103 @@
+//! Loading scenario files: format version and parsing, against the hand-written fixture.
+//! Expected values are read off `fixtures/scenarios/fixture/v1.json` by hand.
+
+mod common;
+
+use std::path::Path;
+
+use common::{fixture_path, fixture_value};
+use scenario::{ClientId, Currency, LoadError, Scenario, TxnId, Typology, from_json, load_file};
+use serde_json::{Value, json};
+
+/// Load the fixture after `edit` has changed its JSON.
+fn load_edited(edit: impl FnOnce(&mut Value)) -> Result<Scenario, LoadError> {
+    let mut v = fixture_value();
+    edit(&mut v);
+    from_json(&v.to_string())
+}
+
+fn txn<'a>(v: &'a mut Value, id: &str) -> &'a mut Value {
+    let i = v["transactions"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .position(|t| t["id"] == id)
+        .unwrap_or_else(|| panic!("no transaction {id}"));
+    &mut v["transactions"][i]
+}
+
+// ── The fixture itself ──────────────────────────────────────────────────────────────────────
+
+#[test]
+fn fixture_loads_with_its_hand_checked_contents() {
+    let s = load_file(&fixture_path()).expect("the fixture is valid");
+
+    assert_eq!(s.id.as_str(), "fixture");
+    assert_eq!(s.version, 1);
+    assert_eq!(s.clients.len(), 6);
+    assert_eq!(s.accounts.len(), 25);
+    assert_eq!(s.transactions.len(), 38);
+    assert_eq!(s.rules.first_sar_day, 2);
+    assert_eq!(s.rules.max_sars, 2);
+    assert_eq!(s.answer.launderer, ClientId::new("C"));
+    assert_eq!(s.answer.cash_out_day, 4);
+    assert_eq!(s.answer.cash_out_txn, TxnId::new("t36"));
+    assert_eq!(s.answer.laundering_txns.len(), 7);
+    assert_eq!(s.answer.typology, Typology::GatherScatter);
+    assert_eq!(s.answer.decoys.len(), 4);
+    assert_eq!(s.usd_rates[&Currency::GBP], 1.25);
+    assert_eq!(
+        s.client(&ClientId::new("D")).unwrap().name,
+        "Testmoor Athletic FC"
+    );
+}
+
+#[test]
+fn a_saved_scenario_loads_back_unchanged() {
+    let s = load_file(&fixture_path()).unwrap();
+    let again = from_json(&serde_json::to_string(&s).unwrap()).unwrap();
+    assert_eq!(again, s);
+}
+
+#[test]
+fn a_missing_file_is_an_io_error() {
+    let err = load_file(Path::new("/no/such/scenario.json")).unwrap_err();
+    assert!(matches!(err, LoadError::Io { .. }), "{err:?}");
+}
+
+#[test]
+fn loading_parses_but_leaves_structural_checks_to_lint() {
+    // A dangling cash-out reference is a lint problem (checked in the admin repository's CI),
+    // not a load error: the server only parses what CI has already passed.
+    let s = load_edited(|v| v["answer"]["cash_out_txn"] = json!("t99")).expect("it parses");
+    assert_eq!(s.answer.cash_out_txn, TxnId::new("t99"));
+}
+
+// ── Format version ──────────────────────────────────────────────────────────────────────────
+
+#[test]
+fn an_unknown_format_version_is_refused_before_parsing_the_rest() {
+    // A future format may have different fields, so the version is checked first.
+    let err = load_edited(|v| {
+        v["format_version"] = json!(2);
+        v["a_field_from_format_2"] = json!(true);
+    })
+    .unwrap_err();
+    assert_eq!(err, LoadError::UnsupportedFormat(2));
+}
+
+#[test]
+fn a_file_without_a_format_version_is_a_parse_error() {
+    let err = load_edited(|v| {
+        v.as_object_mut().unwrap().remove("format_version");
+    })
+    .unwrap_err();
+    assert!(matches!(err, LoadError::Parse(_)), "{err:?}");
+}
+
+#[test]
+fn an_unknown_field_is_a_parse_error() {
+    // Catches typos in authored files, and a label smuggled onto a transaction.
+    let err = load_edited(|v| txn(v, "t01")["is_laundering"] = json!(false)).unwrap_err();
+    assert!(matches!(err, LoadError::Parse(_)), "{err:?}");
+}

@@ -1,0 +1,344 @@
+//! The JSON wire format of actions and views (DESIGN.md §6.4–6.5). The expected JSON is written
+//! out by hand: it's the contract with the web app, and stored actions are replayed from it.
+
+use game::view::*;
+use game::{Action, GameId, Outcome, SarResult};
+use scenario::{
+    AccountId, ClientId, ClientKind, Currency, PaymentFormat, ScenarioId, TxnId, VerdictLine,
+    Weekday,
+};
+use serde_json::{Value, json};
+
+fn to_value<T: serde::Serialize>(t: &T) -> Value {
+    serde_json::to_value(t).unwrap()
+}
+
+// ── Actions ─────────────────────────────────────────────────────────────────────────────────
+
+#[test]
+fn actions_read_the_api_shapes() {
+    let parse = |s: &str| serde_json::from_str::<Action>(s).unwrap();
+    assert_eq!(parse(r#"{ "type": "end_day" }"#), Action::EndDay {});
+    assert_eq!(parse(r#"{ "type": "give_up" }"#), Action::GiveUp {});
+    assert_eq!(
+        parse(r#"{ "type": "file_sar", "client": "D", "reason": "strangers paying in once" }"#),
+        Action::FileSar {
+            client: ClientId::new("D"),
+            reason: Some("strangers paying in once".into())
+        }
+    );
+    // The reason is optional, and may be left out or null.
+    let no_reason = Action::FileSar {
+        client: ClientId::new("D"),
+        reason: None,
+    };
+    assert_eq!(parse(r#"{ "type": "file_sar", "client": "D" }"#), no_reason);
+    assert_eq!(
+        parse(r#"{ "type": "file_sar", "client": "D", "reason": null }"#),
+        no_reason
+    );
+}
+
+#[test]
+fn actions_are_stored_in_the_api_shape() {
+    assert_eq!(to_value(&Action::EndDay {}), json!({ "type": "end_day" }));
+    assert_eq!(to_value(&Action::GiveUp {}), json!({ "type": "give_up" }));
+    assert_eq!(
+        to_value(&Action::FileSar {
+            client: ClientId::new("E"),
+            reason: Some("fan-in".into())
+        }),
+        json!({ "type": "file_sar", "client": "E", "reason": "fan-in" })
+    );
+}
+
+#[test]
+fn unknown_actions_and_fields_are_refused() {
+    assert!(serde_json::from_str::<Action>(r#"{ "type": "next_day" }"#).is_err());
+    assert!(serde_json::from_str::<Action>(r#"{ "type": "end_day", "day": 9 }"#).is_err());
+}
+
+#[test]
+fn outcomes_and_sar_results_are_snake_case() {
+    let outcomes = [
+        Outcome::Caught,
+        Outcome::OutOfSars,
+        Outcome::MoneyGone,
+        Outcome::GaveUp,
+    ];
+    assert_eq!(
+        to_value(&outcomes),
+        json!(["caught", "out_of_sars", "money_gone", "gave_up"])
+    );
+    assert_eq!(
+        to_value(&[SarResult::Innocent, SarResult::Launderer]),
+        json!(["innocent", "launderer"])
+    );
+}
+
+// ── The game view ───────────────────────────────────────────────────────────────────────────
+
+/// The fixture's view on the morning of day 2 would be much bigger; this is a cut-down one with
+/// one of each element, enough to pin every field name and tag.
+fn sample_view(status: Status) -> GameView {
+    GameView {
+        game_id: GameId::new("g-1"),
+        version: 3,
+        case: CaseHeader {
+            scenario_id: ScenarioId::new("fixture"),
+            title: "Six on Fixture Street".into(),
+            bank_name: "Fixture Bank".into(),
+            country: "United Kingdom".into(),
+            home_currency: Currency::GBP,
+            briefing: "Find them.".into(),
+        },
+        status,
+        sars: vec![SarView {
+            index: 1,
+            day: 2,
+            client: ClientId::new("D"),
+            result: SarResult::Innocent,
+            reason: Some("burst".into()),
+        }],
+        cleared: vec![ClientId::new("D")],
+        banner: Some(SarBanner {
+            client: ClientId::new("D"),
+            result: SarResult::Innocent,
+        }),
+        clients: vec![ClientView {
+            id: ClientId::new("B"),
+            name: "Robin Testwell".into(),
+            kind: ClientKind::Individual,
+            category: None,
+            description: "A personal current account.".into(),
+            accounts: vec![AccountView {
+                id: AccountId::new("acc_b1"),
+                number: "10-00-01 41000002".into(),
+                bank_name: "Fixture Bank".into(),
+                opened: "2019-07-02".into(),
+            }],
+        }],
+        counterparties: vec![CounterpartyView {
+            account: AccountId::new("acc_x_employer"),
+            name: "Testco Payroll".into(),
+            number: "20-11-02 52000002".into(),
+            bank_name: "Northgate Test Bank".into(),
+        }],
+        transactions: vec![TxnView {
+            id: TxnId::new("t04"),
+            day: 1,
+            minute: 540,
+            from: AccountId::new("acc_x_employer"),
+            to: AccountId::new("acc_b1"),
+            amount_paid: 2000.0,
+            currency_paid: Currency::GBP,
+            amount_received: 2000.0,
+            currency_received: Currency::GBP,
+            usd_paid: 2500.0,
+            usd_received: 2500.0,
+            format: PaymentFormat::Ach,
+            reference: "SALARY".into(),
+        }],
+        facts: Facts {
+            days: vec![DayInfo {
+                day: 1,
+                weekday: Weekday::Thursday,
+            }],
+            daily: vec![ClientDaily {
+                client: ClientId::new("B"),
+                days: vec![DailyTotals {
+                    day: 1,
+                    money_in_usd: 2500.0,
+                    money_out_usd: 0.0,
+                    net_flow_usd: 2500.0,
+                }],
+            }],
+            first_seen: vec![FirstSeen {
+                client: ClientId::new("B"),
+                counterparty: AccountId::new("acc_x_employer"),
+                day: 1,
+            }],
+        },
+    }
+}
+
+#[test]
+fn a_playing_view_has_this_shape() {
+    let view = sample_view(Status::Playing {
+        day: 2,
+        weekday: Weekday::Friday,
+        sars_left: 1,
+        sar_candidates: vec![ClientId::new("A"), ClientId::new("B")],
+    });
+    assert_eq!(
+        to_value(&view),
+        json!({
+            "game_id": "g-1",
+            "version": 3,
+            "case": {
+                "scenario_id": "fixture",
+                "title": "Six on Fixture Street",
+                "bank_name": "Fixture Bank",
+                "country": "United Kingdom",
+                "home_currency": "GBP",
+                "briefing": "Find them."
+            },
+            "status": {
+                "state": "playing",
+                "day": 2,
+                "weekday": "friday",
+                "sars_left": 1,
+                "sar_candidates": ["A", "B"]
+            },
+            "sars": [{ "index": 1, "day": 2, "client": "D", "result": "innocent", "reason": "burst" }],
+            "cleared": ["D"],
+            "banner": { "client": "D", "result": "innocent" },
+            "clients": [{
+                "id": "B",
+                "name": "Robin Testwell",
+                "kind": "individual",
+                "category": null,
+                "description": "A personal current account.",
+                "accounts": [{
+                    "id": "acc_b1",
+                    "number": "10-00-01 41000002",
+                    "bank_name": "Fixture Bank",
+                    "opened": "2019-07-02"
+                }]
+            }],
+            "counterparties": [{
+                "account": "acc_x_employer",
+                "name": "Testco Payroll",
+                "number": "20-11-02 52000002",
+                "bank_name": "Northgate Test Bank"
+            }],
+            "transactions": [{
+                "id": "t04",
+                "day": 1,
+                "minute": 540,
+                "from": "acc_x_employer",
+                "to": "acc_b1",
+                "amount_paid": 2000.0,
+                "currency_paid": "GBP",
+                "amount_received": 2000.0,
+                "currency_received": "GBP",
+                "usd_paid": 2500.0,
+                "usd_received": 2500.0,
+                "format": "ach",
+                "reference": "SALARY"
+            }],
+            "facts": {
+                "days": [{ "day": 1, "weekday": "thursday" }],
+                "daily": [{
+                    "client": "B",
+                    "days": [{ "day": 1, "money_in_usd": 2500.0, "money_out_usd": 0.0, "net_flow_usd": 2500.0 }]
+                }],
+                "first_seen": [{ "client": "B", "counterparty": "acc_x_employer", "day": 1 }]
+            }
+        })
+    );
+}
+
+#[test]
+fn an_ended_status_carries_the_outcome_and_verdict() {
+    let status = Status::Ended {
+        outcome: Outcome::MoneyGone,
+        last_day: 3,
+        verdict: VerdictLine {
+            text: "Über alle Berge.".into(),
+            gloss: Some("Too late.".into()),
+        },
+    };
+    assert_eq!(
+        to_value(&status),
+        json!({
+            "state": "ended",
+            "outcome": "money_gone",
+            "last_day": 3,
+            "verdict": { "text": "Über alle Berge.", "gloss": "Too late." }
+        })
+    );
+}
+
+#[test]
+fn a_view_with_no_banner_says_null() {
+    let mut view = sample_view(Status::Playing {
+        day: 1,
+        weekday: Weekday::Thursday,
+        sars_left: 2,
+        sar_candidates: vec![],
+    });
+    view.banner = None;
+    assert_eq!(to_value(&view)["banner"], Value::Null);
+}
+
+// ── The debrief ─────────────────────────────────────────────────────────────────────────────
+
+#[test]
+fn feedback_states_have_this_shape() {
+    assert_eq!(
+        to_value(&Feedback::NotNeeded),
+        json!({ "status": "not_needed" })
+    );
+    assert_eq!(to_value(&Feedback::Pending), json!({ "status": "pending" }));
+    assert_eq!(
+        to_value(&Feedback::Failed { retries_left: 2 }),
+        json!({ "status": "failed", "retries_left": 2 })
+    );
+    assert_eq!(
+        to_value(&Feedback::Ready {
+            sars: vec![SarFeedback {
+                sar_index: 1,
+                reasoning: Reasoning::PartlySound,
+                feedback: "One day only.".into(),
+            }],
+            overall: "Look for change over days.".into(),
+        }),
+        json!({
+            "status": "ready",
+            "sars": [{ "sar_index": 1, "reasoning": "partly_sound", "feedback": "One day only." }],
+            "overall": "Look for change over days."
+        })
+    );
+    assert_eq!(
+        to_value(&[Reasoning::Sound, Reasoning::PartlySound, Reasoning::Unsound]),
+        json!(["sound", "partly_sound", "unsound"])
+    );
+}
+
+#[test]
+fn flow_nodes_and_edges_have_this_shape() {
+    let flow = FlowGraph {
+        nodes: vec![FlowNode {
+            account: AccountId::new("acc_h_u1"),
+            label: "Upstream Holder".into(),
+            role: FlowRole::Hidden,
+        }],
+        edges: vec![FlowEdge {
+            from: AccountId::new("acc_h_u1"),
+            to: AccountId::new("acc_x_s2"),
+            day: 1,
+            minute: 1380,
+            amount_usd: 1562.5,
+            visible: false,
+        }],
+    };
+    assert_eq!(
+        to_value(&flow),
+        json!({
+            "nodes": [{ "account": "acc_h_u1", "label": "Upstream Holder", "role": "hidden" }],
+            "edges": [{
+                "from": "acc_h_u1", "to": "acc_x_s2", "day": 1, "minute": 1380,
+                "amount_usd": 1562.5, "visible": false
+            }]
+        })
+    );
+    assert_eq!(
+        to_value(&[
+            FlowRole::Launderer,
+            FlowRole::Counterparty,
+            FlowRole::Hidden
+        ]),
+        json!(["launderer", "counterparty", "hidden"])
+    );
+}

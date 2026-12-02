@@ -1,0 +1,298 @@
+//! What the player sees: the game view (DESIGN.md §6.5) and the debrief (§6.7).
+//!
+//! These types are the contract with the web app; `ts-rs` generates its TypeScript types from
+//! them. The game view has no field for the launderer, the labels, the cash-out day or future
+//! days, so it can't carry them. Only [`DebriefView`], built once a game has ended, reveals them.
+
+use scenario::{
+    AccountId, ClientId, ClientKind, Currency, Day, LaundererText, Minute, PaymentFormat,
+    ScenarioId, TxnId, Typology, VerdictLine, WalkthroughStep, Weekday,
+};
+use serde::{Deserialize, Serialize};
+use ts_rs::TS;
+
+use crate::{GameId, Outcome, SarResult};
+
+/// Everything the player can see of a game, returned whole by every game endpoint.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, TS)]
+#[ts(export)]
+pub struct GameView {
+    pub game_id: GameId,
+    /// The number of actions applied so far. Also the `ETag`.
+    pub version: u32,
+    pub case: CaseHeader,
+    pub status: Status,
+    /// SARs filed so far, in order.
+    pub sars: Vec<SarView>,
+    /// Clients cleared by a wrong SAR. They can't get another.
+    pub cleared: Vec<ClientId>,
+    /// The morning banner: the result of a SAR filed at the end of the previous day.
+    pub banner: Option<SarBanner>,
+    pub clients: Vec<ClientView>,
+    /// External accounts in the released transactions.
+    pub counterparties: Vec<CounterpartyView>,
+    /// Days 1 to the current day only, in time order.
+    pub transactions: Vec<TxnView>,
+    pub facts: Facts,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, TS)]
+#[ts(export)]
+pub struct CaseHeader {
+    pub scenario_id: ScenarioId,
+    pub title: String,
+    pub bank_name: String,
+    pub country: String,
+    pub home_currency: Currency,
+    pub briefing: String,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, TS)]
+#[serde(tag = "state", rename_all = "snake_case")]
+#[ts(export)]
+pub enum Status {
+    /// `sar_candidates` are the clients a SAR can be filed on today; empty when no SAR is
+    /// allowed (day 1). The server decides, the app only offers them.
+    Playing {
+        day: Day,
+        weekday: Weekday,
+        sars_left: u8,
+        sar_candidates: Vec<ClientId>,
+    },
+    Ended {
+        outcome: Outcome,
+        last_day: Day,
+        verdict: VerdictLine,
+    },
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, TS)]
+#[ts(export)]
+pub struct SarView {
+    /// 1 for the first SAR.
+    pub index: u8,
+    /// The day it was filed, at the end of that day.
+    pub day: Day,
+    pub client: ClientId,
+    pub result: SarResult,
+    pub reason: Option<String>,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, TS)]
+#[ts(export)]
+pub struct SarBanner {
+    pub client: ClientId,
+    pub result: SarResult,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, TS)]
+#[ts(export)]
+pub struct ClientView {
+    pub id: ClientId,
+    pub name: String,
+    pub kind: ClientKind,
+    pub category: Option<String>,
+    pub description: String,
+    pub accounts: Vec<AccountView>,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, TS)]
+#[ts(export)]
+pub struct AccountView {
+    pub id: AccountId,
+    pub number: String,
+    pub bank_name: String,
+    /// Account open date, `YYYY-MM-DD`.
+    pub opened: String,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, TS)]
+#[ts(export)]
+pub struct CounterpartyView {
+    pub account: AccountId,
+    pub name: String,
+    pub number: String,
+    pub bank_name: String,
+}
+
+/// One released transaction: every dataset column except the label, plus the reference and USD
+/// equivalents worked out by the server.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, TS)]
+#[ts(export)]
+pub struct TxnView {
+    pub id: TxnId,
+    pub day: Day,
+    pub minute: Minute,
+    pub from: AccountId,
+    pub to: AccountId,
+    pub amount_paid: f64,
+    pub currency_paid: Currency,
+    pub amount_received: f64,
+    pub currency_received: Currency,
+    pub usd_paid: f64,
+    pub usd_received: f64,
+    pub format: PaymentFormat,
+    pub reference: String,
+}
+
+/// Numbers the server computes from released transactions (DECISIONS.md: the browser only
+/// displays). Transactions internal to a client count in neither direction.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, TS)]
+#[ts(export)]
+pub struct Facts {
+    /// Days 1 to the current day, with their weekday.
+    pub days: Vec<DayInfo>,
+    /// Per client, one entry per day from 1 to the current day, zero on quiet days.
+    pub daily: Vec<ClientDaily>,
+    /// The first day each counterparty appeared for each client.
+    pub first_seen: Vec<FirstSeen>,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, TS)]
+#[ts(export)]
+pub struct DayInfo {
+    pub day: Day,
+    pub weekday: Weekday,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, TS)]
+#[ts(export)]
+pub struct ClientDaily {
+    pub client: ClientId,
+    pub days: Vec<DailyTotals>,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, TS)]
+#[ts(export)]
+pub struct DailyTotals {
+    pub day: Day,
+    pub money_in_usd: f64,
+    pub money_out_usd: f64,
+    /// Money in minus money out, summed from day 1. Not a balance: there's no opening balance.
+    pub net_flow_usd: f64,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, TS)]
+#[ts(export)]
+pub struct FirstSeen {
+    pub client: ClientId,
+    pub counterparty: AccountId,
+    pub day: Day,
+}
+
+// ── Debrief ─────────────────────────────────────────────────────────────────────────────────
+
+/// The end-of-game debrief (PRD §3.6). Only served once the game has ended.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, TS)]
+#[ts(export)]
+pub struct DebriefView {
+    pub game_id: GameId,
+    pub outcome: Outcome,
+    pub last_day: Day,
+    pub verdict: VerdictLine,
+    pub launderer: ClientId,
+    pub cash_out: CashOut,
+    pub typology: Typology,
+    pub typology_text: String,
+    pub launderer_text: LaundererText,
+    /// Every transaction in the scenario, days 1 to *k*, now that nothing is hidden.
+    pub transactions: Vec<TxnView>,
+    /// Counterparties of every transaction, including ones the player never reached.
+    pub counterparties: Vec<CounterpartyView>,
+    pub laundering_txns: Vec<TxnId>,
+    pub flow: FlowGraph,
+    pub walkthrough: Vec<WalkthroughStep>,
+    pub decoys: Vec<DecoyView>,
+    pub sars: Vec<SarView>,
+    pub feedback: Feedback,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, TS)]
+#[ts(export)]
+pub struct CashOut {
+    pub day: Day,
+    pub minute: Minute,
+    pub txn: TxnId,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, TS)]
+#[ts(export)]
+pub struct DecoyView {
+    pub client: ClientId,
+    pub misconception: String,
+    pub explanation: String,
+}
+
+/// The money flow of the laundering pattern, including hops at other banks.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, TS)]
+#[ts(export)]
+pub struct FlowGraph {
+    pub nodes: Vec<FlowNode>,
+    pub edges: Vec<FlowEdge>,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, TS)]
+#[ts(export)]
+pub struct FlowNode {
+    pub account: AccountId,
+    pub label: String,
+    pub role: FlowRole,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[serde(rename_all = "snake_case")]
+#[ts(export)]
+pub enum FlowRole {
+    /// The launderer's own account.
+    Launderer,
+    /// A counterparty the bank could see.
+    Counterparty,
+    /// An account only in hops at other banks.
+    Hidden,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, TS)]
+#[ts(export)]
+pub struct FlowEdge {
+    pub from: AccountId,
+    pub to: AccountId,
+    pub day: Day,
+    pub minute: Minute,
+    pub amount_usd: f64,
+    /// Whether the bank could see this hop during play.
+    pub visible: bool,
+}
+
+/// The tailored LLM feedback's state (DESIGN.md §6.7).
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, TS)]
+#[serde(tag = "status", rename_all = "snake_case")]
+#[ts(export)]
+pub enum Feedback {
+    /// No SAR had a reason, so there's no call.
+    NotNeeded,
+    Pending,
+    Ready {
+        sars: Vec<SarFeedback>,
+        overall: String,
+    },
+    Failed {
+        retries_left: u8,
+    },
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, TS)]
+#[ts(export)]
+pub struct SarFeedback {
+    pub sar_index: u8,
+    pub reasoning: Reasoning,
+    pub feedback: String,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, TS)]
+#[serde(rename_all = "snake_case")]
+#[ts(export)]
+pub enum Reasoning {
+    Sound,
+    PartlySound,
+    Unsound,
+}
