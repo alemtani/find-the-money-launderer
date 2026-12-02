@@ -1,0 +1,98 @@
+# Required checks for main (DECISIONS.md, Verification). Each job becomes a required status
+# check on main once it lands.
+name: CI
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  CARGO_TERM_COLOR: always
+
+jobs:
+  rust:
+    name: Rust (fmt, clippy, tests, ts-rs freshness)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@1.97.0
+        with:
+          components: rustfmt, clippy
+      - uses: Swatinem/rust-cache@v2
+      - run: cargo fmt --all --check
+      - run: cargo clippy --workspace --all-targets -- -D warnings
+      - name: Tests (regenerating the ts-rs types from scratch)
+        run: |
+          rm -rf web/src/api/generated
+          cargo test --workspace --locked
+      - name: Generated TypeScript types are up to date
+        run: |
+          if [ -n "$(git status --porcelain -- web/src/api/generated)" ]; then
+            git status --short -- web/src/api/generated
+            echo "::error::web/src/api/generated is stale. Run 'cargo test' and commit the result."
+            exit 1
+          fi
+
+  coverage:
+    name: Coverage floors
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@1.97.0
+        with:
+          components: llvm-tools-preview
+      - uses: Swatinem/rust-cache@v2
+      - uses: taiki-e/install-action@v2
+        with:
+          tool: cargo-llvm-cov
+      - run: cargo llvm-cov --workspace --locked --json --summary-only --output-path target/cov.json
+      - run: scripts/check-coverage.sh target/cov.json
+
+  mutants:
+    name: Mutants (changed code)
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: dtolnay/rust-toolchain@1.97.0
+      - uses: Swatinem/rust-cache@v2
+      - uses: taiki-e/install-action@v2
+        with:
+          tool: cargo-mutants
+      - name: Diff against the base branch
+        run: git diff "origin/${{ github.base_ref }}...HEAD" -- '*.rs' > pr.diff
+      - name: No missed mutants in changed code
+        run: |
+          if [ ! -s pr.diff ]; then echo "No Rust changes."; exit 0; fi
+          cargo mutants --workspace --in-diff pr.diff --no-shuffle
+      - if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: mutants-out
+          path: mutants.out
+
+  web:
+    name: Web (typecheck)
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: web
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: web/package-lock.json
+      - run: npm ci
+      - run: npm run typecheck

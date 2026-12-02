@@ -4,7 +4,7 @@ Six clients. One of them is laundering money. Catch them before the money disapp
 
 Find the Money Launderer is a browser game of AML investigation. Day by day you review real-looking transactions with only the view a real bank has, then decide who to report. You get two Suspicious Activity Reports. Each case builds your eye for genuine red flags and for the patterns that only look suspicious. Cases come from realistic synthetic bank data with known ground truth. After every game, a debrief shows the whole scheme, including the hops your bank never saw.
 
-**Status:** Phase 1 (single player) in progress, step 4 of 5: implementation, starting with scenario 28 end to end. The design is agreed (`docs/DESIGN.md`); the implementation plan is in `docs/DECISIONS.md`. Scenario drafts are in `docs/scenarios/`; tech spike findings in `spike/FINDINGS.md`.
+**Status:** Phase 1 (single player) in progress, step 4 of 5: implementation, starting with scenario 28 end to end. The design is agreed (`docs/DESIGN.md`); the implementation plan is in `docs/DECISIONS.md`. Milestone M0 (the contract: scenario format, fixture, API types) is in progress. Scenario drafts are in `docs/scenarios/`; tech spike findings in `spike/FINDINGS.md`.
 
 ## Setup
 
@@ -32,18 +32,26 @@ cd spike && uv sync
 uv run jupyter lab
 ```
 
-**3. The game.** It doesn't exist yet. Cargo build and run instructions will go here.
+**3. The game.** Not playable yet. The Rust workspace builds and tests with:
+
+```bash
+cargo test --workspace
+```
 
 ## Layout
 
 ```
 docs/PRD.md        full product design (source of truth)
 docs/DECISIONS.md  defaults and rulings that refine the PRD
-docs/DESIGN.md     single-player design (step 3, in progress)
-docs/scenarios/    scenario drafts for review
+docs/DESIGN.md     single-player design (agreed)
+docs/scenarios/    scenario drafts (moving to the private admin repository)
+crates/scenario    scenario file format: types, loading, validation
+crates/game        game state machine and player view (view types so far)
+crates/server      axum JSON API (API types so far)
+fixtures/          hand-written fixture scenario for tests and CI
+web/               browser app (generated API types so far)
 spike/             throwaway Python analysis and notebooks (not part of the product)
 data/raw/          HI-Small dataset (gitignored)
-Cargo.toml         Rust workspace (crates added once the design is agreed)
 ```
 
 See [docs/PRD.md](docs/PRD.md) for the full design.

@@ -42,4 +42,7 @@ Rules in `docs/DECISIONS.md`, "Verification". In short:
 
 - Spike: `cd spike && uv sync`, then `uv run jupyter lab` (or `uv run jupyter nbconvert --execute --to notebook --inplace <nb>.ipynb`).
 - Data: HI-Small CSVs in `data/raw/` (see README).
-- Rust: none yet. The workspace has no crates. Fill this in during step 4.
+- Rust (toolchain pinned in `rust-toolchain.toml`): `cargo test --workspace` (also regenerates the `ts-rs` types in `web/src/api/generated/`; commit them), `cargo fmt --all --check`, `cargo clippy --workspace --all-targets -- -D warnings`.
+- Mutants: `git diff origin/main -- '*.rs' > target/pr.diff && cargo mutants --workspace --in-diff target/pr.diff`. Coverage: `cargo llvm-cov --workspace --json --summary-only --output-path target/cov.json && scripts/check-coverage.sh target/cov.json` (floors in `coverage-floors.json`).
+- Web: `cd web && npm ci && npm run typecheck`.
+- Fixture: `fixtures/scenarios/fixture/v1.json`, with hand-worked expected values in `EXPECTED.md` next to it.

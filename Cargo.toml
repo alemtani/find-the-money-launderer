@@ -1,6 +1,6 @@
 [workspace]
 resolver = "3"
-members = ["crates/scenario"]
+members = ["crates/scenario", "crates/game", "crates/server"]
 
 [workspace.package]
 edition = "2024"
