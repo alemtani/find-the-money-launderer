@@ -29,6 +29,15 @@ Phase 2 (multiplayer) is context only. Don't build it.
 - Keep the "current step" marker above and the README status line up to date.
 - Pushed docs hold finalized context only: what was decided and why. No history of how we got there. The exception is a legitimate alternative that was viable but not chosen, recorded with its concrete pros and cons.
 
+## Definition of done
+
+Rules in `docs/DECISIONS.md`, "Verification". In short:
+
+- Red-green-refactor for `crates/*`: write the test, see it fail for the intended reason, then make it pass. Expected values come from the fixture by hand, never from the code under test.
+- Unit, integration (real HTTP, temp SQLite, fixture), the leak test and Playwright E2E as each applies. All CI checks green, including `cargo-mutants --in-diff` (no missed mutants) and coverage floors (`crates/game` ≥ 90%).
+- Frontend changes: phone and desktop screenshots from the Playwright run, pushed to the orphan `pr-evidence` branch (folder named after the working branch) and embedded in the PR.
+- Finish with a PR filled in from `.github/pull_request_template.md`: red run, green run, mutants, evidence, what wasn't verified. Never merge.
+
 ## Run / test / lint
 
 - Spike: `cd spike && uv sync`, then `uv run jupyter lab` (or `uv run jupyter nbconvert --execute --to notebook --inplace <nb>.ipynb`).

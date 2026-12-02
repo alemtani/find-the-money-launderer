@@ -144,3 +144,20 @@ These are defaults assumed where the PRD was silent or ambiguous, plus rulings m
 - **Ruled.** The critical path is M0 → track B → wiring track C to it. Tracks A and D run alongside without blocking it.
 - **Open.** The host for deployment (M1 track D).
 
+
+## Verification (step 4 on)
+
+- **Ruled.** Every change ends as a pull request with its verification in the description (template: `.github/pull_request_template.md`). Claude never merges; the owner reviews and merges.
+- **Ruled.** Test-driven development, red-green-refactor, for all authoritative code (`crates/*`). Each new test is first seen failing for the intended reason; the PR description shows that red run (test names and a trimmed failure) and the green run.
+- **Ruled.** No tautological tests. Expected values are worked out by hand from the fixture, never by calling the code under test or a copy of its logic. Tests go through the public API and assert on behavior; never mock the unit under test or assert that a mock was called; no unread snapshots. Invariants (warp keeps day order, maps one-to-one, replay gives the same state) are property tests with `proptest`.
+- **Ruled.** Mutation testing blocks merges. CI runs `cargo-mutants --in-diff` on changed Rust code; a missed mutant fails the build. An equivalent mutant (one that can't change behavior) is skipped in code with `#[mutants::skip]` and a comment saying why, reviewed in the PR. Not run on `web/`, which only displays.
+- **Ruled.** Coverage is a floor, not a target, measured with `cargo-llvm-cov`. `crates/game` must stay at or above 90% line coverage. Every other crate has a floor in a checked-in file that CI enforces and that only ever goes up.
+- **Ruled.** Test layers:
+  - Unit: each state transition, visibility rule and computed fact, in the crate.
+  - Integration: the real axum app with a temporary SQLite database and the fixture, driven over HTTP: every outcome, wrong SAR, give up, stale `If-Match`, replayed `Idempotency-Key`, resume after restart.
+  - Leak test: the fixture played through every outcome, scanning every response before the debrief for the launderer, `Is Laundering`, the cash-out day and future days' transactions. Enforces the hidden-information hard rule.
+  - E2E: Playwright against the real server and web app on the fixture, at phone viewport, at least one test per outcome.
+- **Ruled.** A frontend change carries visual evidence produced by the passing Playwright run: phone and desktop screenshots, embedded in the PR description from the orphan branch `pr-evidence` (one folder per working branch; fixture data only), and the run's videos in the CI artifact. Pixel-diff visual regression tests are not used while the UI is still changing.
+- **Ruled.** Enforcement: CI required checks (fmt, clippy with `-D warnings`, tests, coverage floors, mutants, `ts-rs` freshness, `tsc`, lint, web unit tests, Playwright) and branch protection on `main` (pull request required, no force pushes or deletion, rules apply to admins). The CI workflow is built in M0; its checks become required on `main` as they land.
+- **Ruled.** Exempt: `spike/` (throwaway analysis) and docs-only changes. Authored content (references, names, debrief text) is checked by review and scenario lint, not TDD.
+- **Alternative, not chosen.** Proving red first through a test-only commit before each fix commit. Pros: visible in history, checkable by checking out the commit. Cons: lost on squash merge, and adds commit ceremony; the red run in the PR description is equally auditable.
