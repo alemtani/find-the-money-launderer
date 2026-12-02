@@ -23,3 +23,7 @@ kaggle.json
 
 # Personal, uncommitted instructions
 CLAUDE.local.md
+
+# cargo-mutants output
+mutants.out/
+mutants.out.old/
