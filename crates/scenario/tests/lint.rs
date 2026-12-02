@@ -6,7 +6,7 @@
 use std::path::{Path, PathBuf};
 
 use scenario::{
-    AccountId, BankId, ClientId, Currency, Problem, Scenario, TxnId, from_json, lint, load_file,
+    AccountId, BankId, ClientId, Currency, Id, Problem, Scenario, TxnId, from_json, lint, load_file,
 };
 use serde_json::{Value, json};
 
@@ -54,15 +54,15 @@ fn the_fixture_has_no_problems() {
 fn duplicate_ids_are_refused() {
     assert!(
         problems(|v| v["banks"][1]["id"] = json!("bk_ours"))
-            .contains(&Problem::DuplicateBank(BankId::new("bk_ours")))
+            .contains(&Problem::Duplicate(Id::Bank(BankId::new("bk_ours"))))
     );
     assert!(
         problems(|v| v["clients"][1]["id"] = json!("A"))
-            .contains(&Problem::DuplicateClient(ClientId::new("A")))
+            .contains(&Problem::Duplicate(Id::Client(ClientId::new("A"))))
     );
     assert!(
         problems(|v| txn(v, "t02")["id"] = json!("t01"))
-            .contains(&Problem::DuplicateTxn(TxnId::new("t01")))
+            .contains(&Problem::Duplicate(Id::Txn(TxnId::new("t01"))))
     );
 }
 
@@ -70,11 +70,11 @@ fn duplicate_ids_are_refused() {
 fn an_account_id_used_twice_is_refused_even_across_hidden_accounts() {
     assert!(
         problems(|v| v["accounts"][1]["id"] = json!("acc_a1"))
-            .contains(&Problem::DuplicateAccount(AccountId::new("acc_a1")))
+            .contains(&Problem::Duplicate(Id::Account(AccountId::new("acc_a1"))))
     );
     assert!(
         problems(|v| v["answer"]["hidden_accounts"][0]["id"] = json!("acc_x_s2"))
-            .contains(&Problem::DuplicateAccount(AccountId::new("acc_x_s2")))
+            .contains(&Problem::Duplicate(Id::Account(AccountId::new("acc_x_s2"))))
     );
 }
 
@@ -83,22 +83,22 @@ fn an_account_id_used_twice_is_refused_even_across_hidden_accounts() {
 #[test]
 fn references_to_unknown_banks_are_refused() {
     assert!(
-        problems(|v| v["case"]["bank"] = json!("bk_nope")).contains(&Problem::UnknownBank {
+        problems(|v| v["case"]["bank"] = json!("bk_nope")).contains(&Problem::Unknown {
             referenced_by: "case".into(),
-            bank: BankId::new("bk_nope"),
+            id: Id::Bank(BankId::new("bk_nope")),
         })
     );
     assert!(
-        problems(|v| v["accounts"][0]["bank"] = json!("bk_nope")).contains(&Problem::UnknownBank {
+        problems(|v| v["accounts"][0]["bank"] = json!("bk_nope")).contains(&Problem::Unknown {
             referenced_by: "account acc_a1".into(),
-            bank: BankId::new("bk_nope"),
+            id: Id::Bank(BankId::new("bk_nope")),
         })
     );
     assert!(
         problems(|v| v["answer"]["hidden_accounts"][0]["bank"] = json!("bk_nope")).contains(
-            &Problem::UnknownBank {
+            &Problem::Unknown {
                 referenced_by: "account acc_h_u1".into(),
-                bank: BankId::new("bk_nope"),
+                id: Id::Bank(BankId::new("bk_nope")),
             }
         )
     );
@@ -107,19 +107,17 @@ fn references_to_unknown_banks_are_refused() {
 #[test]
 fn transactions_must_use_known_public_accounts() {
     assert!(
-        problems(|v| txn(v, "t01")["to"] = json!("acc_nope")).contains(&Problem::UnknownAccount {
+        problems(|v| txn(v, "t01")["to"] = json!("acc_nope")).contains(&Problem::Unknown {
             referenced_by: "transaction t01".into(),
-            account: AccountId::new("acc_nope"),
+            id: Id::Account(AccountId::new("acc_nope")),
         })
     );
     // A hidden account is for the debrief graph only. A visible transaction can't use it.
     assert!(
-        problems(|v| txn(v, "t06")["from"] = json!("acc_h_u1")).contains(
-            &Problem::UnknownAccount {
-                referenced_by: "transaction t06".into(),
-                account: AccountId::new("acc_h_u1"),
-            }
-        )
+        problems(|v| txn(v, "t06")["from"] = json!("acc_h_u1")).contains(&Problem::Unknown {
+            referenced_by: "transaction t06".into(),
+            id: Id::Account(AccountId::new("acc_h_u1")),
+        })
     );
 }
 
@@ -129,9 +127,9 @@ fn hidden_hops_may_use_public_and_hidden_accounts_but_not_unknown_ones() {
     clean(|_| {});
     assert!(
         problems(|v| v["answer"]["hidden_hops"][0]["to"] = json!("acc_nope")).contains(
-            &Problem::UnknownAccount {
+            &Problem::Unknown {
                 referenced_by: "hidden hop 1".into(),
-                account: AccountId::new("acc_nope"),
+                id: Id::Account(AccountId::new("acc_nope")),
             }
         )
     );
@@ -141,25 +139,23 @@ fn hidden_hops_may_use_public_and_hidden_accounts_but_not_unknown_ones() {
 fn references_to_unknown_clients_are_refused() {
     assert!(
         problems(|v| v["accounts"][0]["holder"]["client"] = json!("Z")).contains(
-            &Problem::UnknownClient {
+            &Problem::Unknown {
                 referenced_by: "account acc_a1".into(),
-                client: ClientId::new("Z"),
+                id: Id::Client(ClientId::new("Z")),
             }
         )
     );
     assert!(
-        problems(|v| v["answer"]["launderer"] = json!("Z")).contains(&Problem::UnknownClient {
+        problems(|v| v["answer"]["launderer"] = json!("Z")).contains(&Problem::Unknown {
             referenced_by: "launderer".into(),
-            client: ClientId::new("Z"),
+            id: Id::Client(ClientId::new("Z")),
         })
     );
     assert!(
-        problems(|v| v["answer"]["decoys"][0]["client"] = json!("Z")).contains(
-            &Problem::UnknownClient {
-                referenced_by: "decoy".into(),
-                client: ClientId::new("Z"),
-            }
-        )
+        problems(|v| v["answer"]["decoys"][0]["client"] = json!("Z")).contains(&Problem::Unknown {
+            referenced_by: "decoy".into(),
+            id: Id::Client(ClientId::new("Z")),
+        })
     );
 }
 
@@ -176,9 +172,9 @@ fn a_client_with_no_account_is_refused() {
 fn references_to_unknown_transactions_are_refused() {
     assert!(
         problems(|v| v["answer"]["laundering_txns"][0] = json!("t99")).contains(
-            &Problem::UnknownTxn {
+            &Problem::Unknown {
                 referenced_by: "laundering_txns".into(),
-                txn: TxnId::new("t99"),
+                id: Id::Txn(TxnId::new("t99")),
             }
         )
     );
@@ -359,9 +355,9 @@ fn the_cash_out_must_be_a_laundering_transaction() {
             .contains(&Problem::CashOutNotLaundering(TxnId::new("t37")))
     );
     assert!(
-        problems(|v| v["answer"]["cash_out_txn"] = json!("t99")).contains(&Problem::UnknownTxn {
+        problems(|v| v["answer"]["cash_out_txn"] = json!("t99")).contains(&Problem::Unknown {
             referenced_by: "cash_out_txn".into(),
-            txn: TxnId::new("t99")
+            id: Id::Txn(TxnId::new("t99"))
         })
     );
 }

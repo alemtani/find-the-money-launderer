@@ -8,6 +8,6 @@ mod load;
 mod model;
 pub mod money;
 
-pub use lint::{Problem, lint};
+pub use lint::{Id, Problem, lint};
 pub use load::{LoadError, SUPPORTED_FORMAT_VERSIONS, from_json, load_file};
 pub use model::*;

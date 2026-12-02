@@ -2,39 +2,45 @@
 //!
 //! The admin repository's CI runs these on every scenario file (DESIGN.md §6.9), so the server
 //! only ever loads files that passed. Structural checks are here now; the content checks from
-//! PRD §6 (six clients, visibility, baselines, no dataset IDs) join them in M1.
+//! PRD §6 (six clients, visibility, baselines, no dataset IDs) join them in M1 as more [`RULES`].
+//!
+//! Each rule is a small function over a shared [`Ctx`], which builds the indexes once. A new
+//! check is a new rule; a new kind of ID reference is one more entry in [`references`].
 
 use std::collections::{BTreeMap, BTreeSet, HashSet};
+use std::fmt;
 
 use crate::model::{
     Account, AccountId, BankId, ClientId, Currency, Day, Holder, Minute, Scenario, Txn, TxnId,
 };
 
-/// One structural problem in a scenario file. [`lint`] reports all of them at once.
+/// An ID of any kind, for problems about IDs.
+#[derive(Debug, Clone, PartialEq, Eq, PartialOrd, Ord, Hash)]
+pub enum Id {
+    Bank(BankId),
+    Account(AccountId),
+    Client(ClientId),
+    Txn(TxnId),
+}
+
+impl fmt::Display for Id {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        match self {
+            Id::Bank(id) => write!(f, "bank {id}"),
+            Id::Account(id) => write!(f, "account {id}"),
+            Id::Client(id) => write!(f, "client {id}"),
+            Id::Txn(id) => write!(f, "transaction {id}"),
+        }
+    }
+}
+
+/// One problem in a scenario file. [`lint`] reports all of them at once.
 #[derive(Debug, Clone, PartialEq, thiserror::Error)]
 pub enum Problem {
-    #[error("bank ID {0} is used twice")]
-    DuplicateBank(BankId),
-    #[error("account ID {0} is used twice")]
-    DuplicateAccount(AccountId),
-    #[error("client ID {0} is used twice")]
-    DuplicateClient(ClientId),
-    #[error("transaction ID {0} is used twice")]
-    DuplicateTxn(TxnId),
-    #[error("{referenced_by} names unknown bank {bank}")]
-    UnknownBank { referenced_by: String, bank: BankId },
-    #[error("{referenced_by} names unknown account {account}")]
-    UnknownAccount {
-        referenced_by: String,
-        account: AccountId,
-    },
-    #[error("{referenced_by} names unknown client {client}")]
-    UnknownClient {
-        referenced_by: String,
-        client: ClientId,
-    },
-    #[error("{referenced_by} names unknown transaction {txn}")]
-    UnknownTxn { referenced_by: String, txn: TxnId },
+    #[error("{0} is used twice")]
+    Duplicate(Id),
+    #[error("{referenced_by} names unknown {id}")]
+    Unknown { referenced_by: String, id: Id },
     #[error("client {0} has no account")]
     ClientWithoutAccount(ClientId),
     #[error("{referenced_by} is on day {day}, outside 1 to the cash-out day")]
@@ -85,228 +91,328 @@ pub enum Problem {
 
 /// Every problem in `s`. Empty means the file can be deployed.
 pub fn lint(s: &Scenario) -> Vec<Problem> {
-    let mut p = Vec::new();
-    let k = s.answer.cash_out_day;
+    let ctx = Ctx::new(s);
+    RULES.iter().flat_map(|rule| rule(&ctx)).collect()
+}
 
-    // IDs are unique. Hidden accounts share the account namespace.
-    let all_accounts: Vec<&Account> = s.accounts.iter().chain(&s.answer.hidden_accounts).collect();
-    for id in duplicates(s.banks.iter().map(|b| &b.id)) {
-        p.push(Problem::DuplicateBank(id.clone()));
-    }
-    for id in duplicates(all_accounts.iter().map(|a| &a.id)) {
-        p.push(Problem::DuplicateAccount(id.clone()));
-    }
-    for id in duplicates(s.clients.iter().map(|c| &c.id)) {
-        p.push(Problem::DuplicateClient(id.clone()));
-    }
-    for id in duplicates(s.transactions.iter().map(|t| &t.id)) {
-        p.push(Problem::DuplicateTxn(id.clone()));
-    }
+/// The checks, in the order their problems are reported.
+const RULES: &[fn(&Ctx) -> Vec<Problem>] = &[
+    ids_unique,
+    references_resolve,
+    client_accounts,
+    days_and_minutes,
+    amounts,
+    usd_rates,
+    rules_leave_a_winning_day,
+    decoys,
+    cash_out,
+];
 
-    let banks: HashSet<&BankId> = s.banks.iter().map(|b| &b.id).collect();
-    let clients: HashSet<&ClientId> = s.clients.iter().map(|c| &c.id).collect();
-    let public: HashSet<&AccountId> = s.accounts.iter().map(|a| &a.id).collect();
-    let any_account: HashSet<&AccountId> = all_accounts.iter().map(|a| &a.id).collect();
-    let txns: BTreeMap<&TxnId, &Txn> = s.transactions.iter().map(|t| (&t.id, t)).collect();
+/// The scenario with the indexes the rules share, built once.
+struct Ctx<'a> {
+    s: &'a Scenario,
+    /// The cash-out day.
+    k: Day,
+    /// Public accounts, then hidden ones. They share one ID namespace.
+    all_accounts: Vec<&'a Account>,
+    public_accounts: HashSet<&'a AccountId>,
+    known: HashSet<Id>,
+    txns: BTreeMap<&'a TxnId, &'a Txn>,
+    movements: Vec<Movement<'a>>,
+}
 
-    // Banks, clients and accounts.
-    if !banks.contains(&s.case.bank) {
-        p.push(Problem::UnknownBank {
-            referenced_by: "case".into(),
-            bank: s.case.bank.clone(),
-        });
+impl<'a> Ctx<'a> {
+    fn new(s: &'a Scenario) -> Self {
+        let all_accounts: Vec<&Account> =
+            s.accounts.iter().chain(&s.answer.hidden_accounts).collect();
+        Ctx {
+            s,
+            k: s.answer.cash_out_day,
+            public_accounts: s.accounts.iter().map(|a| &a.id).collect(),
+            known: all_ids(s, &all_accounts).into_iter().collect(),
+            txns: s.transactions.iter().map(|t| (&t.id, t)).collect(),
+            movements: movements(s),
+            all_accounts,
+        }
     }
-    let mut clients_with_accounts = BTreeSet::new();
-    for a in &all_accounts {
+}
+
+/// Every ID the scenario defines, duplicates included.
+fn all_ids(s: &Scenario, all_accounts: &[&Account]) -> Vec<Id> {
+    let banks = s.banks.iter().map(|b| Id::Bank(b.id.clone()));
+    let accounts = all_accounts.iter().map(|a| Id::Account(a.id.clone()));
+    let clients = s.clients.iter().map(|c| Id::Client(c.id.clone()));
+    let txns = s.transactions.iter().map(|t| Id::Txn(t.id.clone()));
+    banks.chain(accounts).chain(clients).chain(txns).collect()
+}
+
+// ── IDs and references ──────────────────────────────────────────────────────────────────────
+
+fn ids_unique(ctx: &Ctx) -> Vec<Problem> {
+    let mut seen = BTreeSet::new();
+    let dupes: BTreeSet<Id> = all_ids(ctx.s, &ctx.all_accounts)
+        .into_iter()
+        .filter(|id| !seen.insert(id.clone()))
+        .collect();
+    dupes.into_iter().map(Problem::Duplicate).collect()
+}
+
+/// A reference from somewhere in the scenario to an ID that must exist.
+struct Ref {
+    by: String,
+    id: Id,
+    /// Whether a hidden account may satisfy it. Only hidden hops may use hidden accounts.
+    hidden_ok: bool,
+}
+
+/// Every ID reference in the scenario.
+fn references(s: &Scenario, all_accounts: &[&Account]) -> Vec<Ref> {
+    let r = |by: &str, id: Id| Ref {
+        by: by.to_string(),
+        id,
+        hidden_ok: false,
+    };
+    let mut refs = vec![r("case", Id::Bank(s.case.bank.clone()))];
+    for a in all_accounts {
         let by = format!("account {}", a.id);
-        if !banks.contains(&a.bank) {
-            p.push(Problem::UnknownBank {
-                referenced_by: by.clone(),
-                bank: a.bank.clone(),
+        refs.push(r(&by, Id::Bank(a.bank.clone())));
+        if let Holder::Client { client, .. } = &a.holder {
+            refs.push(r(&by, Id::Client(client.clone())));
+        }
+    }
+    for t in &s.transactions {
+        let by = format!("transaction {}", t.id);
+        refs.push(r(&by, Id::Account(t.from.clone())));
+        refs.push(r(&by, Id::Account(t.to.clone())));
+    }
+    for (i, h) in s.answer.hidden_hops.iter().enumerate() {
+        let by = format!("hidden hop {}", i + 1);
+        for account in [&h.from, &h.to] {
+            refs.push(Ref {
+                hidden_ok: true,
+                ..r(&by, Id::Account(account.clone()))
             });
         }
+    }
+    refs.push(r("launderer", Id::Client(s.answer.launderer.clone())));
+    let laundering = s.answer.laundering_txns.iter();
+    refs.extend(laundering.map(|t| r("laundering_txns", Id::Txn(t.clone()))));
+    refs.extend(
+        s.answer
+            .decoys
+            .iter()
+            .map(|d| r("decoy", Id::Client(d.client.clone()))),
+    );
+    refs.push(r("cash_out_txn", Id::Txn(s.answer.cash_out_txn.clone())));
+    refs
+}
+
+fn references_resolve(ctx: &Ctx) -> Vec<Problem> {
+    let resolves = |r: &Ref| match &r.id {
+        Id::Account(a) if !r.hidden_ok => ctx.public_accounts.contains(a),
+        id => ctx.known.contains(id),
+    };
+    references(ctx.s, &ctx.all_accounts)
+        .into_iter()
+        .filter(|r| !resolves(r))
+        .map(|r| Problem::Unknown {
+            referenced_by: r.by,
+            id: r.id,
+        })
+        .collect()
+}
+
+fn client_accounts(ctx: &Ctx) -> Vec<Problem> {
+    let mut p = Vec::new();
+    let mut with_accounts = BTreeSet::new();
+    for a in &ctx.all_accounts {
         if let Holder::Client { client, opened } = &a.holder {
-            if !clients.contains(client) {
-                p.push(Problem::UnknownClient {
-                    referenced_by: by,
-                    client: client.clone(),
-                });
-            }
+            with_accounts.insert(client);
             if !is_iso_date(opened) {
                 p.push(Problem::BadOpenDate {
                     account: a.id.clone(),
                     date: opened.clone(),
                 });
             }
-            clients_with_accounts.insert(client);
         }
     }
-    for c in &s.clients {
-        if !clients_with_accounts.contains(&c.id) {
-            p.push(Problem::ClientWithoutAccount(c.id.clone()));
-        }
-    }
-
-    // Transactions and hidden hops.
-    let mut currencies = BTreeSet::new();
-    let check_when = |p: &mut Vec<Problem>, by: &str, day: Day, minute: Minute| {
-        if !(1..=k).contains(&day) {
-            p.push(Problem::DayOutOfRange {
-                referenced_by: by.into(),
-                day,
-            });
-        }
-        if minute >= 24 * 60 {
-            p.push(Problem::MinuteOutOfRange {
-                referenced_by: by.into(),
-                minute,
-            });
-        }
-    };
-    for t in &s.transactions {
-        let by = format!("transaction {}", t.id);
-        check_when(&mut p, &by, t.day, t.minute);
-        for account in [&t.from, &t.to] {
-            if !public.contains(account) {
-                p.push(Problem::UnknownAccount {
-                    referenced_by: by.clone(),
-                    account: account.clone(),
-                });
-            }
-        }
-        if t.amount_paid < 0.0 || t.amount_received < 0.0 {
-            p.push(Problem::NegativeAmount { referenced_by: by });
-        }
-        currencies.insert(t.currency_paid);
-        currencies.insert(t.currency_received);
-    }
-    for (i, h) in s.answer.hidden_hops.iter().enumerate() {
-        let by = format!("hidden hop {}", i + 1);
-        check_when(&mut p, &by, h.day, h.minute);
-        for account in [&h.from, &h.to] {
-            if !any_account.contains(account) {
-                p.push(Problem::UnknownAccount {
-                    referenced_by: by.clone(),
-                    account: account.clone(),
-                });
-            }
-        }
-        if h.amount_paid < 0.0 {
-            p.push(Problem::NegativeAmount { referenced_by: by });
-        }
-        currencies.insert(h.currency_paid);
-    }
-    for step in &s.answer.walkthrough {
-        if !(1..=k).contains(&step.day) {
-            p.push(Problem::DayOutOfRange {
-                referenced_by: "walkthrough".into(),
-                day: step.day,
-            });
-        }
-    }
-
-    // USD rates.
-    for c in currencies {
-        match s.usd_rates.get(&c) {
-            None => p.push(Problem::MissingUsdRate(c)),
-            Some(rate) if *rate <= 0.0 => p.push(Problem::BadUsdRate(c)),
-            Some(_) => {}
-        }
-    }
-
-    // Rules: at least one SAR, and at least one winning SAR day (first_sar_day to k − 1).
-    if s.rules.first_sar_day == 0 {
-        p.push(Problem::NoSarOnDay0);
-    }
-    if s.rules.max_sars == 0 {
-        p.push(Problem::NoSars);
-    }
-    if s.rules.first_sar_day >= k {
-        p.push(Problem::NoWinningSarDay {
-            first_sar_day: s.rules.first_sar_day,
-            cash_out_day: k,
-        });
-    }
-
-    // The launderer, labels and decoys.
-    let launderer = &s.answer.launderer;
-    if !clients.contains(launderer) {
-        p.push(Problem::UnknownClient {
-            referenced_by: "launderer".into(),
-            client: launderer.clone(),
-        });
-    }
-    for id in &s.answer.laundering_txns {
-        if !txns.contains_key(id) {
-            p.push(Problem::UnknownTxn {
-                referenced_by: "laundering_txns".into(),
-                txn: id.clone(),
-            });
-        }
-    }
-    let mut decoys = BTreeSet::new();
-    for d in &s.answer.decoys {
-        if !clients.contains(&d.client) {
-            p.push(Problem::UnknownClient {
-                referenced_by: "decoy".into(),
-                client: d.client.clone(),
-            });
-        }
-        if &d.client == launderer {
-            p.push(Problem::LaundererIsDecoy(d.client.clone()));
-        }
-        if !decoys.insert(&d.client) {
-            p.push(Problem::DuplicateDecoy(d.client.clone()));
-        }
-    }
-
-    // The cash-out: the launderer's last laundering transaction, on day k.
-    let cash_out_id = &s.answer.cash_out_txn;
-    match txns.get(cash_out_id) {
-        None => p.push(Problem::UnknownTxn {
-            referenced_by: "cash_out_txn".into(),
-            txn: cash_out_id.clone(),
-        }),
-        Some(cash_out) => {
-            if !s.answer.laundering_txns.contains(cash_out_id) {
-                p.push(Problem::CashOutNotLaundering(cash_out_id.clone()));
-            }
-            if cash_out.day != k {
-                p.push(Problem::CashOutNotOnDayK {
-                    txn: cash_out_id.clone(),
-                    day: cash_out.day,
-                    cash_out_day: k,
-                });
-            }
-            let launderers_account = |id: &AccountId| {
-                s.account(id).is_some_and(
-                    |a| matches!(&a.holder, Holder::Client { client, .. } if client == launderer),
-                )
-            };
-            if !(launderers_account(&cash_out.from) || launderers_account(&cash_out.to)) {
-                p.push(Problem::CashOutNotLaunderers(cash_out_id.clone()));
-            }
-            let when = |t: &Txn| (t.day, t.minute);
-            for id in &s.answer.laundering_txns {
-                if let Some(t) = txns.get(id)
-                    && when(t) > when(cash_out)
-                {
-                    p.push(Problem::CashOutNotLast {
-                        cash_out: cash_out_id.clone(),
-                        later: id.clone(),
-                    });
-                }
-            }
-        }
-    }
-
+    let without = ctx
+        .s
+        .clients
+        .iter()
+        .filter(|c| !with_accounts.contains(&c.id));
+    p.extend(without.map(|c| Problem::ClientWithoutAccount(c.id.clone())));
     p
 }
 
-/// IDs that appear more than once, each reported once.
-fn duplicates<'a, T: Ord + 'a>(ids: impl Iterator<Item = &'a T>) -> BTreeSet<&'a T> {
+// ── Money movements: transactions and hidden hops ───────────────────────────────────────────
+
+/// What the time, amount and currency rules need from a transaction or a hidden hop.
+struct Movement<'a> {
+    by: String,
+    day: Day,
+    minute: Minute,
+    amounts: Vec<f64>,
+    currencies: Vec<&'a Currency>,
+}
+
+fn movements(s: &Scenario) -> Vec<Movement<'_>> {
+    let txns = s.transactions.iter().map(|t| Movement {
+        by: format!("transaction {}", t.id),
+        day: t.day,
+        minute: t.minute,
+        amounts: vec![t.amount_paid, t.amount_received],
+        currencies: vec![&t.currency_paid, &t.currency_received],
+    });
+    let hops = s
+        .answer
+        .hidden_hops
+        .iter()
+        .enumerate()
+        .map(|(i, h)| Movement {
+            by: format!("hidden hop {}", i + 1),
+            day: h.day,
+            minute: h.minute,
+            amounts: vec![h.amount_paid],
+            currencies: vec![&h.currency_paid],
+        });
+    txns.chain(hops).collect()
+}
+
+fn days_and_minutes(ctx: &Ctx) -> Vec<Problem> {
+    let in_play = |day: Day| (1..=ctx.k).contains(&day);
+    let mut p = Vec::new();
+    for m in &ctx.movements {
+        if !in_play(m.day) {
+            p.push(Problem::DayOutOfRange {
+                referenced_by: m.by.clone(),
+                day: m.day,
+            });
+        }
+        if m.minute >= 24 * 60 {
+            p.push(Problem::MinuteOutOfRange {
+                referenced_by: m.by.clone(),
+                minute: m.minute,
+            });
+        }
+    }
+    let walkthrough = ctx
+        .s
+        .answer
+        .walkthrough
+        .iter()
+        .filter(|step| !in_play(step.day));
+    p.extend(walkthrough.map(|step| Problem::DayOutOfRange {
+        referenced_by: "walkthrough".into(),
+        day: step.day,
+    }));
+    p
+}
+
+fn amounts(ctx: &Ctx) -> Vec<Problem> {
+    let negative = ctx
+        .movements
+        .iter()
+        .filter(|m| m.amounts.iter().any(|&a| a < 0.0));
+    negative
+        .map(|m| Problem::NegativeAmount {
+            referenced_by: m.by.clone(),
+        })
+        .collect()
+}
+
+fn usd_rates(ctx: &Ctx) -> Vec<Problem> {
+    let used: BTreeSet<&Currency> = ctx
+        .movements
+        .iter()
+        .flat_map(|m| m.currencies.iter().copied())
+        .collect();
+    used.into_iter()
+        .filter_map(|&c| match ctx.s.usd_rates.get(&c) {
+            None => Some(Problem::MissingUsdRate(c)),
+            Some(rate) if *rate <= 0.0 => Some(Problem::BadUsdRate(c)),
+            Some(_) => None,
+        })
+        .collect()
+}
+
+// ── Rules, decoys and the cash-out ──────────────────────────────────────────────────────────
+
+/// At least one SAR, and at least one winning SAR day (first_sar_day to k − 1).
+fn rules_leave_a_winning_day(ctx: &Ctx) -> Vec<Problem> {
+    let rules = &ctx.s.rules;
+    let mut p = Vec::new();
+    if rules.first_sar_day == 0 {
+        p.push(Problem::NoSarOnDay0);
+    }
+    if rules.max_sars == 0 {
+        p.push(Problem::NoSars);
+    }
+    if rules.first_sar_day >= ctx.k {
+        p.push(Problem::NoWinningSarDay {
+            first_sar_day: rules.first_sar_day,
+            cash_out_day: ctx.k,
+        });
+    }
+    p
+}
+
+fn decoys(ctx: &Ctx) -> Vec<Problem> {
+    let launderer = &ctx.s.answer.launderer;
     let mut seen = BTreeSet::new();
-    ids.filter(|id| !seen.insert(*id)).collect()
+    let mut p = Vec::new();
+    for d in &ctx.s.answer.decoys {
+        if &d.client == launderer {
+            p.push(Problem::LaundererIsDecoy(d.client.clone()));
+        }
+        if !seen.insert(&d.client) {
+            p.push(Problem::DuplicateDecoy(d.client.clone()));
+        }
+    }
+    p
+}
+
+/// The cash-out is the launderer's last laundering transaction, on day k. An unknown cash-out
+/// ID is reported by [`references_resolve`].
+fn cash_out(ctx: &Ctx) -> Vec<Problem> {
+    let answer = &ctx.s.answer;
+    let id = &answer.cash_out_txn;
+    let Some(cash_out) = ctx.txns.get(id) else {
+        return Vec::new();
+    };
+    let mut p = Vec::new();
+    if !answer.laundering_txns.contains(id) {
+        p.push(Problem::CashOutNotLaundering(id.clone()));
+    }
+    if cash_out.day != ctx.k {
+        p.push(Problem::CashOutNotOnDayK {
+            txn: id.clone(),
+            day: cash_out.day,
+            cash_out_day: ctx.k,
+        });
+    }
+    let launderers = |account: &AccountId| {
+        ctx.s.account(account).is_some_and(
+            |a| matches!(&a.holder, Holder::Client { client, .. } if client == &answer.launderer),
+        )
+    };
+    if !(launderers(&cash_out.from) || launderers(&cash_out.to)) {
+        p.push(Problem::CashOutNotLaunderers(id.clone()));
+    }
+    let when = |t: &Txn| (t.day, t.minute);
+    let later = answer
+        .laundering_txns
+        .iter()
+        .filter_map(|l| ctx.txns.get(l));
+    p.extend(
+        later
+            .filter(|t| when(t) > when(cash_out))
+            .map(|t| Problem::CashOutNotLast {
+                cash_out: id.clone(),
+                later: t.id.clone(),
+            }),
+    );
+    p
 }
 
 /// `YYYY-MM-DD` with a month from 1 to 12 and a day from 1 to 31.
