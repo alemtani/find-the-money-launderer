@@ -427,3 +427,32 @@ fn every_problem_is_reported_at_once() {
     });
     assert_eq!(p.len(), 2, "{p:?}");
 }
+
+// ── Messages ────────────────────────────────────────────────────────────────────────────────
+
+#[test]
+fn id_problems_name_the_kind_of_id() {
+    let unknown = |id| {
+        Problem::Unknown {
+            referenced_by: "case".into(),
+            id,
+        }
+        .to_string()
+    };
+    assert_eq!(
+        unknown(Id::Bank(BankId::new("bk_x"))),
+        "case names unknown bank bk_x"
+    );
+    assert_eq!(
+        unknown(Id::Account(AccountId::new("acc_x"))),
+        "case names unknown account acc_x"
+    );
+    assert_eq!(
+        unknown(Id::Client(ClientId::new("X"))),
+        "case names unknown client X"
+    );
+    assert_eq!(
+        Problem::Duplicate(Id::Txn(TxnId::new("t01"))).to_string(),
+        "transaction t01 is used twice"
+    );
+}
