@@ -21,7 +21,8 @@ These are defaults assumed where the PRD was silent or ambiguous, plus rulings m
 - **Ruled.** Names are plausible but imaginary. No real places and no real businesses in names. Invented place names are fine (e.g. Brackenmoor), especially for business types that are normally named after places, like football clubs. Surnames are one option, not the preferred one. This replaces the earlier "prefer surnames to places" ruling, which had no recorded reason; the concern was only ever real places.
 - **Default.** No client, decoy or launderer, gets a sector that AML guidance treats as high-risk (car dealers, precious metals, casinos, money transfer, real estate, art, crypto). No name uses shell-company stereotypes ("Holdings," "Capital," "Global," "Trading," "Consulting").
 - **Default.** Account open dates are generated deterministically between 2009 and 2021. The launderer is never the newest or oldest account in its set.
-- **Ruled.** Bank display names stay as the dataset's names ("UK Bank #29," "Oasis Thrift"). Only clients and accounts get imaginary names and labels.
+- **Ruled (replaces "bank display names stay as the dataset's names").** Every bank gets a generated name fitting its country, and every account a generated number in its country's style, so the game can't be looked up in the public dataset by name or ID. Amounts, currencies and formats stay raw (DESIGN.md §5.3).
+- **Ruled.** Timestamps go through one monotone time-of-day warp per scenario: same day, same order, same regularity, different times (DESIGN.md §5.3).
 - **Ruled.** Scenario 28 has a British theme: clients are high-street and community institutions (tea room, tied pub, employee-owned department store, driving school, lower-league football club, high-street travel agent). At most two food and drink clients per set. Only names, categories and cover stories change; client IDs and data don't. Both cash-heavy decoys (A and B) stay. Swap one if playtests show the case is too obvious.
 - **Ruled.** The football club decoy (28's E) stays, for fun. Football isn't on the high-risk list.
 - **Ruled.** Scenario 28's profiles are agreed. Its debrief text, F's cash cover story and E's cheque direction are settled before the scenario is frozen (before building, in step 4), not before design. Design (step 3) starts now: it depends on the scenario file's shape, not its wording.
@@ -34,8 +35,8 @@ These are defaults assumed where the PRD was silent or ambiguous, plus rulings m
 ## Time
 
 - **Default.** One game day is one calendar day of dataset timestamps, and weekends count.
-- **Ruled.** N = 10, using dataset days Sep 1–10. Days 11–18 are a sparse tail where most transactions are laundering. Each scenario's cash-out day satisfies k ≤ 10.
-- **Ruled.** No real calendar dates in the UI. Show "Day 1"–"Day 10" plus the time of day. The year and month of the dataset don't matter to play.
+- **Ruled.** Scenarios use at most dataset days Sep 1–10. Days 11–18 are a sparse tail where most transactions are laundering. Each scenario's cash-out day satisfies k ≤ 10. There's no separate game length N any more: a game plays days 1 to *k* − 1 (see SAR and cash-out timing).
+- **Ruled.** No real calendar dates in the UI. Show "Day *d*" plus the time of day, never the total number of days. The year and month of the dataset don't matter to play.
 
 ## Amounts and currency
 
@@ -51,7 +52,9 @@ These are defaults assumed where the PRD was silent or ambiguous, plus rulings m
 
 - A SAR propagating to other banks that deal with the client, so suspicion can be acted on without the full picture. This would make the non-hub typologies playable.
 - Per-country cash rules (the US CTR, Canada's and Australia's large-cash reports) and structuring as a typology.
-- Each client's expected activity from onboarding (KYC), which would give players a baseline to compare against. In v1 this would conflict with "profiles carry no signal."
+- Each client's expected activity from onboarding (KYC), which would give players a baseline to compare against. In v1 this would conflict with "profiles carry no signal." **Ruled** out of scope for v1, even though real banks have it.
+- An optional player feedback form at the end of a game (rating plus free text). **Ruled** out of scope for v1. It comes back as case ratings and feedback in a case library (DESIGN.md §9).
+- KYC expected activity in-game is a strong extension, not a footnote: it's the baseline real analysts compare against (DESIGN.md §9).
 
 ## Cash (no CTR in v1)
 
@@ -65,6 +68,9 @@ These are defaults assumed where the PRD was silent or ambiguous, plus rulings m
 
 - **Ruled.** No SAR on day 1. The first SAR can be filed at the end of day 2 (one setting, `first_sar_day = 2`). On day 1 every counterparty is new, so there's nothing to compare against, and day 2 is the first day regulars can be told apart from new counterparties. Scenarios need k ≥ 3, so at least one winning SAR day exists. The day-by-day baseline check starts at day 2.
 - **Ruled (now reflected in PRD §3.5 and §3.8 rule 5).** Cash-out happens on day *k*. A SAR is filed at the end of a day, and its result arrives the next morning. A SAR on the launderer **wins only if it's filed on day ≤ *k* − 1**. A SAR filed on day *k* or later is "too late." The latest winning SAR is the evening before cash-out. This matches §4.2's requirement for enough signal by day *k* − 1.
+- **Ruled (now reflected in PRD §3.4, §3.5 and §3.8; replaces "too late").** *k* is the only timing number. The game plays days 1 to *k* − 1 and, if the launderer is still free, ends on the morning of day *k*: "the money's gone." Days *k* and later are never played; day *k*'s final laundering transaction appears in the debrief. A SAR can't be late, so the outcomes are caught or not caught (ran out of time, ran out of SARs, gave up).
+- **Ruled.** A wrong SAR on the last day (*k* − 1) loses, even with a SAR left. No extra day, no same-night retry. Acting earlier is the incentive.
+- **Ruled.** The UI never shows the total number of days. "Day 5", never "Day 5 of 7": a visible total would reveal *k*.
 
 ## Tooling
 
@@ -86,3 +92,35 @@ These are defaults assumed where the PRD was silent or ambiguous, plus rulings m
 - **Ruled.** v1 scenarios: fan-in 183 (Germany Bank #18), fan-out 211 (Japan Bank #8), gather-scatter 28 (UK Bank #29). Pattern 28 was chosen over 15, which passes the baselines too but has only 2 inflows before it pays out and k = 5. Drafts live in `docs/scenarios/`.
 - **Ruled.** 211's client set swaps in `800A60A40` (small daily USD payments) for `800A5D9E0` (near-$10k cash). Under the home-currency definition of "foreign," the spike's set let the launderer lead "most foreign currency" on days 6–8. With the swap, all three scenarios pass every baseline on every SAR day (2 to *k* − 1). The baselines are highest volume, most cash, most unique counterparties, most foreign currency and most one-off counterparties. Ties count as a hit.
 - **Ruled.** One scenario first. Scenario 28 is reviewed, frozen, designed and built end to end before 183 and 211 are reviewed in detail. Their drafts are saved for later review.
+
+## Game flow (design step 3)
+
+- **Ruled.** Highlighting marks a counterparty's first appearance and mutes counterparties not active today. No strict day-over-day diff: weekday-only payments would flash as new and gone.
+- **Ruled.** The deterministic debrief shows at once (under 1 s; no LLM involved), and a game with no SAR reasons never calls the LLM. The tailored-feedback section has a spinner until the call returns. No fixed latency ceiling, because inference time varies: a 120 s safety timeout only stops a hung call, and a failure offers a retry (at most 3 per game). This replaces the 5 s target and 10 s ceiling.
+- **Ruled.** The debrief model is Claude Opus 5.5 (`claude-opus-5-5`), with structured output and the prompt in DESIGN.md §6.7.
+- **Ruled.** Each scenario file has an authored day-by-day walkthrough ("when you could have noticed"), shown in every debrief and reviewed with the debrief text before freeze.
+- **Ruled.** No restart and no retry in v1: after a wrong SAR or a finished game you already know too much. A dev-only reset (enabled by config, never in production) is the testing kill switch. Retry windows can return with accounts.
+- **Default (replaces "a new game once the current one expires" and the 7-day game expiry).** One game per scenario per player, kept until the player is inactive for 180 days. Starting a scenario you already have a game for returns that game.
+- **Ruled.** A correct SAR on the last day (k − 1) wins. A SAR takes effect when filed at the end of the day; the cash-out is during day *k*, so the SAR always lands first. In scenario 28 the cash-out is at 01:16 on day 8, and the verdict screen shows the near miss.
+- **Default.** Verdict lines (caught, out of SARs, money gone, gave up) are authored per scenario in the flavour of the bank's country (British for 28, German for 183, Japanese for 211), with an English gloss where needed. The rest of the UI stays English.
+- **Ruled.** Content (references, counterparty names, case titles, verdict lines, debrief text, walkthrough) gets a plain first version during implementation and improves after playtests. It doesn't affect the architecture; each update is a new scenario version.
+- **Ruled.** Give up is an action at any point in play. It ends the game as a loss and goes to the debrief.
+- **Ruled.** No cross-game debrief cache. The deterministic debrief is rendered from (scenario version, SAR history); the LLM result is stored on the game so refresh and resume never call it again.
+- **Ruled.** Debrief narration is authored and reviewed; the LLM stays grounded in scenario facts. Its style waits on the payment-reference decision.
+- **Ruled.** "End-of-game feedback" means the debrief. No analytics.
+- **Ruled.** The story briefing names a fictional syndicate and, like profiles and names, carries no signal about any client.
+- **Ruled.** A game is pinned to the scenario ID and version it started on.
+- **Ruled (now reflected in PRD §3.3 and §4.3).** Every transaction shows a payment reference, and external counterparties show generated names, because a real bank sees both. This replaces the PRD's "no memos" and pseudonymous labels. References are short and unverified (no quantities, prices or invoice values), every transaction gets one in the same style, and the launderer's are plausible for its front. AMLworld has none, so they're authored per scenario and reviewed before freeze. A references-based heuristic baseline guards against leaks (to be defined). Research: DESIGN.md §5.1.
+
+## Architecture (design step 3)
+
+- **Ruled.** The north star is an app-store mobile app (out of scope now). So the server speaks JSON, not HTML, and still releases each day: an app bundle is as inspectable as a browser.
+- **Ruled (now reflected in PRD §5 and CLAUDE.md).** Stack: Rust for everything authoritative (game logic, hidden information, extraction, an axum JSON API) with SQLite storage; a TypeScript React + Vite browser app that holds released days and draws them locally, later wrapped with Capacitor. Replaces axum + htmx: an instant slider and swipe need released days in the browser, and htmx's HTML responses can't serve a native app.
+- **Ruled.** The browser only displays; Rust decides. Rust computes visibility, first-appearance days, daily totals and the state machine; the browser does slider filtering, grouping and layout.
+- **Ruled.** Every action requires `If-Match` (the game version: number of actions applied) and an `Idempotency-Key`. A seen key returns its stored response; a stale version gets `412` with the current view. The player token travels as `Authorization: Bearer`, never in the URL. The API is versioned under `/api/v1/`.
+- **Default.** Players pick a case from a list; there's no random draw. A game is started with `POST /api/v1/scenarios/{scenario_id}/games` and then addressed as `/api/v1/games/{game_id}` (DESIGN.md §6.4). The case list never reveals a typology.
+- **Default.** Every request except creating a player is authorized with an anonymous player token (random, stored hashed, no personal data). Games are looked up by ID and owner; someone else's game returns `404`. No rate limits in v1 (ruled): they come with real users; a spend limit on the LLM API key caps the cost meanwhile. Accounts, later, claim a player (DESIGN.md §6.3).
+- **Ruled.** This repository stays public. Scenario files live in a separate private admin repository (which also holds extractor configs, drafts and drafting tooling) and reach the server through `SCENARIOS_DIR`, filled at deploy; the server records versions in SQLite. The public repository ships a hand-written fixture scenario. The git history and the public dataset can still give answers away; accepted, since a cheater only spoils their own game (DESIGN.md §6.9).
+- **Ruled.** HI-Small is CDLA-Sharing-1.0. The game credits IBM's AMLworld dataset and links the licence on an About screen and in the README.
+- **Default.** Every response carries the whole visible view, no partial updates. The counterparty graph is plain SVG with its own layered layout, no graph library.
+

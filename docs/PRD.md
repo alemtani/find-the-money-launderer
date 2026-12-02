@@ -4,10 +4,14 @@
 
 This game offers hands-on challenges that build your ability to detect money laundering. The player reads real-looking transaction data and has to work out who is laundering money with the same limited view a real investigator gets. Each case should teach something concrete: what a real red flag looks like, and which "suspicious-looking" patterns aren't red flags. Winning should come from deduction, not from luck.
 
+Longer term, the game should also improve detection itself. Anonymized multiplayer games show which laundering strategies get past human investigators and which red flags players catch, which can surface patterns nobody has thought of yet and help train detection against them. The aim is to keep up with the latest laundering techniques and counter-techniques. Phase 1 collects nothing (§9), but shouldn't make this hard later.
+
 Two modes:
 
 - **Single player (Phase 1):** You're a banker with 6 clients. One is laundering money. Catch them before they cash out.
 - **Multiplayer (Phase 2):** An Among Us-style social deduction game. Friends watch each other's transactions while also running their own finances, and one of them is the launderer.
+
+**Multiplayer is the main product.** Single player is the practice mode: you're just a banker, and it's where you learn to read the data and get good before playing against friends. That's why it stays deliberately minimal. It's still built first, because multiplayer builds on it.
 
 ## 2. Glossary
 
@@ -17,7 +21,7 @@ Two modes:
 | **SAR** | Suspicious Activity Report. In this game, filing a SAR means "I think this client is the launderer." It's the player's only accusation action. |
 | **Launderer** | The one client whose activity includes laundering. |
 | **Decoy** | An innocent client designed to trigger a common *misconception* about red flags (see §4.2). |
-| **Cash-out** | The day the launderer's scheme completes and the money is gone. A correct SAR filed after this is too late. |
+| **Cash-out** | The day the launderer's scheme completes and the money is gone. The game ends that morning if the launderer hasn't been caught. |
 | **AMLworld / HI-Small** | A public synthetic transaction dataset from IBM ("Realistic Synthetic Financial Transactions for Anti-Money Laundering Models", Altman et al., 2023). It's on Kaggle as *IBM Transactions for Anti Money Laundering (AML)*. HI-Small is the small, high-illicit-ratio variant. Every transaction has a ground-truth `Is Laundering` label. |
 
 ## 3. Phase 1: Single-player mode
@@ -36,9 +40,9 @@ The game moves **one day at a time**. There's no real-time clock, because no dec
 ### 3.3 What the player sees
 
 1. **Transaction feed** for all 6 clients. For each transaction, show **every column the dataset provides**: timestamp, sending and receiving bank and account, amount paid and payment currency, amount received and receiving currency, payment format. Show a USD-equivalent amount alongside foreign-currency amounts.
-   - **Counterparty display:** if the counterparty is another of your clients, show their name. Otherwise show a stable pseudonymous label plus the bank, e.g. `Acct ••4821 @ Harbor Federal`. The same external account must get the same label every time, so the player can notice repeat counterparties.
+   - **Counterparty display:** if the counterparty is another of your clients, show their name. Otherwise show a generated counterparty name plus the bank, e.g. `Kestrel Freight Ltd @ Harbor Federal`, as a real bank would see it. The same external account must get the same name every time, so the player can notice repeat counterparties. Names carry no signal (§4.4).
    - **Grouped by counterparty.** Within each client's day, repeat payments with the same counterparty collapse into one row with a count and total, and each new counterparty gets its own row. Past about 10 rows (tunable), the rest collapse into an expandable "+N more" row. Nothing is dropped, and the raw feed with every column is always one tap away.
-   - **No memos and no purpose field.** Amounts are just amounts.
+   - **Payment reference** on every transaction, as a real bank would see it: a short, unverified reference typed by the payer (e.g. `INV 2210`, `LESSONS x10`), a merchant name for card payments, nothing for cash. No quantities, prices or invoice values. Every transaction gets one, the launderer's included, and references carry no signal on their own (see DECISIONS.md).
    - Crypto or Bitcoin transactions (if the dataset has them) appear like any other transaction, with currency and format shown. There's no special mechanic for how exchanges work. The player should know crypto exists, without the details.
 2. **Counterparty graph, per client.** The client's accounts sit in the middle, senders on the left, recipients on the right, and counterparties that do both underneath. Each edge is labeled with amount, currency, payment format, and day and time (or count, total and day range for repeat payments). A **day window** shows how the graph looks through any day so far. It's built only from transactions already shown.
 3. **Client detail view:**
@@ -56,16 +60,16 @@ The game moves **one day at a time**. There's no real-time clock, because no dec
 - At most 1 SAR per day, filed at end of day. **No SAR on day 1**: the first SAR can be filed at the end of day 2, because one day of activity gives nothing to compare against. A cleared client can't receive a SAR.
 - **"Why do you suspect them?"** is an optional free-text box. The answer is saved with the SAR and **not used until the debrief** (§3.6). Nothing during the game responds to it.
 - The result arrives **the next morning**, and it's binary:
-  - **Launderer, before cash-out** → WIN. Go to debrief.
-  - **Launderer, after cash-out** → "Too late: the funds are already gone." LOSS. Go to debrief.
+  - **Launderer** → WIN. Go to debrief. (A SAR can't be late: the game ends at cash-out, §3.5.)
   - **Innocent** → client is marked cleared; SARs remaining −1. If none remain → LOSS. Go to debrief.
+  - **Innocent, filed on the last day (*k* − 1)** → LOSS even with a SAR left: the money is gone the next morning. No extra day, no extra attempt. Acting earlier is the whole incentive.
 - Wrong SARs give no extra information during the game: the player learns only that it was wrong, not why. The explanation comes in the debrief.
 
 ### 3.5 Cash-out (timing pressure)
 
 - Every scenario has a hidden **cash-out day *k***, tied to the data: by default, the day of the launderer's final laundering transaction in the pattern. It's revealed in the debrief, with the transaction that marks it.
-- The game keeps running until day N, but a correct SAR filed on day *k* or later counts as a loss (the latest winning SAR is the evening of day *k* − 1).
-- The player is told that cash-out exists, **as a general rule only**: "the launderer will cash out at some point, so catch them as early as you can." Nothing more: no day, no hint, and no countdown.
+- *k* is the only timing number; there's no separate game length. The player plays days 1 to *k* − 1. If the launderer hasn't been caught, the game ends on the morning of day *k*: "the money's gone." Day *k*'s transactions (including the final laundering transaction) are shown only in the debrief. The latest winning SAR is the evening of day *k* − 1.
+- The player is told that cash-out exists, **as a general rule only**: "the launderer will cash out at some point, so catch them as early as you can." Nothing more: no day, no hint, and no countdown. **The UI never shows the total number of days** ("Day 5", never "Day 5 of 7"), because that would reveal *k*.
 - Scenario requirement: there must be enough signal to make a well-reasoned SAR **by day *k* − 1** (see §4.2).
 
 ### 3.6 Debrief (end of game, win or lose)
@@ -102,12 +106,12 @@ End on a sample transaction with a callout of each field, and point to the info 
 ### 3.8 Rules summary (canonical)
 
 1. 6 clients, exactly 1 launderer.
-2. The scenario runs N days, advanced one day at a time by the player.
+2. The game advances one day at a time, by the player, until it ends (rule 7).
 3. You see only transactions where at least one side is an account at your bank.
 4. 2 SARs per game, at most 1 per day, filed at end of day from day 2 onward, result the next morning.
-5. A correct SAR wins only if it's filed by day *k* − 1, the evening before the cash-out day *k*.
+5. The launderer cashes out on day *k*, which is hidden. The last day you can file a SAR is *k* − 1, the evening before.
 6. All transactions are legal and go through. You can't block or deny anything.
-7. The game ends on a correct SAR (win, or loss if late), when SARs run out, or after day N.
+7. The game ends on a correct SAR (win), when SARs run out (loss), when the player gives up (loss), or on the morning of day *k* (loss: the money's gone).
 
 ## 4. Scenario data: from AMLworld to a playable case
 
@@ -142,8 +146,9 @@ Scenarios are **hand-curated with AI help, not generated at runtime.** Candidate
 Each scenario file needs:
 - the clients (name, profile, accounts)
 - every transaction, with all dataset columns plus the ground-truth label
-- external account labels
-- N and the cash-out day *k*
+- external counterparty names
+- a payment reference for every transaction
+- the cash-out day *k*
 - the launderer
 - the typology and its explanation, plus the hidden hops for the debrief graph
 - each decoy's misconception and its explanation
@@ -154,11 +159,11 @@ Swap dataset IDs for readable fake names, generated deterministically. Names mus
 
 ## 5. Technical requirements
 
-- **Language:** Rust for anything that serves the game, including scenario extraction (dataset → scenario files). **Python is fine for throwaway analysis and visualization notebooks**, i.e. anything that isn't part of the core product.
-- **Web:** axum + htmx, mobile-friendly. Single player can be plain request/response. axum supports SSE and WebSockets natively, and htmx has extensions for both, which leaves room for multiplayer rooms later.
+- **Language:** Rust for everything authoritative: game logic, hidden information, scenario extraction (dataset → scenario files) and the API. **TypeScript only for the browser app, which displays and never decides.** **Python is fine for throwaway analysis and visualization notebooks**, i.e. anything that isn't part of the core product.
+- **Web:** an axum JSON API and a mobile-first TypeScript (React) browser app that holds the days already released and draws them locally. The north star is an app-store mobile app (out of scope now), wrapping the same app or reusing the same API. axum supports SSE and WebSockets natively for multiplayer later. Details: `docs/DESIGN.md` §6.
 - **LLM:** the Claude API is used only for the end-of-game debrief call (§3.6). The API key stays on the server.
 - **Hidden information stays on the server.** The browser never receives the launderer's identity, laundering labels, the cash-out day, or future days' transactions before the debrief.
-- **Durable sessions:** a game in progress survives a page refresh and a server restart. No auth.
+- **Durable sessions:** a game in progress survives a page refresh and a server restart. No accounts or sign-in, but every request is authorized with an anonymous player token, and a player can only reach their own games.
 - Architecture, storage, and data flow are settled in the design review (§10, step 3) before implementation.
 
 ## 6. Testing and evals
@@ -187,13 +192,13 @@ The bar is first-SAR accuracy. The second SAR is a safety net, not the main path
 
 **In scope (Phase 1):** day-by-day single-player game, 3 curated scenarios, the 60-second explainer, the info tab (glossary plus red flags vs. traps), SAR reasons, the debrief with tailored feedback, a mobile-friendly web UI, durable sessions, and an AI agent eval harness.
 
-**Out of scope:** how crypto exchanges work (crypto transactions are shown, but there's no special mechanic for them); playing *as* the launderer in single player; a native mobile app; CDD/EDD workflows; denying or blocking transactions; user accounts, auth, progress tracking, analytics; any LLM use during gameplay (the end-of-game debrief is the only LLM call); cash-threshold reporting (CTR) and structuring, which are an extension with per-country rules; ML model training (GNN, GBDT, etc.); collecting multiplayer data.
+**Out of scope:** how crypto exchanges work (crypto transactions are shown, but there's no special mechanic for them); playing *as* the launderer in single player; a native mobile app; CDD/EDD workflows; denying or blocking transactions; user accounts and sign-in, progress tracking, analytics; any LLM use during gameplay (the end-of-game debrief is the only LLM call); cash-threshold reporting (CTR) and structuring, which are an extension with per-country rules; ML model training (GNN, GBDT, etc.); collecting multiplayer data.
 
 ## 10. Dev plan (Phase 1)
 
 1. **Tech spike** (§4.1): data findings plus visualizations. *Checkpoint: review.*
 2. **Scenario drafting** (§4.2–4.3): 3 scenarios, reviewed, frozen, passing scenario lint and heuristic baselines.
-3. **Design:** architecture, data flow, and an end-to-end walkthrough of one scenario with edge cases (refresh mid-game, SAR on the cash-out day, ending every day without filing). *Checkpoint: design review.*
+3. **Design:** architecture, data flow, and an end-to-end walkthrough of one scenario with edge cases (refresh mid-game, a SAR on the last day, ending every day without filing). *Checkpoint: design review.*
 4. **Implementation:** one scenario playable end to end (intro → days → SAR → debrief), then the other two.
 5. **Testing:** unit tests, scenario lint, heuristic baselines, AI agent eval, and manual playtests on a phone.
 
@@ -217,5 +222,5 @@ The bar is first-SAR accuracy. The second SAR is a safety net, not the main path
 
 **Stack**
 - axum: https://github.com/tokio-rs/axum
-- htmx: https://htmx.org (SSE and WebSocket extensions are on the same site, for later multiplayer)
+- React: https://react.dev · Vite: https://vite.dev · Capacitor (web app → app stores): https://capacitorjs.com
 - Claude API (debrief call and the agent eval harness): https://docs.claude.com
