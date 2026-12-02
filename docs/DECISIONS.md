@@ -89,7 +89,7 @@ These are defaults assumed where the PRD was silent or ambiguous, plus rulings m
 
 ## Scenario picks
 
-- **Ruled.** v1 scenarios: fan-in 183 (Germany Bank #18), fan-out 211 (Japan Bank #8), gather-scatter 28 (UK Bank #29). Pattern 28 was chosen over 15, which passes the baselines too but has only 2 inflows before it pays out and k = 5. Drafts live in `docs/scenarios/`.
+- **Ruled.** v1 scenarios: fan-in 183 (Germany Bank #18), fan-out 211 (Japan Bank #8), gather-scatter 28 (UK Bank #29). Pattern 28 was chosen over 15, which passes the baselines too but has only 2 inflows before it pays out and k = 5. Drafts live in the private admin repository, `drafts/`.
 - **Ruled.** 211's client set swaps in `800A60A40` (small daily USD payments) for `800A5D9E0` (near-$10k cash). Under the home-currency definition of "foreign," the spike's set let the launderer lead "most foreign currency" on days 6–8. With the swap, all three scenarios pass every baseline on every SAR day (2 to *k* − 1). The baselines are highest volume, most cash, most unique counterparties, most foreign currency and most one-off counterparties. Ties count as a hit.
 - **Ruled.** One scenario first. Scenario 28 is reviewed, frozen, designed and built end to end before 183 and 211 are reviewed in detail. Their drafts are saved for later review.
 

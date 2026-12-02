@@ -11,7 +11,7 @@ import pandas as pd
 import aml_data as d
 import candidates as cd
 
-DRAFTS = [  # (slot, pattern_id, launderer, decoys, status). Sets per docs/scenarios/*.md and DECISIONS.md.
+DRAFTS = [  # (slot, pattern_id, launderer, decoys, status). Sets per the admin repository's drafts/*.md and DECISIONS.md.
     ("fan-in", 183, "80075AF50@23",
      ["800754130@23", "80060C420@23", "80098DAD0@23", "80062E840@23", "80062CD40@23"], "draft"),
     ("fan-out", 211, "800A61040@9679",  # 800A60A40 (USD payer) replaces 800A5D9E0 (near-$10k cash)
