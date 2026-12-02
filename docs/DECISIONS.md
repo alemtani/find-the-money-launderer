@@ -53,8 +53,8 @@ These are defaults assumed where the PRD was silent or ambiguous, plus rulings m
 - A SAR propagating to other banks that deal with the client, so suspicion can be acted on without the full picture. This would make the non-hub typologies playable.
 - Per-country cash rules (the US CTR, Canada's and Australia's large-cash reports) and structuring as a typology.
 - Each client's expected activity from onboarding (KYC), which would give players a baseline to compare against. In v1 this would conflict with "profiles carry no signal." **Ruled** out of scope for v1, even though real banks have it.
-- An optional player feedback form at the end of a game (rating plus free text). **Ruled** out of scope for v1. It comes back as case ratings and feedback in a case library (DESIGN.md §10).
-- KYC expected activity in-game is a strong extension, not a footnote: it's the baseline real analysts compare against (DESIGN.md §10).
+- An optional player feedback form at the end of a game (rating plus free text). **Ruled** out of scope for v1. It comes back as case ratings and feedback in a case library (DESIGN.md §9).
+- KYC expected activity in-game is a strong extension, not a footnote: it's the baseline real analysts compare against (DESIGN.md §9).
 
 ## Cash (no CTR in v1)
 
@@ -119,8 +119,8 @@ These are defaults assumed where the PRD was silent or ambiguous, plus rulings m
 - **Ruled.** The browser only displays; Rust decides. Rust computes visibility, first-appearance days, daily totals and the state machine; the browser does slider filtering, grouping and layout.
 - **Ruled.** Every action requires `If-Match` (the game version: number of actions applied) and an `Idempotency-Key`. A seen key returns its stored response; a stale version gets `412` with the current view. The player token travels as `Authorization: Bearer`, never in the URL. The API is versioned under `/api/v1/`.
 - **Default.** Players pick a case from a list; there's no random draw. A game is started with `POST /api/v1/scenarios/{scenario_id}/games` and then addressed as `/api/v1/games/{game_id}` (DESIGN.md §6.4). The case list never reveals a typology.
-- **Default.** Every request except creating a player is authorized with an anonymous player token (random, stored hashed, no personal data). Games are looked up by ID and owner; someone else's game returns `404`. Rate limits per IP on creating players and starting games. Accounts, later, claim a player (DESIGN.md §6.3).
-- **Ruled.** This repository stays public (open source, so any future telemetry is inspectable). Scenario files live in a separate private repository and reach the server through `SCENARIOS_DIR`, filled at deploy; the server records versions in SQLite. The public repository ships a hand-written fixture scenario. The git history and the public dataset can still give answers away; accepted, since a cheater only spoils their own game (DESIGN.md §7).
+- **Default.** Every request except creating a player is authorized with an anonymous player token (random, stored hashed, no personal data). Games are looked up by ID and owner; someone else's game returns `404`. No rate limits in v1 (ruled): they come with real users; a spend limit on the LLM API key caps the cost meanwhile. Accounts, later, claim a player (DESIGN.md §6.3).
+- **Ruled.** This repository stays public. Scenario files live in a separate private admin repository (which also holds extractor configs, drafts and drafting tooling) and reach the server through `SCENARIOS_DIR`, filled at deploy; the server records versions in SQLite. The public repository ships a hand-written fixture scenario. The git history and the public dataset can still give answers away; accepted, since a cheater only spoils their own game (DESIGN.md §6.9).
 - **Ruled.** HI-Small is CDLA-Sharing-1.0. The game credits IBM's AMLworld dataset and links the licence on an About screen and in the README.
 - **Default.** Every response carries the whole visible view, no partial updates. The counterparty graph is plain SVG with its own layered layout, no graph library.
 

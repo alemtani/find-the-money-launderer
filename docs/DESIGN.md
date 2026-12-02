@@ -1,8 +1,8 @@
 # Design (PRD §10 step 3): single player
 
-**Status:** draft 3, for the design-review checkpoint. The game state machine, the stack (Rust JSON API + React app) and idempotent actions are agreed. Draft 2 added scenario selection, player identity and authorization, and the debrief prompt. Draft 3 keeps the repository public and moves the answer key out of it, and disguises the source data (§5.3, §7). Open items are in §8. Everything is built around scenario 28 (`docs/scenarios/28-gather-scatter.md`). Phase 2 (multiplayer) is out of scope.
+**Status:** draft 4, for the design-review checkpoint. The game state machine, the stack (Rust JSON API + React app) and idempotent actions are agreed. Draft 2 added scenario selection, player identity and authorization, and the debrief prompt. Draft 3 moved the answer key to a private admin repository and disguised the source data (§5.3, §6.9). Draft 4 folds scenario storage into the architecture and drops rate limiting for v1. Open items are in §7. Everything is built around scenario 28 (`docs/scenarios/28-gather-scatter.md`). Phase 2 (multiplayer) is out of scope.
 
-This file holds the decided design. Rejected options appear only in §9, and only where they were viable choices with real trade-offs. Rulings are also recorded in DECISIONS.md.
+This file holds the decided design. Rejected options appear only in §8, and only where they were viable choices with real trade-offs. Rulings are also recorded in DECISIONS.md.
 
 ## 1. Goals
 
@@ -80,7 +80,7 @@ Each scenario file carries four short verdict lines (caught, out of SARs, money 
 | Counting the days to guess the deadline | No total is ever shown, and scenarios have different *k* (28 and 183: 8, 211: 9). |
 | Refresh, quit and come back | Resume the same screen. The player token is kept on the device. |
 | Server restarts mid-game | Resume. Games are in durable storage. |
-| Browser storage cleared, or a different device | The player token is gone, so the server sees a new player with no games. The old games become unreachable, and the new player could replay a case. Accepted without accounts (§10). |
+| Browser storage cleared, or a different device | The player token is gone, so the server sees a new player with no games. The old games become unreachable, and the new player could replay a case. Accepted without accounts (§9). |
 | Another player's game ID, guessed or shared | `404`, the same as a game that doesn't exist. Game IDs are random as well, but the check is ownership, not secrecy. |
 | Starting a case you've already played | `409` with your existing game's ID; the app opens it (resume, or the debrief). |
 | Same game open in two tabs | Each action carries the game version it was taken on. A stale action is rejected ("this game moved on in another tab") instead of filing a second SAR or skipping a day (§6.4). |
@@ -94,7 +94,7 @@ Each scenario file carries four short verdict lines (caught, out of SARs, money 
 | Huge or hostile reason text | Capped at 500 characters; passed to the model as quoted player text, never as instructions; output is limited to the scenario's facts (§6.7). |
 | Scenario updated while a game is in progress | A game is pinned to the scenario version it started on. |
 | Revisiting a finished game | Shows the same debrief, with the stored feedback. |
-| Scripted mass player or game creation (LLM cost) | Rate limits per IP on creating players and starting games. |
+| Scripted mass player or game creation (LLM cost) | Not handled in v1. A monthly spend limit on the LLM API key caps the cost. Rate limits come later, with real users (§9). |
 
 ## 5. Game content
 
@@ -119,7 +119,7 @@ What follows for the game:
 
 ### 5.2 Writing the content
 
-References, counterparty names, case titles, verdict lines, the debrief text and the walkthrough get a plain first version during implementation, then improve after the first playtests. Wording doesn't change the architecture, and scenario versioning (a game is pinned to its version) makes a content update a new version, not a migration. Shipped content is authored in the private scenario repository (§7).
+References, counterparty names, case titles, verdict lines, the debrief text and the walkthrough get a plain first version during implementation, then improve after the first playtests. Wording doesn't change the architecture, and scenario versioning (a game is pinned to its version) makes a content update a new version, not a migration. Shipped content is authored in the private admin repository (§6.9).
 
 ### 5.3 Disguising the source data
 
@@ -132,6 +132,10 @@ The dataset is public with its labels, so the game shouldn't make a lookup trivi
 Kept as they are: amounts, currencies and payment formats (PRD: raw amounts). That means a determined player can still match amounts against the public dataset. Accepted: there's no leaderboard, and a cheater only cheats themselves.
 
 Tests: the warp keeps day membership and order on every scenario; the bank and account maps are one-to-one; no dataset bank name or account ID appears in a scenario file (scenario lint).
+
+### 5.4 Licence and credit
+
+HI-Small is published on Kaggle under the Community Data License Agreement – Sharing 1.0 (CDLA-Sharing-1.0). It allows using and sharing the data, including modified data, provided the licence terms travel with it and no further restrictions are added. The game serves parts of the data to players, so it credits IBM's AMLworld dataset (Altman et al., NeurIPS 2023) and links the licence on an About screen in the app and in the README. Keeping the full scenario files unpublished is allowed: the licence doesn't oblige publishing. (A plain reading of the licence, not legal advice.)
 
 ## 6. Architecture
 
@@ -199,7 +203,6 @@ Every request is authorized, without accounts or sign-in (PRD keeps those out of
 - **Anonymous player identity.** On first launch the app calls `POST /api/v1/players` and gets a player token: 256 random bits, no personal data. The app keeps it on the device (browser storage now, secure storage in an app) and sends it as `Authorization: Bearer <token>` on every other request. The server stores only a SHA-256 hash of it.
 - **Ownership on every request.** The server resolves the token to a player, then looks a game up by game ID **and** player (`WHERE id = ? AND player_id = ?`). A game that belongs to someone else returns `404`, the same as one that doesn't exist, so IDs reveal nothing. Game IDs are random UUIDs, but security rests on the ownership check, not on IDs being secret.
 - **One game per scenario per player.** Starting a scenario you already have a game for returns `409` with that game's ID. This replaces the old "new game once this one expires" rule: with a case list, the loophole to close is replaying a case whose answer you know.
-- **Rate limits** per IP on `POST /players` and on starting games, because each game can cost one LLM call. Limits are config values.
 - **Later, accounts.** An account would claim an existing player ID, so games carry over across devices. Nothing in the API changes except how the token is obtained.
 - **CORS** allows only the app's own origin (and the Capacitor origin later).
 
@@ -260,7 +263,7 @@ What `GET /games/{id}` and every action return. It's the whole visible state eac
 ### 6.6 Storage (SQLite)
 
 - `players`: ID, token hash, created, last seen.
-- `scenario_versions`: scenario ID, version, content hash, loaded at. The server loads scenario files from `SCENARIOS_DIR` at startup (§7) and records each version here so games can pin to it. A game whose version is no longer deployed still replays: the content hash catches a mismatch, and old versions stay in the private repository and the deployed directory.
+- `scenario_versions`: scenario ID, version, content hash, loaded at. The server loads scenario files from `SCENARIOS_DIR` at startup (§6.9) and records each version here so games can pin to it. A game whose version is no longer deployed still replays: the content hash catches a mismatch, and old versions stay in the admin repository and the deployed directory.
 - `games`: ID, player, scenario ID and version, created, last action time. Unique on (player, scenario).
 - `actions`: game, sequence number (the version), idempotency key (unique per game), the action, the stored response, time. The state is `apply` replayed over these.
 - `debriefs`: game, feedback status, attempts, the LLM output, error, time.
@@ -374,31 +377,25 @@ web/              React + TypeScript app
 fixtures/         hand-written fixture scenario for tests and CI
 ```
 
-Real scenario files live in the private scenario repository (§7), not here.
+Real scenario files live in the private admin repository (§6.9), not here.
 
-## 7. Scenario data and the answer key
+### 6.9 Scenario files
 
-**This repository stays public.** It's open source so that, if telemetry is ever added, anyone can read exactly what is collected from their sessions. So the answer key can't live in it.
+Scenario files are the answer key, so they live in a separate private repository, an admin repository (e.g. `find-the-money-launderer-admin`):
 
-**Scenario files live in a separate private repository** (e.g. `find-the-money-launderer-scenarios`) and reach the server as deployment configuration:
+- **What it holds:** the scenario files, each scenario's extractor config (dataset picks and the disguise seed, §5.3), the authored drafts, and the scenario-drafting tooling (agents, notebooks) as it grows. Changes are reviewed in pull requests. Its CI runs scenario lint and the heuristic baselines with this repository's crates, pinned to a commit.
+- **How it reaches the server:** the server loads every file in the directory named by `SCENARIOS_DIR` at startup and records each version in SQLite (§6.6). At deploy, that directory is filled from a checkout of the admin repository, using a read-only deploy key kept as a deployment secret. At a few hundred KB, a scenario file is too big for an environment variable or a managed secret, so the variable points at the files.
+- **Format changes touch both repositories:** each file carries a format version, and the loader refuses a version it doesn't know, so a mismatch fails at startup, not mid-game.
+- **This repository ships a fixture scenario** written by hand, not taken from the dataset, so tests, CI and contributors can run the whole game without the private files.
+- **Already public, left alone:** the git history, the current `docs/scenarios/` drafts and `spike/` give scenario 28 away to anyone who digs, and amounts can always be traced to the dataset (§5.3). The drafts move to the admin repository when it exists; the history stays. Anyone who goes that far only spoils their own game.
 
-- The server reads scenarios from the directory named by the `SCENARIOS_DIR` environment variable. At deploy, that directory is filled from the private repository (its access key is a deployment secret). The server loads every file at startup and records each version in SQLite (§6.6); games pin to a version.
-- The files themselves don't go into an environment variable or a secret value: a scenario file is a few hundred KB, above typical limits (about 64 KB in managed secret stores, about 128 KB per environment variable on Linux). The variable points at the files instead.
-- The private repository holds the scenario files, each scenario's extractor config (dataset picks and the disguise seed, §5.3) and the authored drafts. Its CI runs scenario lint and the heuristic baselines with the public crates. Changes are still reviewed in pull requests.
-- **The public repository ships a fixture scenario** written by hand, not taken from the dataset, so tests, CI and contributors can run the whole game without the private files.
-- **Already public, left alone:** the git history and the current `docs/scenarios/` drafts give away scenario 28 to anyone who digs. The drafts move to the private repository when it exists; the history stays. Anyone who goes that far is only spoiling their own game.
-- **The dataset can always be traced** through amounts (§5.3). Same answer.
-
-**Licence and credit.** HI-Small is published on Kaggle under the Community Data License Agreement – Sharing 1.0 (CDLA-Sharing-1.0). It allows using and sharing the data, including modified data, provided the licence terms travel with it and no further restrictions are added. The game serves parts of the data to players, so it credits IBM's AMLworld dataset (Altman et al., NeurIPS 2023) and links the licence on an About screen in the app and in the README. Keeping the full scenario files unpublished is allowed: the licence doesn't oblige publishing. (A plain reading of the licence, not legal advice.)
-
-## 8. Still open
+## 7. Still open
 
 - **Scenario file format:** JSON per version (e.g. `28/v1.json` in the private repository) with the contents in PRD §4.3, plus references, counterparty names, verdict lines and the walkthrough. Details are settled with the extraction code.
 - **Generators for bank names and account numbers** per country, and the warp's limits, checked against the scenarios so business-hours payments stay plausible.
-- **Rate-limit numbers** for player creation and game starts.
 - **Feedback eval** (step 5): a dozen sample SAR histories per scenario, graded for grounding and usefulness, to tune effort and the prompt.
 
-## 9. Alternatives considered
+## 8. Alternatives considered
 
 | Option | For | Against | Decision |
 |---|---|---|---|
@@ -406,24 +403,27 @@ Real scenario files live in the private scenario repository (§7), not here.
 | Postgres | Scales out; richer queries for future play data | A database server to run for a tiny workload | SQLite now. The storage layer is small enough to move later. |
 | Real accounts and sign-in now | Cross-device games, real no-replay rule | Sign-up friction for a short game; PRD keeps accounts out of v1 | Anonymous player tokens, upgradeable to accounts (§6.3) |
 | Random scenario at start | Simplest; no list to design | Can't choose or come back to a case; a replay rule per random draw is awkward | Case list (§2) |
-| Scenarios authored in the database | Answers out of the code | Loses review in pull requests and CI lint; the content still needs a reviewed source | Files in a private repository (§7) |
-| Making this repository private | Simplest way to hide the answers | No public view of the code, and so of any future telemetry | Public code, private scenario repository |
-| Scenario files encrypted in this repository (e.g. sops or age), key as a secret | One repository; files versioned with the code | Diffs are unreadable in review; contributors can't run real scenarios anyway | Private repository |
+| Scenarios authored in the database | Answers out of the code | Loses review in pull requests and CI lint; the content still needs a reviewed source | Files in a private admin repository (§6.9) |
+| Scenario files encrypted in this repository (e.g. sops or age), key as a secret | One repository; files versioned with the code | Diffs are unreadable in review; a leaked key opens every past version for good; contributors can't run real scenarios anyway | Private admin repository |
+| Free object storage (Cloudflare R2 or Backblaze B2 free tier) | No git at deploy | No review, diffs or CI; another account and credential; drafts and tooling still need a home | Private admin repository |
+| Private Kaggle dataset | Next to the source data; versioned; free | Same as object storage: no review or CI | Private admin repository |
+| Files only on the server's disk | Nothing to set up | One copy, no history or review; lost with the host | Private admin repository |
 | Per-transaction random time jitter | Simple | Breaks order within a day and same-time-every-day regularity | One monotone warp per scenario (§5.3) |
 | Streaming the feedback text as it's written | Feels faster | Can't validate the JSON or the grounding before showing it | Structured output, shown whole when it passes the checks |
 
-## 10. Future extensions
+## 9. Future extensions
 
 - **Case library with ratings and feedback:** players rate a case and leave comments after the debrief; the list could sort or filter by rating. Needs moderation and, for honest ratings, stronger identity.
 - **KYC in-game:** each client's expected activity from onboarding ("expected turnover £5k/month, UK only"), the baseline real analysts compare against. A strong realism gain, but it conflicts with "profiles carry no signal" and needs scenario authoring and baseline checks of its own.
 - **Accounts and cross-device play:** an account claims an anonymous player, so games follow you. Opens retry windows (replay a case after some time) and long-term progress.
-- **Scores and leaderboards:** only worth it once cheating against the public dataset is addressed (§7).
+- **Rate limits** on creating players and starting games, once there are real users.
+- **Scores and leaderboards:** only worth it once cheating against the public dataset is addressed (§5.3).
 - **SAR propagation to other banks,** so suspicion can be acted on without the full picture. Makes the non-hub typologies playable.
 - **Per-country cash rules** (US CTR, Canada's and Australia's large-cash reports) and structuring as a typology.
 - **App-store app:** the React app wrapped with Capacitor, on the same API.
 - **Multiplayer (Phase 2),** and anonymized play data feeding detection work.
 
-## 11. Constraints carried from earlier
+## 10. Constraints carried from earlier
 
 - **Game state vs. view state:** the open tab, slider position and open dialogs are view state. They live in the app, not the game.
 - Replaying a game from its recorded actions gives resume, tests, the agent eval harness and, later, anonymized play data from the same thing.
