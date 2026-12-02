@@ -1,12 +1,12 @@
 //! The `scenario-lint` command the admin repository's CI runs on every scenario file before it
 //! can be merged or deployed (DESIGN.md §6.9).
 
+mod common;
+
 use std::path::{Path, PathBuf};
 use std::process::{Command, Output};
 
-fn fixture_path() -> PathBuf {
-    Path::new(env!("CARGO_MANIFEST_DIR")).join("../../fixtures/scenarios/fixture/v1.json")
-}
+use common::{fixture_path, fixture_text};
 
 fn run(args: &[&Path]) -> Output {
     Command::new(env!("CARGO_BIN_EXE_scenario-lint"))
@@ -24,8 +24,7 @@ fn broken_copy(name: &str, edit: impl FnOnce(String) -> String) -> PathBuf {
     let dir = std::env::temp_dir().join(format!("scenario-lint-{}-{name}", std::process::id()));
     std::fs::create_dir_all(&dir).unwrap();
     let path = dir.join("v1.json");
-    let text = std::fs::read_to_string(fixture_path()).unwrap();
-    std::fs::write(&path, edit(text)).unwrap();
+    std::fs::write(&path, edit(fixture_text())).unwrap();
     path
 }
 

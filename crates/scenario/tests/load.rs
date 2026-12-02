@@ -1,19 +1,13 @@
 //! Loading scenario files: format version and parsing, against the hand-written fixture.
 //! Expected values are read off `fixtures/scenarios/fixture/v1.json` by hand.
 
-use std::path::{Path, PathBuf};
+mod common;
 
+use std::path::Path;
+
+use common::{fixture_path, fixture_value};
 use scenario::{ClientId, Currency, LoadError, Scenario, TxnId, Typology, from_json, load_file};
 use serde_json::{Value, json};
-
-fn fixture_path() -> PathBuf {
-    Path::new(env!("CARGO_MANIFEST_DIR")).join("../../fixtures/scenarios/fixture/v1.json")
-}
-
-fn fixture_value() -> Value {
-    let text = std::fs::read_to_string(fixture_path()).expect("fixture is readable");
-    serde_json::from_str(&text).expect("fixture is JSON")
-}
 
 /// Load the fixture after `edit` has changed its JSON.
 fn load_edited(edit: impl FnOnce(&mut Value)) -> Result<Scenario, LoadError> {
