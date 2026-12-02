@@ -12,6 +12,10 @@
 
 <!-- The commands run and their result (tests, clippy, coverage, mutants). -->
 
+### Refactor
+
+<!-- What was cleaned up after green (duplication, long functions, names, test helpers), with the commit. Tests stay green and keep their expected values; call out any deliberate API change. If nothing needed it, say why. -->
+
 ### Mutants
 
 <!-- `cargo-mutants --in-diff` result. List each `#[mutants::skip]` added and why the mutant is equivalent. -->

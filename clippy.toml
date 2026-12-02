@@ -1,0 +1,2 @@
+# Functions in crates/* stay under 80 lines (DECISIONS.md, Verification).
+too-many-lines-threshold = 80
