@@ -11,64 +11,75 @@ use crate::model::{
 };
 
 /// One structural problem in a scenario file. [`lint`] reports all of them at once.
-#[derive(Debug, Clone, PartialEq)]
+#[derive(Debug, Clone, PartialEq, thiserror::Error)]
 pub enum Problem {
+    #[error("bank ID {0} is used twice")]
     DuplicateBank(BankId),
+    #[error("account ID {0} is used twice")]
     DuplicateAccount(AccountId),
+    #[error("client ID {0} is used twice")]
     DuplicateClient(ClientId),
+    #[error("transaction ID {0} is used twice")]
     DuplicateTxn(TxnId),
-    UnknownBank {
-        referenced_by: String,
-        bank: BankId,
-    },
+    #[error("{referenced_by} names unknown bank {bank}")]
+    UnknownBank { referenced_by: String, bank: BankId },
+    #[error("{referenced_by} names unknown account {account}")]
     UnknownAccount {
         referenced_by: String,
         account: AccountId,
     },
+    #[error("{referenced_by} names unknown client {client}")]
     UnknownClient {
         referenced_by: String,
         client: ClientId,
     },
-    UnknownTxn {
-        referenced_by: String,
-        txn: TxnId,
-    },
+    #[error("{referenced_by} names unknown transaction {txn}")]
+    UnknownTxn { referenced_by: String, txn: TxnId },
+    #[error("client {0} has no account")]
     ClientWithoutAccount(ClientId),
-    DayOutOfRange {
-        referenced_by: String,
-        day: Day,
-    },
+    #[error("{referenced_by} is on day {day}, outside 1 to the cash-out day")]
+    DayOutOfRange { referenced_by: String, day: Day },
+    #[error("{referenced_by} is at minute {minute}, outside the day (0 to 1439)")]
     MinuteOutOfRange {
         referenced_by: String,
         minute: Minute,
     },
-    NegativeAmount {
-        referenced_by: String,
-    },
-    BadOpenDate {
-        account: AccountId,
-        date: String,
-    },
+    #[error("{referenced_by} has a negative amount")]
+    NegativeAmount { referenced_by: String },
+    #[error("account {account} has open date {date:?}, not YYYY-MM-DD")]
+    BadOpenDate { account: AccountId, date: String },
+    #[error("no USD rate for {0:?}, which is used")]
     MissingUsdRate(Currency),
+    #[error("the USD rate for {0:?} isn't positive")]
     BadUsdRate(Currency),
+    #[error("first_sar_day is 0; days start at 1")]
     NoSarOnDay0,
+    #[error("max_sars is 0")]
     NoSars,
+    #[error(
+        "no winning SAR day: first_sar_day {first_sar_day} is not before the cash-out day {cash_out_day}"
+    )]
     NoWinningSarDay {
         first_sar_day: Day,
         cash_out_day: Day,
     },
+    #[error("cash-out transaction {0} isn't labelled laundering")]
     CashOutNotLaundering(TxnId),
+    #[error("cash-out transaction {txn} is on day {day}, not the cash-out day {cash_out_day}")]
     CashOutNotOnDayK {
         txn: TxnId,
         day: Day,
         cash_out_day: Day,
     },
+    #[error("cash-out transaction {0} doesn't touch the launderer's accounts")]
     CashOutNotLaunderers(TxnId),
-    CashOutNotLast {
-        cash_out: TxnId,
-        later: TxnId,
-    },
+    #[error(
+        "cash-out transaction {cash_out} isn't the last laundering transaction: {later} is later"
+    )]
+    CashOutNotLast { cash_out: TxnId, later: TxnId },
+    #[error("the launderer, {0}, is also listed as a decoy")]
     LaundererIsDecoy(ClientId),
+    #[error("decoy {0} is listed twice")]
     DuplicateDecoy(ClientId),
 }
 
