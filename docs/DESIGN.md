@@ -1,6 +1,6 @@
 # Design (PRD §10 step 3): single player
 
-**Status:** draft 4, for the design-review checkpoint. The game state machine, the stack (Rust JSON API + React app) and idempotent actions are agreed. Draft 2 added scenario selection, player identity and authorization, and the debrief prompt. Draft 3 moved the answer key to a private admin repository and disguised the source data (§5.3, §6.9). Draft 4 folds scenario storage into the architecture and drops rate limiting for v1. Open items are in §7. Everything is built around scenario 28 (`docs/scenarios/28-gather-scatter.md`). Phase 2 (multiplayer) is out of scope.
+**Status:** agreed at the design-review checkpoint. Open items, settled during implementation, are in §7. Everything is built around scenario 28 (`docs/scenarios/28-gather-scatter.md`). Phase 2 (multiplayer) is out of scope.
 
 This file holds the decided design. Rejected options appear only in §8, and only where they were viable choices with real trade-offs. Rulings are also recorded in DECISIONS.md.
 
@@ -182,7 +182,7 @@ Transitions, with scenario 28 (k = 8, last day 7):
 |---|---|---|
 | Authoritative core | Rust: `scenario`, `game`, `extract`, `server` (axum JSON API), later `eval` | Hidden information, rules and extraction in one tested place. |
 | Storage | SQLite, one file | Durable across restarts, no database server, enough for this scale. |
-| Browser app | TypeScript, React + Vite, installable as a web app | Most mature tooling for charts, SVG and gestures. Later wrapped with Capacitor for the app stores. |
+| Browser app | TypeScript, React + Vite, installable as a web app | Most mature tooling for charts, SVG and gestures. Later wrapped with Capacitor for the app stores. API types are generated from the Rust types with `ts-rs`. |
 | Counterparty graph | Plain SVG, own layered layout | The PRD fixes the layout (senders left, recipients right, both ways underneath); no graph library needed, and it ports to an app. |
 
 **The browser only displays; Rust decides.** Rust computes everything the PRD says is tested (visibility, first-appearance day per counterparty, daily money in, money out and net flow, the state machine). The browser does presentation only: slider filtering, grouping rows, layout. The agent eval harness uses the same API, so it sees exactly what a player sees.
@@ -391,6 +391,7 @@ Scenario files are the answer key, so they live in a separate private repository
 
 ## 7. Still open
 
+- **Hosting:** where the server runs and how deploys fill `SCENARIOS_DIR` (§6.9). Picked early in implementation, since phone playtests need it.
 - **Scenario file format:** JSON per version (e.g. `28/v1.json` in the private repository) with the contents in PRD §4.3, plus references, counterparty names, verdict lines and the walkthrough. Details are settled with the extraction code.
 - **Generators for bank names and account numbers** per country, and the warp's limits, checked against the scenarios so business-hours payments stay plausible.
 - **Feedback eval** (step 5): a dozen sample SAR histories per scenario, graded for grounding and usefulness, to tune effort and the prompt.

@@ -4,7 +4,7 @@ Six clients. One of them is laundering money. Catch them before the money disapp
 
 Find the Money Launderer is a browser game of AML investigation. Day by day you review real-looking transactions with only the view a real bank has, then decide who to report. You get two Suspicious Activity Reports. Each case builds your eye for genuine red flags and for the patterns that only look suspicious. Cases come from realistic synthetic bank data with known ground truth. After every game, a debrief shows the whole scheme, including the hops your bank never saw.
 
-**Status:** Phase 1 (single player) in progress, step 3 of 5: design, built around scenario 28. The design (journey, state machine, Rust JSON API + React app, case selection, authorization, debrief prompt) is in `docs/DESIGN.md`, draft 4, in review (scenario drafting essentially done; drafts in `docs/scenarios/`). Tech spike done, see `spike/FINDINGS.md`.
+**Status:** Phase 1 (single player) in progress, step 4 of 5: implementation, starting with scenario 28 end to end. The design is agreed (`docs/DESIGN.md`); the implementation plan is in `docs/DECISIONS.md`. Scenario drafts are in `docs/scenarios/`; tech spike findings in `spike/FINDINGS.md`.
 
 ## Setup
 
