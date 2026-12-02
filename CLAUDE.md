@@ -8,8 +8,8 @@ A browser game for practicing anti-money-laundering (AML) detection. In single p
 1. Tech spike (§4.1): data findings and visualizations → `spike/FINDINGS.md`. **Checkpoint: review.** Done.
 2. Scenario drafting (§4.2–4.3): 3 scenarios, reviewed, frozen, passing lint and heuristic baselines. Essentially done.
    Start from `spike/FINDINGS.md` and `docs/DECISIONS.md`. Picks (ruled): fan-in 183, fan-out 211, gather-scatter 28. Drafts: `docs/scenarios/`, data export: `spike/scenario_drafts.py`. **Scenario 28 goes first**: review, freeze, then design and build it end to end. 183 and 211 are reviewed later. 28's profiles are agreed; its debrief text is reviewed before freeze (DECISIONS.md).
-3. Design: architecture, data flow, and an end-to-end walkthrough with edge cases. **Checkpoint: design review.** ← **CURRENT STEP** (designed around scenario 28). `docs/DESIGN.md` draft 4: journey, edge cases, state machine, stack (Rust JSON API + React app), case selection, player authorization, API, debrief prompt, data disguise and scenario storage in a private admin repository. In checkpoint review; open items in its §7.
-4. Implementation: one scenario end to end, then the other two.
+3. Design: architecture, data flow, and an end-to-end walkthrough with edge cases. **Checkpoint: design review.** Done: `docs/DESIGN.md` (designed around scenario 28); open items in its §7.
+4. Implementation: one scenario end to end, then the other two. ← **CURRENT STEP**. Plan in DECISIONS.md, "Implementation plan (step 4)": M0 contract (scenario types, fixture, `ts-rs` view types, private admin repo) → M1 core flow end to end on the fixture (tracks: data, Rust core, web, deploy) → M2 features in parallel → M3 content, freeze 28, then 183 and 211.
 5. Testing: unit tests, scenario lint, heuristic baselines, AI agent eval, and phone playtests.
 
 Phase 2 (multiplayer) is context only. Don't build it.

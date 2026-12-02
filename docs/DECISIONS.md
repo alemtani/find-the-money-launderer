@@ -123,4 +123,24 @@ These are defaults assumed where the PRD was silent or ambiguous, plus rulings m
 - **Ruled.** This repository stays public. Scenario files live in a separate private admin repository (which also holds extractor configs, drafts and drafting tooling) and reach the server through `SCENARIOS_DIR`, filled at deploy; the server records versions in SQLite. The public repository ships a hand-written fixture scenario. The git history and the public dataset can still give answers away; accepted, since a cheater only spoils their own game (DESIGN.md §6.9).
 - **Ruled.** HI-Small is CDLA-Sharing-1.0. The game credits IBM's AMLworld dataset and links the licence on an About screen and in the README.
 - **Default.** Every response carries the whole visible view, no partial updates. The counterparty graph is plain SVG with its own layered layout, no graph library.
+- **Ruled.** The app's TypeScript types for the API (view, actions, debrief) are generated from the Rust types with `ts-rs`, never written by hand, so the two can't drift. CI fails if the generated files are out of date.
+
+## Implementation plan (step 4)
+
+- **Ruled.** The Rust core is built whole, not slice by slice: the full state machine (all four outcomes, give up, SAR reasons stored), visibility and computed facts, with unit tests. The UI reveals it step by step.
+- **Ruled.** Player tokens, ownership checks, SQLite storage with resume by replay, `If-Match` and `Idempotency-Key`, and the dev reset are part of the core flow, not later features: every endpoint depends on them, and adding them afterwards would rewrite every handler.
+- **Ruled.** The deterministic debrief and the LLM feedback are separate pieces of work. SAR reasons are captured from the core flow on; only the LLM call comes later.
+- **Ruled.** Milestones. Tracks inside a milestone run in parallel.
+  - **M0, contract** (serial, short; everything waits on it): the scenario file format as Rust types in `crates/scenario`, the hand-written fixture scenario, the view JSON shape with `ts-rs` types, and the private admin repository with `docs/scenarios/` moved into it.
+  - **M1, core flow end to end on the fixture.**
+    - A. Data: `crates/extract` with the disguise (DESIGN.md §5.3), payment references and counterparty names (plain first versions), then scenario lint and heuristic baselines. Produces scenario 28's file; also extracts 183 and 211 for an early baseline check only, since re-picking a scenario takes a long time.
+    - B. Rust core: `crates/game` (state machine, visibility, facts), then `crates/server` (SQLite, players and ownership, actions with `If-Match` and idempotency, dev `DELETE`, a stub debrief endpoint).
+    - C. Web: a bare-bones app against the fixture: a one-case list, briefing, day view as a plain table, End day, File SAR (client and optional reason), the wrong-SAR banner and cleared client, the verdict screen, and a hardcoded debrief (outcome and SARs). Refresh resumes.
+    - D. Deploy: pick a host; CI deploys the server and fills `SCENARIOS_DIR` from the admin repository with a read-only deploy key.
+    - Exit: the fixture played on a phone through every outcome, then scenario 28 swapped in.
+  - **M2, features** (all parallel): visualizations (counterparty graph, money-in/out and net-flow chart, day slider, grouping, first-appearance and muted markers); the deterministic debrief (reveal, highlighted laundering transactions, typology and flow graph, walkthrough, decoys, SAR timeline); LLM feedback (background call, polling, retry, grounding check); the give-up button and the full case list (not started, resume, see debrief); primer, info tab and About screen with placeholder text; the agent eval harness (`crates/eval`, starts step 5's work early).
+  - **M3, content and freeze:** rich content for 28 (references, names, debrief text, walkthrough, verdict lines, primer and info-tab text), reviewed, then 28 frozen. Then 183 and 211: review, content, lint and baselines, freeze.
+  - **Then step 5:** feedback eval, agent eval runs, phone playtests.
+- **Ruled.** The critical path is M0 → track B → wiring track C to it. Tracks A and D run alongside without blocking it.
+- **Open.** The host for deployment (M1 track D).
 
