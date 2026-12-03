@@ -11,9 +11,9 @@ use crate::ExtractError;
 /// The dataset picks for one scenario and its disguise seed.
 ///
 /// ```toml
-/// pattern = 28          # the pattern's position in HI-Small_Patterns.txt, from 0
-/// bank = "211"          # the player's bank, as a dataset bank ID
-/// seed = 1234           # the disguise seed (A3)
+/// pattern = 1           # the pattern's position in HI-Small_Patterns.txt, from 0
+/// bank = "10"           # the player's bank, as a dataset bank ID
+/// seed = 42             # the disguise seed (A3)
 ///
 /// [clients]             # each client's letter and dataset entity ID
 /// A = "..."
