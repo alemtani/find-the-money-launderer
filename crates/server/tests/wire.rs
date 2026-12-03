@@ -92,6 +92,7 @@ fn every_error_code_is_snake_case() {
         ErrorCode::IllegalAction,
         ErrorCode::FeedbackNotFailed,
         ErrorCode::RetryLimit,
+        ErrorCode::Internal,
     ];
     assert_eq!(
         to_value(&codes),
@@ -105,7 +106,8 @@ fn every_error_code_is_snake_case() {
             "version_mismatch",
             "illegal_action",
             "feedback_not_failed",
-            "retry_limit"
+            "retry_limit",
+            "internal"
         ])
     );
 }

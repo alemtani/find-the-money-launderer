@@ -8,11 +8,24 @@ publish.workspace = true
 [dependencies]
 scenario.workspace = true
 serde.workspace = true
+serde_json.workspace = true
 ts-rs.workspace = true
 game.workspace = true
+axum = "0.8"
+tokio = { version = "1.54.1", features = ["rt-multi-thread", "macros", "net"] }
+tower-http = { version = "0.7.1", features = ["compression-gzip", "compression-br"] }
+rusqlite = { version = "0.43.0", features = ["bundled"] }
+sha2 = "0.11.3"
+base64 = "0.23.1"
+uuid = { version = "1.29.3", features = ["v4"] }
+thiserror.workspace = true
+getrandom = "0.4.3"
 
 [dev-dependencies]
-serde_json.workspace = true
+brotli = "9.1.3"
+flate2 = "1.1.11"
+reqwest = { version = "0.13.5", default-features = false, features = ["json", "rustls"] }
+tempfile = "3.27.0"
 
 [lints]
 workspace = true

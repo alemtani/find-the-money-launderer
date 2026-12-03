@@ -33,6 +33,11 @@ impl Prepared {
     pub fn scenario(&self) -> &Scenario {
         &self.scenario
     }
+
+    /// The case header every view of this scenario carries; also what the case list shows.
+    pub fn header(&self) -> &CaseHeader {
+        &self.header
+    }
 }
 
 /// Everything the player can see of `game`. Before the game ends this holds nothing hidden:

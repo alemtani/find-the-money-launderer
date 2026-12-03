@@ -1,0 +1,265 @@
+//! Startup: loading `SCENARIOS_DIR` into the store, recording scenario versions, migrations,
+//! and the checks that keep games replayable (DESIGN.md §6.6, §6.9).
+
+mod common;
+
+use common::{FIXTURE, Options, START_MS, SeedGame, TestServer, fixture_with, seq_uuid};
+use scenario::ScenarioId;
+use server::{StartupError, StoreError};
+use sha2::{Digest, Sha256};
+
+fn versions(s: &TestServer) -> Vec<(String, u32, Vec<u8>, i64)> {
+    s.db()
+        .prepare(
+            "SELECT scenario_id, version, content_hash, loaded_at FROM scenario_versions
+             ORDER BY scenario_id, version",
+        )
+        .unwrap()
+        .query_map([], |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?, r.get(3)?)))
+        .unwrap()
+        .collect::<Result<_, _>>()
+        .unwrap()
+}
+
+fn sha256(text: &str) -> Vec<u8> {
+    Sha256::digest(text.as_bytes()).to_vec()
+}
+
+fn with_files(files: &[(&str, &str)]) -> Options {
+    Options {
+        scenarios: files
+            .iter()
+            .map(|(p, c)| ((*p).to_owned(), (*c).to_owned()))
+            .collect(),
+        ..Options::default()
+    }
+}
+
+async fn start_error(files: &[(&str, &str)]) -> StartupError {
+    match TestServer::try_start(with_files(files)).await {
+        Ok(_) => panic!(
+            "started with {:?}",
+            files.iter().map(|f| f.0).collect::<Vec<_>>()
+        ),
+        Err(e) => e,
+    }
+}
+
+#[tokio::test]
+async fn every_scenario_version_is_recorded_with_its_hash() {
+    let v2 = fixture_with(|f| f["version"] = serde_json::json!(2));
+    let s = TestServer::start_with(with_files(&[
+        ("fixture/v1.json", FIXTURE),
+        ("fixture/v2.json", &v2),
+    ]))
+    .await;
+    assert_eq!(
+        versions(&s),
+        vec![
+            ("fixture".into(), 1, sha256(FIXTURE), START_MS),
+            ("fixture".into(), 2, sha256(&v2), START_MS),
+        ]
+    );
+}
+
+#[tokio::test]
+async fn a_restart_keeps_when_each_version_was_first_loaded() {
+    let s = TestServer::start().await;
+    s.clock().advance(60_000);
+    let v2 = fixture_with(|f| f["version"] = serde_json::json!(2));
+    s.write_scenario("fixture/v2.json", &v2);
+    let s = s.restart().await;
+    assert_eq!(
+        versions(&s),
+        vec![
+            ("fixture".into(), 1, sha256(FIXTURE), START_MS),
+            ("fixture".into(), 2, sha256(&v2), START_MS + 60_000),
+        ]
+    );
+}
+
+#[tokio::test]
+async fn a_version_whose_file_changed_is_refused() {
+    let s = TestServer::start().await;
+    // Same scenario and version, different bytes: a frozen version was edited in place.
+    s.write_scenario("fixture/v1.json", &format!("{FIXTURE}\n"));
+    match s.try_restart().await {
+        Err(StartupError::ChangedVersion { id, version }) => {
+            assert_eq!((id, version), (ScenarioId::new("fixture"), 1));
+        }
+        Err(e) => panic!("wrong error: {e}"),
+        Ok(_) => panic!("restarted with a changed version"),
+    }
+}
+
+#[tokio::test]
+async fn a_version_no_game_uses_may_be_withdrawn() {
+    let v2 = fixture_with(|f| f["version"] = serde_json::json!(2));
+    let s = TestServer::start_with(with_files(&[
+        ("fixture/v1.json", FIXTURE),
+        ("fixture/v2.json", &v2),
+    ]))
+    .await;
+    s.remove_scenario("fixture/v1.json");
+    s.restart().await;
+}
+
+#[tokio::test]
+async fn a_version_a_game_is_pinned_to_must_stay_deployed() {
+    let v2 = fixture_with(|f| f["version"] = serde_json::json!(2));
+    let s = TestServer::start_with(with_files(&[
+        ("fixture/v1.json", FIXTURE),
+        ("fixture/v2.json", &v2),
+    ]))
+    .await;
+    s.new_player().await;
+    s.seed_game(&SeedGame {
+        id: "g-1",
+        player_id: &seq_uuid(1),
+        scenario_id: "fixture",
+        version: 1,
+        actions: &[],
+    });
+    s.remove_scenario("fixture/v1.json");
+    match s.try_restart().await {
+        Err(StartupError::MissingVersion { id, version }) => {
+            assert_eq!((id, version), (ScenarioId::new("fixture"), 1));
+        }
+        Err(e) => panic!("wrong error: {e}"),
+        Ok(_) => panic!("restarted without a pinned version"),
+    }
+}
+
+#[tokio::test]
+async fn an_empty_scenarios_dir_is_refused() {
+    assert!(matches!(
+        start_error(&[]).await,
+        StartupError::Store(StoreError::Empty(_))
+    ));
+}
+
+#[tokio::test]
+async fn a_scenarios_dir_with_only_other_files_is_refused() {
+    assert!(matches!(
+        start_error(&[("README.md", "hello"), ("fixture/notes.txt", "hi")]).await,
+        StartupError::Store(StoreError::Empty(_))
+    ));
+}
+
+#[tokio::test]
+async fn files_that_are_not_versions_are_ignored() {
+    TestServer::start_with(with_files(&[
+        ("fixture/v1.json", FIXTURE),
+        ("README.md", "not a scenario"),
+        ("fixture/notes.txt", "not a scenario"),
+        ("fixture/v1.json.bak", "{"),
+        ("fixture/vx.json", "{"),
+        ("fixture/1.json", "{"),
+        ("fixture/old/v1.json", "{"),
+    ]))
+    .await;
+}
+
+#[tokio::test]
+async fn a_file_in_the_wrong_folder_is_refused() {
+    match start_error(&[("other/v1.json", FIXTURE)]).await {
+        StartupError::Store(StoreError::Misplaced { path, id, version }) => {
+            assert!(path.ends_with("other/v1.json"), "{path}");
+            assert_eq!((id, version), (ScenarioId::new("fixture"), 1));
+        }
+        e => panic!("wrong error: {e}"),
+    }
+}
+
+#[tokio::test]
+async fn a_file_with_the_wrong_version_name_is_refused() {
+    for name in ["fixture/v2.json", "fixture/v01.json"] {
+        match start_error(&[(name, FIXTURE)]).await {
+            StartupError::Store(StoreError::Misplaced { path, .. }) => {
+                assert!(path.ends_with(name), "{path}");
+            }
+            e => panic!("wrong error for {name}: {e}"),
+        }
+    }
+}
+
+#[tokio::test]
+async fn a_file_that_does_not_load_is_refused_with_its_path() {
+    match start_error(&[("fixture/v1.json", "{")]).await {
+        StartupError::Store(StoreError::Load { path, .. }) => {
+            assert!(path.ends_with("fixture/v1.json"), "{path}");
+        }
+        e => panic!("wrong error: {e}"),
+    }
+}
+
+#[tokio::test]
+async fn a_missing_scenarios_dir_is_refused() {
+    let s = TestServer::start().await;
+    std::fs::remove_dir_all(s.scenarios_dir()).unwrap();
+    assert!(matches!(
+        s.try_restart().await,
+        Err(StartupError::Store(StoreError::Io { .. }))
+    ));
+}
+
+#[tokio::test]
+async fn the_schema_has_the_storage_tables() {
+    let s = TestServer::start().await;
+    let tables: Vec<String> = s
+        .db()
+        .prepare("SELECT name FROM sqlite_master WHERE type = 'table' ORDER BY name")
+        .unwrap()
+        .query_map([], |r| r.get(0))
+        .unwrap()
+        .collect::<Result<_, _>>()
+        .unwrap();
+    assert_eq!(tables, ["actions", "games", "players", "scenario_versions"]);
+    let schema_version: i64 = s
+        .db()
+        .query_row("PRAGMA user_version", [], |r| r.get(0))
+        .unwrap();
+    assert_eq!(schema_version, 1);
+}
+
+#[tokio::test]
+async fn migrations_run_once() {
+    let s = TestServer::start().await;
+    let s = s.restart().await;
+    let schema_version: i64 = s
+        .db()
+        .query_row("PRAGMA user_version", [], |r| r.get(0))
+        .unwrap();
+    assert_eq!(schema_version, 1);
+}
+
+#[tokio::test]
+async fn a_database_from_a_newer_server_is_refused() {
+    let s = TestServer::start().await;
+    s.db().pragma_update(None, "user_version", 2).unwrap();
+    match s.try_restart().await {
+        Err(StartupError::Db(server::db::DbError::TooNew(2))) => {}
+        Err(e) => panic!("wrong error: {e}"),
+        Ok(_) => panic!("started on a newer database"),
+    }
+}
+
+#[tokio::test]
+async fn games_are_unique_per_player_and_scenario() {
+    let s = TestServer::start().await;
+    s.new_player().await;
+    let player = seq_uuid(1);
+    s.seed_game(&SeedGame {
+        id: "g-1",
+        player_id: &player,
+        scenario_id: "fixture",
+        version: 1,
+        actions: &[],
+    });
+    let second = s.db().execute(
+        "INSERT INTO games (id, player_id, scenario_id, scenario_version, created_at, last_action_at)
+         VALUES ('g-2', ?1, 'fixture', 1, 0, 0)",
+        [&player],
+    );
+    assert!(second.is_err());
+}

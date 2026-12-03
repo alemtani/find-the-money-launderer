@@ -1,0 +1,245 @@
+//! The integration harness: the real app over real HTTP, with a temporary SQLite database, a
+//! temporary `SCENARIOS_DIR` holding the fixture, and deterministic IDs and time.
+//!
+//! Every integration test file includes this with `mod common;`. Each uses only part of it.
+#![allow(dead_code)]
+
+use std::path::{Path, PathBuf};
+use std::sync::Arc;
+use std::sync::atomic::{AtomicI64, AtomicU64, Ordering};
+
+use server::{Clock, Config, Deps, IdSource, StartupError};
+use tempfile::TempDir;
+use tokio::net::TcpListener;
+use tokio::task::JoinHandle;
+use uuid::Uuid;
+
+/// The fixture scenario file, as shipped.
+pub const FIXTURE: &str = include_str!("../../../../fixtures/scenarios/fixture/v1.json");
+
+/// The clock's starting time: 2023-11-14 22:13:20 UTC.
+pub const START_MS: i64 = 1_700_000_000_000;
+
+/// The `n`th UUID [`SeqIds`] hands out (1-based): `00000000-0000-4000-8000-00000000000n`.
+pub fn seq_uuid(n: u64) -> String {
+    format!("00000000-0000-4000-8000-{n:012x}")
+}
+
+/// A clock that only moves when told to.
+pub struct FixedClock(AtomicI64);
+
+impl FixedClock {
+    pub fn advance(&self, ms: i64) {
+        self.0.fetch_add(ms, Ordering::SeqCst);
+    }
+}
+
+impl Clock for FixedClock {
+    fn now_ms(&self) -> i64 {
+        self.0.load(Ordering::SeqCst)
+    }
+}
+
+/// IDs in sequence: the `n`th token is 32 bytes of `n`, the `n`th UUID is [`seq_uuid`]`(n)`.
+#[derive(Default)]
+pub struct SeqIds {
+    tokens: AtomicU64,
+    uuids: AtomicU64,
+}
+
+impl IdSource for SeqIds {
+    fn token_bytes(&self) -> [u8; 32] {
+        let n = self.tokens.fetch_add(1, Ordering::SeqCst) + 1;
+        [u8::try_from(n).expect("at most 255 tokens per test"); 32]
+    }
+
+    fn uuid(&self) -> Uuid {
+        let n = self.uuids.fetch_add(1, Ordering::SeqCst) + 1;
+        Uuid::parse_str(&seq_uuid(n)).unwrap()
+    }
+}
+
+/// How to start a [`TestServer`].
+pub struct Options {
+    pub dev_mode: bool,
+    /// Files in `SCENARIOS_DIR`, as (path relative to it, contents).
+    pub scenarios: Vec<(String, String)>,
+}
+
+impl Default for Options {
+    /// Dev mode off, and only the fixture at `fixture/v1.json`.
+    fn default() -> Self {
+        Options {
+            dev_mode: false,
+            scenarios: vec![("fixture/v1.json".into(), FIXTURE.into())],
+        }
+    }
+}
+
+/// The app, running on a local port.
+pub struct TestServer {
+    base: String,
+    client: reqwest::Client,
+    dir: TempDir,
+    dev_mode: bool,
+    clock: Arc<FixedClock>,
+    ids: Arc<SeqIds>,
+    task: JoinHandle<()>,
+}
+
+impl TestServer {
+    /// The fixture, a fresh database, dev mode off.
+    pub async fn start() -> TestServer {
+        TestServer::start_with(Options::default()).await
+    }
+
+    pub async fn start_with(opts: Options) -> TestServer {
+        TestServer::try_start(opts).await.expect("server starts")
+    }
+
+    pub async fn try_start(opts: Options) -> Result<TestServer, StartupError> {
+        let dir = tempfile::tempdir().unwrap();
+        std::fs::create_dir(dir.path().join("scenarios")).unwrap();
+        for (path, contents) in &opts.scenarios {
+            write_file(&dir.path().join("scenarios").join(path), contents);
+        }
+        let clock = Arc::new(FixedClock(AtomicI64::new(START_MS)));
+        launch(dir, opts.dev_mode, clock, Arc::default()).await
+    }
+
+    /// Stop the server and start it again on the same database and scenario files, with the
+    /// clock and IDs carrying on where they were.
+    pub async fn restart(self) -> TestServer {
+        self.try_restart().await.expect("server restarts")
+    }
+
+    pub async fn try_restart(self) -> Result<TestServer, StartupError> {
+        self.task.abort();
+        let _ = self.task.await;
+        launch(self.dir, self.dev_mode, self.clock, self.ids).await
+    }
+
+    pub fn url(&self, path: &str) -> String {
+        format!("{}{path}", self.base)
+    }
+
+    pub fn get(&self, path: &str) -> reqwest::RequestBuilder {
+        self.client.get(self.url(path))
+    }
+
+    pub fn post(&self, path: &str) -> reqwest::RequestBuilder {
+        self.client.post(self.url(path))
+    }
+
+    pub fn delete(&self, path: &str) -> reqwest::RequestBuilder {
+        self.client.delete(self.url(path))
+    }
+
+    /// Create a player and return its token.
+    pub async fn new_player(&self) -> String {
+        let response = self.post("/api/v1/players").send().await.unwrap();
+        assert_eq!(response.status(), 201);
+        let body: serde_json::Value = response.json().await.unwrap();
+        body["player_token"].as_str().unwrap().to_owned()
+    }
+
+    pub fn clock(&self) -> &FixedClock {
+        &self.clock
+    }
+
+    /// A second connection to the server's database, to check or seed stored rows.
+    pub fn db(&self) -> rusqlite::Connection {
+        rusqlite::Connection::open(self.dir.path().join("db.sqlite")).unwrap()
+    }
+
+    pub fn scenarios_dir(&self) -> PathBuf {
+        self.dir.path().join("scenarios")
+    }
+
+    /// Write a file in `SCENARIOS_DIR` (picked up at the next restart).
+    pub fn write_scenario(&self, path: &str, contents: &str) {
+        write_file(&self.scenarios_dir().join(path), contents);
+    }
+
+    pub fn remove_scenario(&self, path: &str) {
+        std::fs::remove_file(self.scenarios_dir().join(path)).unwrap();
+    }
+
+    /// Store a game straight into the database, with its actions as API JSON, for tests that
+    /// need games before the endpoints that make them.
+    pub fn seed_game(&self, game: &SeedGame) {
+        let db = self.db();
+        db.execute(
+            "INSERT INTO games (id, player_id, scenario_id, scenario_version, created_at, last_action_at)
+             VALUES (?1, ?2, ?3, ?4, ?5, ?5)",
+            rusqlite::params![game.id, game.player_id, game.scenario_id, game.version, START_MS],
+        )
+        .unwrap();
+        for (i, action) in game.actions.iter().enumerate() {
+            db.execute(
+                "INSERT INTO actions (game_id, seq, idempotency_key, action, response, created_at)
+                 VALUES (?1, ?2, ?3, ?4, '{}', ?5)",
+                rusqlite::params![
+                    game.id,
+                    i64::try_from(i + 1).unwrap(),
+                    format!("key-{}", i + 1),
+                    action,
+                    START_MS
+                ],
+            )
+            .unwrap();
+        }
+    }
+}
+
+pub struct SeedGame<'a> {
+    pub id: &'a str,
+    pub player_id: &'a str,
+    pub scenario_id: &'a str,
+    pub version: u32,
+    pub actions: &'a [&'a str],
+}
+
+async fn launch(
+    dir: TempDir,
+    dev_mode: bool,
+    clock: Arc<FixedClock>,
+    ids: Arc<SeqIds>,
+) -> Result<TestServer, StartupError> {
+    let config = Config {
+        scenarios_dir: dir.path().join("scenarios"),
+        database_path: dir.path().join("db.sqlite"),
+        dev_mode,
+    };
+    let deps = Deps {
+        clock: clock.clone(),
+        ids: ids.clone(),
+    };
+    let app = server::startup(&config, deps)?;
+    let listener = TcpListener::bind("127.0.0.1:0").await.unwrap();
+    let base = format!("http://{}", listener.local_addr().unwrap());
+    let task = tokio::spawn(async move {
+        server::serve(listener, app).await.unwrap();
+    });
+    Ok(TestServer {
+        base,
+        client: reqwest::Client::new(),
+        dir,
+        dev_mode,
+        clock,
+        ids,
+        task,
+    })
+}
+
+fn write_file(path: &Path, contents: &str) {
+    std::fs::create_dir_all(path.parent().unwrap()).unwrap();
+    std::fs::write(path, contents).unwrap();
+}
+
+/// The fixture as another version or scenario: `edit` changes its JSON.
+pub fn fixture_with(edit: impl FnOnce(&mut serde_json::Value)) -> String {
+    let mut value: serde_json::Value = serde_json::from_str(FIXTURE).unwrap();
+    edit(&mut value);
+    serde_json::to_string_pretty(&value).unwrap()
+}
