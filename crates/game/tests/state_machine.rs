@@ -47,6 +47,10 @@ fn play(actions: &[Action]) -> Game {
     replay(fixture(), actions).expect("every action is legal")
 }
 
+fn playing(day: Day, sars: Vec<Sar>) -> Game {
+    Game::Playing { day, sars }
+}
+
 fn ended(outcome: Outcome, sars: Vec<Sar>, last_day: Day) -> Game {
     Game::Ended {
         outcome,
@@ -62,13 +66,7 @@ const CLIENTS: [&str; 6] = ["A", "B", "C", "D", "E", "F"];
 #[test]
 fn a_new_game_is_day_1_with_no_sars_at_version_0() {
     let game = Game::start();
-    assert_eq!(
-        game,
-        Game::Playing {
-            day: 1,
-            sars: vec![]
-        }
-    );
+    assert_eq!(game, playing(1, vec![]));
     assert_eq!(game.version(), 0);
     assert_eq!(play(&[]), game);
 }
@@ -91,10 +89,7 @@ fn day_1_allows_no_sar_on_any_client() {
 fn day_1_allows_end_day_and_give_up() {
     assert_eq!(
         apply(&Game::start(), end_day(), fixture()),
-        Ok(Game::Playing {
-            day: 2,
-            sars: vec![]
-        })
+        Ok(playing(2, vec![]))
     );
     assert_eq!(
         apply(&Game::start(), give_up(), fixture()),
@@ -151,10 +146,7 @@ fn a_wrong_sar_on_d_moves_to_day_3_with_d_innocent() {
     // One SAR filed of two: one left. The banner is the last SAR's result.
     assert_eq!(
         after_wrong_sar_on_d(),
-        Game::Playing {
-            day: 3,
-            sars: vec![filed(2, "D", SarResult::Innocent)]
-        }
+        playing(3, vec![filed(2, "D", SarResult::Innocent)])
     );
 }
 
@@ -231,13 +223,7 @@ fn a_wrong_first_sar_on_day_3_lets_the_money_go_with_no_extra_day() {
 
 #[test]
 fn ending_days_1_2_and_3_with_no_sar_lets_the_money_go() {
-    assert_eq!(
-        play(&[end_day(), end_day()]),
-        Game::Playing {
-            day: 3,
-            sars: vec![]
-        }
-    );
+    assert_eq!(play(&[end_day(), end_day()]), playing(3, vec![]));
     assert_eq!(
         play(&[end_day(), end_day(), end_day()]),
         ended(Outcome::MoneyGone, vec![], 3)

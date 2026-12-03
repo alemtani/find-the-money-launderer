@@ -71,11 +71,7 @@ pub fn apply(game: &Game, action: Action, scenario: &Scenario) -> Result<Game, R
     let day = *day;
     match action {
         Action::EndDay {} => Ok(end_day(day, sars.clone(), scenario)),
-        Action::GiveUp {} => Ok(Game::Ended {
-            outcome: Outcome::GaveUp,
-            sars: sars.clone(),
-            last_day: day,
-        }),
+        Action::GiveUp {} => Ok(ended(Outcome::GaveUp, sars.clone(), day)),
         Action::FileSar { client, reason } => file_sar(day, sars, client, reason, scenario),
     }
 }
@@ -95,13 +91,17 @@ fn last_day(scenario: &Scenario) -> Day {
 /// The day ends: the next one starts, or after the last day the money is gone.
 fn end_day(day: Day, sars: Vec<Sar>, scenario: &Scenario) -> Game {
     if day >= last_day(scenario) {
-        Game::Ended {
-            outcome: Outcome::MoneyGone,
-            sars,
-            last_day: day,
-        }
+        ended(Outcome::MoneyGone, sars, day)
     } else {
         Game::Playing { day: day + 1, sars }
+    }
+}
+
+fn ended(outcome: Outcome, sars: Vec<Sar>, last_day: Day) -> Game {
+    Game::Ended {
+        outcome,
+        sars,
+        last_day,
     }
 }
 
@@ -113,39 +113,45 @@ fn file_sar(
     reason: Option<String>,
     scenario: &Scenario,
 ) -> Result<Game, Rejected> {
-    let first_sar_day = scenario.rules.first_sar_day;
-    if day < first_sar_day {
-        return Err(Rejected::SarTooEarly { day, first_sar_day });
-    }
-    if scenario.client(&client).is_none() {
-        return Err(Rejected::UnknownClient(client));
-    }
-    // A game still playing holds only wrong SARs, so every client in it is cleared.
-    if sars.iter().any(|sar| sar.client == client) {
-        return Err(Rejected::ClientCleared(client));
-    }
-    let caught = client == scenario.answer.launderer;
+    check_sar(day, sars, &client, scenario)?;
+    let result = if client == scenario.answer.launderer {
+        SarResult::Launderer
+    } else {
+        SarResult::Innocent
+    };
     let mut sars = sars.to_vec();
     sars.push(Sar {
         day,
         client,
         reason,
-        result: if caught {
-            SarResult::Launderer
-        } else {
-            SarResult::Innocent
-        },
+        result,
     });
-    let outcome = if caught {
-        Outcome::Caught
-    } else if sars.len() >= usize::from(scenario.rules.max_sars) {
-        Outcome::OutOfSars
-    } else {
-        return Ok(end_day(day, sars, scenario));
-    };
-    Ok(Game::Ended {
-        outcome,
-        sars,
-        last_day: day,
+    Ok(match result {
+        SarResult::Launderer => ended(Outcome::Caught, sars, day),
+        SarResult::Innocent if sars.len() >= usize::from(scenario.rules.max_sars) => {
+            ended(Outcome::OutOfSars, sars, day)
+        }
+        SarResult::Innocent => end_day(day, sars, scenario),
     })
+}
+
+/// The illegal SARs (DESIGN.md §4): too early, an unknown client, a cleared client.
+fn check_sar(
+    day: Day,
+    sars: &[Sar],
+    client: &ClientId,
+    scenario: &Scenario,
+) -> Result<(), Rejected> {
+    let first_sar_day = scenario.rules.first_sar_day;
+    if day < first_sar_day {
+        return Err(Rejected::SarTooEarly { day, first_sar_day });
+    }
+    if scenario.client(client).is_none() {
+        return Err(Rejected::UnknownClient(client.clone()));
+    }
+    // A game still playing holds only wrong SARs, so every client in it is cleared.
+    if sars.iter().any(|sar| &sar.client == client) {
+        return Err(Rejected::ClientCleared(client.clone()));
+    }
+    Ok(())
 }
