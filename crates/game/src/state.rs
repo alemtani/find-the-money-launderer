@@ -61,6 +61,19 @@ impl Game {
             Game::Ended { last_day, .. } => u32::from(*last_day),
         }
     }
+
+    /// The clients a SAR can be filed on today: every client the SAR checks accept, in the
+    /// scenario's order. Empty on a day before the first SAR day, and once the game has ended.
+    pub fn sar_candidates(&self, scenario: &Scenario) -> Vec<ClientId> {
+        let _ = scenario;
+        todo!()
+    }
+
+    /// SARs the player can still file: the scenario's `max_sars` minus the SARs filed.
+    pub fn sars_left(&self, scenario: &Scenario) -> u8 {
+        let _ = scenario;
+        todo!()
+    }
 }
 
 /// Apply one action to a game. A rejected action changes nothing.

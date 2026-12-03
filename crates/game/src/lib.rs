@@ -1,17 +1,21 @@
 //! The game: actions, outcomes and the player view.
 //!
 //! The state machine (DESIGN.md §6.1) is in [`state`]; what the bank can see on a day and the
-//! facts computed from it are in [`visibility`]. This crate is pure: no I/O, no clock, no
-//! randomness.
+//! facts computed from it are in [`visibility`]; the player view built from both is in
+//! [`build`], and [`leak`] checks a response for hidden information. This crate is pure: no I/O,
+//! no clock, no randomness.
 
 use scenario::ClientId;
 use serde::{Deserialize, Serialize};
 use ts_rs::TS;
 
+mod build;
+pub mod leak;
 mod state;
 pub mod view;
 mod visibility;
 
+pub use build::{Prepared, build_view};
 pub use state::{Game, Rejected, Sar, apply, replay};
 pub use visibility::{Visible, released, visible};
 
