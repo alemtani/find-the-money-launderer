@@ -470,7 +470,7 @@ fn a_transaction_between_two_external_accounts_is_refused() {
 
 // ── Content: the cast ───────────────────────────────────────────────────────────────────────
 
-/// The fixture's client F (Test Stores), as JSON, with `id` instead of "F".
+/// A seventh client, as JSON.
 fn extra_client(id: &str) -> Value {
     json!({
         "id": id, "name": "Test Annex", "kind": "business", "category": "department store",
@@ -480,23 +480,22 @@ fn extra_client(id: &str) -> Value {
 
 #[test]
 fn a_scenario_has_exactly_six_clients() {
-    // Drop F (and its account, so nothing else breaks): five clients.
-    refused(
-        |v| {
-            v["clients"].as_array_mut().unwrap().pop();
-            v["accounts"][6]["holder"]["client"] = json!("E");
-        },
-        Problem::ClientCount(5),
-    );
-    // Add G with an account of its own: seven clients.
-    refused(
-        |v| {
-            v["clients"].as_array_mut().unwrap().push(extra_client("G"));
-            v["accounts"][6]["holder"]["client"] = json!("G");
-            v["accounts"][5]["holder"]["client"] = json!("F");
-        },
-        Problem::ClientCount(7),
-    );
+    // Drop F, give its account to E and drop its decoy entry, so nothing else breaks.
+    let five = problems(|v| {
+        v["clients"].as_array_mut().unwrap().pop();
+        v["accounts"][6]["holder"]["client"] = json!("E");
+        v["answer"]["decoys"].as_array_mut().unwrap().pop();
+    });
+    assert_eq!(five, vec![Problem::ClientCount(5)]);
+    // Add G with a new account of its own.
+    let seven = problems(|v| {
+        v["clients"].as_array_mut().unwrap().push(extra_client("G"));
+        v["accounts"].as_array_mut().unwrap().push(json!({
+            "id": "acc_g1", "bank": "bk_ours", "number": "10-00-01 41000008",
+            "holder": { "kind": "client", "client": "G", "opened": "2015-06-01" }
+        }));
+    });
+    assert_eq!(seven, vec![Problem::ClientCount(7)]);
 }
 
 #[test]
