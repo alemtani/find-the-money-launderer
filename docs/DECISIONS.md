@@ -142,6 +142,20 @@ These are defaults assumed where the PRD was silent or ambiguous, plus rulings m
   - **M3, content and freeze:** rich content for 28 (references, names, debrief text, walkthrough, verdict lines, primer and info-tab text), reviewed, then 28 frozen. Then 183 and 211: review, content, lint and baselines, freeze.
   - **Then step 5:** feedback eval, agent eval runs, phone playtests.
 - **Ruled.** The critical path is M0 → track B → wiring track C to it. Tracks A and D run alongside without blocking it.
+- **Ruled.** Track B lands as seven pull requests, merged strictly in order, each branched from `main` after the previous one merged. Each is green on its own and leaves no placeholder for a later one to undo.
+  - B1, `game` state machine: `Game`, `Sar`, `Rejected` (one reason per illegal case), `apply` and `replay` (DESIGN.md §6.1). Tests: every row of EXPECTED.md's state-machine table; property tests for replay, ended games staying ended, and version = actions applied.
+  - B2, `game` visibility and facts: released transactions for day *d* in (day, minute, ID) order, counterparties seen so far (never the hidden hop), USD equivalents, daily money in, out and net flow, first appearance per client. Tests: EXPECTED.md's tables; a property test that day *d*'s release is a prefix of day *d* + 1's.
+  - B3, `game` view: `build_view` → `GameView` (status, SAR candidates, SARs left, banner, cleared, verdict line), and a reusable leak scanner run over every state-machine path. Completes `crates/game`.
+  - B4, `server` skeleton: config (`SCENARIOS_DIR`, database path, dev mode), `ScenarioStore` with `scenario_versions` and content hashes, SQLite schema and migrations, `POST /players` and the bearer-token extractor, `GET /scenarios`, and the integration harness (real HTTP, temporary SQLite, fixture). Token, UUID and clock are injected so tests are deterministic. Responses are compressed (`tower-http` gzip and brotli), with an integration test that a view comes back compressed when asked.
+  - B5, `server` games: start (`201` with `Location`, `409`, `404`), `GET` with `ETag` and `304`, ownership `404`, resume by replay, resume after restart.
+  - B6, `server` actions: DESIGN.md §6.4's three steps in one transaction (`428`, stored response for a seen key, `412` with the current view, `422`), every outcome, wrong SAR, give up, double tap.
+  - B7, `server` finish: dev `DELETE` (routed only in dev mode), the debrief stub endpoint, and the leak test over HTTP through every outcome, reusing B3's scanner.
+  - The `server` coverage floor goes up with each of B4–B7.
+- **Ruled.** Every response carries the whole view, with no deltas, and is compressed. Scenario 28's largest view (days 1–7, about 740 transactions) is about 100 KB of JSON and about 15 KB compressed, so a whole game, resume included, moves well under 100 KB. `ETag` with `304` already avoids re-sending an unchanged view.
+  - **Alternative, not chosen:** deltas by sequence number (send only transactions after the version the app holds). Pros: smaller responses as days accumulate. Cons: the app has to merge and keep state in sync, which brings in missed-delta and reordering bugs and their tests, to save a few KB per action. Worth it only for far larger scenarios or live multiplayer; `?since_version=n` could be added then without changing the full-view default.
+- **Ruled.** SQLite through `rusqlite`, one connection behind a mutex, called with `spawn_blocking`. Writes are tiny and DESIGN.md §6.4's single transaction stays simple.
+  - **Alternative, not chosen:** `sqlx`. Pros: natively async, compile-time checked queries. Cons: those checks need a database or offline query data at build time, extra CI work this scale doesn't need.
+- **Ruled.** M1's debrief endpoint returns a `DebriefStub` (outcome, last day, verdict line, launderer, SARs): what track C's hardcoded debrief shows. M2 replaces it with `DebriefView`, which needs the flow graph and feedback, so filling it in M1 would mean placeholder values that look real.
 - **Open.** The host for deployment (M1 track D).
 
 
