@@ -124,6 +124,7 @@ These are defaults assumed where the PRD was silent or ambiguous, plus rulings m
 - **Ruled.** HI-Small is CDLA-Sharing-1.0. The game credits IBM's AMLworld dataset and links the licence on an About screen and in the README.
 - **Default.** Every response carries the whole visible view, no partial updates. The counterparty graph is plain SVG with its own layered layout, no graph library.
 - **Ruled.** The app's TypeScript types for the API (view, actions, debrief) are generated from the Rust types with `ts-rs`, never written by hand, so the two can't drift. CI fails if the generated files are out of date.
+- **Ruled.** One job, one place, at the earliest stage that has its inputs. Each fact, check or guarantee has a single owner (scenario lint, the loader, the visibility walk, the answer key), and other code relies on that owner rather than redoing the work. The owner is the earliest stage with what the job needs: extraction, lint, load, then the request. Work that depends only on the scenario never runs per request.
 
 ## Implementation plan (step 4)
 
