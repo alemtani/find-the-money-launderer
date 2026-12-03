@@ -151,3 +151,33 @@ fn a_pattern_line_before_any_begin_line_is_refused() {
         (PATTERNS.to_string(), 1)
     );
 }
+
+/// A copy of the dataset with the bytes of `file` edited: for text that isn't UTF-8.
+fn edited_bytes(file: &str, from: &[u8], to: &[u8]) -> PathBuf {
+    let dir = edited_data(file, |t| t);
+    let bytes = std::fs::read(dir.join(file)).unwrap();
+    let at = bytes.windows(from.len()).position(|w| w == from).unwrap();
+    let edited = [&bytes[..at], to, &bytes[at + from.len()..]].concat();
+    std::fs::write(dir.join(file), edited).unwrap();
+    dir
+}
+
+#[test]
+fn a_transaction_row_that_is_not_utf8_is_refused_with_its_line() {
+    let dir = edited_bytes(TRANS, b"Reinvestment", b"Reinvest\xffment");
+    let err = select_in(&dir, &config_text()).unwrap_err();
+    assert!(
+        matches!(&err, ExtractError::BadRow { file, line: 5, .. } if file == &dir.join(TRANS)),
+        "{err}"
+    );
+}
+
+#[test]
+fn a_patterns_file_that_is_not_utf8_is_refused() {
+    let dir = edited_bytes(PATTERNS, b"CYCLE", b"CYC\xffLE");
+    let err = select_in(&dir, &config_text()).unwrap_err();
+    assert!(
+        matches!(&err, ExtractError::Io { path, .. } if path == &dir.join(PATTERNS)),
+        "{err}"
+    );
+}

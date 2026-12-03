@@ -58,7 +58,9 @@ fn a_refusal_exits_1_and_says_why() {
 
 #[test]
 fn bad_usage_exits_2() {
-    for args in [vec![], vec!["select".as_ref()], vec!["build".as_ref()]] {
+    let (data, config) = (data_dir(), config_path());
+    let wrong = vec!["build".as_ref(), data.as_os_str(), config.as_os_str()];
+    for args in [vec![], vec!["select".as_ref()], wrong] {
         let out = run(&args);
         assert_eq!(out.status.code(), Some(2), "{args:?}");
         assert!(text(&out.stderr).contains("usage"), "{args:?}");

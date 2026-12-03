@@ -126,18 +126,22 @@ fn for_each_csv_row(
     let mut record = csv::StringRecord::new();
     let mut row = 0;
     loop {
-        let line = reader.position().line() + 1;
         match reader.read_record(&mut record) {
             Ok(false) => return Ok(()),
             Ok(true) => {}
-            Err(e) => return Err(bad_row(path, line, e.to_string())),
+            Err(e) => {
+                let line = e
+                    .position()
+                    .map_or(reader.position().line(), csv::Position::line);
+                return Err(bad_row(path, line, e.to_string()));
+            }
         }
         let fields: Vec<&str> = record.iter().collect();
-        f(
-            row,
-            record.position().map_or(line, csv::Position::line),
-            &fields,
-        )?;
+        let line = record
+            .position()
+            .expect("a record read has a position")
+            .line();
+        f(row, line, &fields)?;
         row += 1;
     }
 }
