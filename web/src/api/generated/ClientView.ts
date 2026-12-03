@@ -3,4 +3,8 @@ import type { AccountView } from "./AccountView";
 import type { ClientId } from "./ClientId";
 import type { ClientKind } from "./ClientKind";
 
-export type ClientView = { id: ClientId, name: string, kind: ClientKind, category: string | null, description: string, accounts: Array<AccountView>, };
+export type ClientView = { id: ClientId, name: string, kind: ClientKind, category: string | null, description: string, 
+/**
+ * "Word on the street": one rumour, reputation and not evidence.
+ */
+word_on_street: string, accounts: Array<AccountView>, };
