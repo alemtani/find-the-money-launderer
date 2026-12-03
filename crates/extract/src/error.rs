@@ -1,0 +1,39 @@
+use std::path::PathBuf;
+
+use scenario::{ClientId, Currency};
+
+/// Why a config or the dataset can't give a scenario. Each variant names what to fix.
+#[derive(Debug, thiserror::Error)]
+pub enum ExtractError {
+    #[error("{path}: {source}")]
+    Io {
+        path: PathBuf,
+        source: std::io::Error,
+    },
+    #[error("config: {0}")]
+    Config(String),
+    #[error("{file} line {line}: {reason}")]
+    BadRow {
+        file: PathBuf,
+        line: u64,
+        reason: String,
+    },
+    #[error("config: entity {0} is given for two clients")]
+    EntityTwice(String),
+    #[error("client {client}: entity {entity} has no account at the scenario's bank")]
+    NoAccountAtBank { client: ClientId, entity: String },
+    #[error("the patterns file has no pattern {0}")]
+    PatternNotFound(u32),
+    #[error("patterns file line {line}: no transaction matches it")]
+    PatternTxnNotFound { line: u64 },
+    #[error("no client takes part in pattern {0}")]
+    NoLaunderer(u32),
+    #[error("several clients take part in the pattern: {0:?}")]
+    SeveralLaunderers(Vec<ClientId>),
+    #[error("client {0} is meant to be innocent but has a laundering transaction")]
+    InnocentHasLaundering(ClientId),
+    #[error("the cash-out is on dataset day {0}, after day {max}", max = crate::MAX_CASH_OUT_DAY)]
+    CashOutTooLate(u32),
+    #[error("no USD rate can be worked out for {0:?}")]
+    NoUsdRate(Currency),
+}
