@@ -9,7 +9,7 @@
 //! check is a new rule; a new kind of ID reference is one more entry in [`references`].
 
 use std::collections::{BTreeMap, BTreeSet, HashSet};
-use std::fmt;
+use std::fmt::{self, Write as _};
 
 use crate::model::{
     Account, AccountId, BankId, ClientId, Currency, Day, Holder, Minute, Scenario, Txn, TxnId,
@@ -90,9 +90,9 @@ pub enum Problem {
     DuplicateDecoy(ClientId),
     #[error("transaction {0} touches no client's account")]
     TouchesNoClient(TxnId),
-    #[error("{0} clients; a scenario has exactly 6")]
+    #[error("{0} clients; a scenario has exactly {CLIENTS}")]
     ClientCount(usize),
-    #[error("{0} decoys; a scenario needs at least 2")]
+    #[error("{0} decoys; a scenario needs at least {MIN_DECOYS}")]
     TooFewDecoys(usize),
     #[error("{0} is empty")]
     EmptyText(String),
@@ -101,6 +101,12 @@ pub enum Problem {
     #[error("{at} contains {found:?}, which looks like a dataset ID")]
     DatasetId { at: String, found: String },
 }
+
+/// Clients per scenario (PRD §3.1).
+const CLIENTS: usize = 6;
+
+/// Hard decoys per scenario, at least (DECISIONS.md, "Profiles and decoys").
+const MIN_DECOYS: usize = 2;
 
 /// Every problem in `s`. Empty means the file can be deployed.
 pub fn lint(s: &Scenario) -> Vec<Problem> {
@@ -452,24 +458,20 @@ fn transactions_touch_a_client(ctx: &Ctx) -> Vec<Problem> {
 
 // ── Content ─────────────────────────────────────────────────────────────────────────────────
 
-fn six_clients(ctx: &Ctx) -> Vec<Problem> {
-    let n = ctx.s.clients.len();
-    if n == 6 {
-        Vec::new()
-    } else {
-        vec![Problem::ClientCount(n)]
-    }
+/// No problem if `ok`, otherwise the one `problem` makes.
+fn unless(ok: bool, problem: impl FnOnce() -> Problem) -> Vec<Problem> {
+    if ok { Vec::new() } else { vec![problem()] }
 }
 
-/// At least two hard decoys (DECISIONS.md, "Profiles and decoys"). A decoy listed twice is
-/// [`decoys`]'s problem.
+fn six_clients(ctx: &Ctx) -> Vec<Problem> {
+    let n = ctx.s.clients.len();
+    unless(n == CLIENTS, || Problem::ClientCount(n))
+}
+
+/// A decoy listed twice is [`decoys`]'s problem, not this rule's.
 fn enough_decoys(ctx: &Ctx) -> Vec<Problem> {
     let n = ctx.s.answer.decoys.len();
-    if n >= 2 {
-        Vec::new()
-    } else {
-        vec![Problem::TooFewDecoys(n)]
-    }
+    unless(n >= MIN_DECOYS, || Problem::TooFewDecoys(n))
 }
 
 /// Authored text the player or the debrief shows is never blank. Whether every counterparty and
@@ -511,13 +513,9 @@ fn laundering_before_cash_out(ctx: &Ctx) -> Vec<Problem> {
         .iter()
         .filter_map(|id| ctx.txns.get(id))
         .any(|t| t.day < ctx.k);
-    if visible_in_time {
-        Vec::new()
-    } else {
-        vec![Problem::NoLaunderingBeforeCashOut {
-            cash_out_day: ctx.k,
-        }]
-    }
+    unless(visible_in_time, || Problem::NoLaunderingBeforeCashOut {
+        cash_out_day: ctx.k,
+    })
 }
 
 /// No string anywhere in the file, hidden parts included, carries a dataset bank name or an
@@ -540,7 +538,7 @@ fn for_each_string(v: &serde_json::Value, at: &mut String, f: &mut impl FnMut(&s
     use serde_json::Value;
     let mut descend = |key: &dyn fmt::Display, child: &Value, at: &mut String| {
         let len = at.len();
-        at.push_str(&format!("/{key}"));
+        write!(at, "/{key}").expect("writing to a String can't fail");
         for_each_string(child, at, f);
         at.truncate(len);
     };
@@ -563,27 +561,21 @@ fn for_each_string(v: &serde_json::Value, at: &mut String, f: &mut impl FnMut(&s
 /// HI-Small's bank names end in "Bank #n" ("UK Bank #29"): every "bank", optional spaces, "#",
 /// optional spaces and digits in `text`, in any letter case.
 fn dataset_bank_names(text: &str) -> impl Iterator<Item = &str> {
+    // ASCII lowercasing keeps every byte offset, so offsets in `lower` are offsets in `text`.
     let lower = text.to_ascii_lowercase();
     let starts: Vec<usize> = lower.match_indices("bank").map(|(i, _)| i).collect();
+    let b = text.as_bytes();
+    // The offset after the run of bytes from `i` that match `want`.
+    let past =
+        move |i: usize, want: fn(&u8) -> bool| i + b[i..].iter().take_while(|c| want(c)).count();
     starts.into_iter().filter_map(move |start| {
-        let b = text.as_bytes();
-        let skip_spaces = |mut i: usize| {
-            while b.get(i) == Some(&b' ') {
-                i += 1;
-            }
-            i
-        };
-        let hash = skip_spaces(start + 4);
+        let hash = past(start + "bank".len(), |c| *c == b' ');
         if b.get(hash) != Some(&b'#') {
             return None;
         }
-        let first_digit = skip_spaces(hash + 1);
-        let end = first_digit
-            + b[first_digit..]
-                .iter()
-                .take_while(|c| c.is_ascii_digit())
-                .count();
-        (end > first_digit).then(|| &text[start..end])
+        let digits = past(hash + 1, |c| *c == b' ');
+        let end = past(digits, u8::is_ascii_digit);
+        (end > digits).then(|| &text[start..end])
     })
 }
 
