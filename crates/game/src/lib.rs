@@ -1,7 +1,8 @@
 //! The game: actions, outcomes and the player view.
 //!
-//! The state machine (DESIGN.md §6.1) is in [`state`]; visibility and computed facts come later
-//! in M1. This crate is pure: no I/O, no clock, no randomness.
+//! The state machine (DESIGN.md §6.1) is in [`state`]; what the bank can see on a day and the
+//! facts computed from it are in [`visibility`]. This crate is pure: no I/O, no clock, no
+//! randomness.
 
 use scenario::ClientId;
 use serde::{Deserialize, Serialize};
@@ -9,8 +10,10 @@ use ts_rs::TS;
 
 mod state;
 pub mod view;
+mod visibility;
 
 pub use state::{Game, Rejected, Sar, apply, replay};
+pub use visibility::{Visible, released, visible};
 
 /// A game, a random UUID.
 #[derive(Debug, Clone, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize, TS)]

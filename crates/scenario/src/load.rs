@@ -1,4 +1,4 @@
-//! Loading a scenario file: format version and parsing only.
+//! Loading a scenario file: format version, parsing, and transactions put in time order.
 
 use std::path::Path;
 
@@ -23,8 +23,10 @@ pub enum LoadError {
 }
 
 /// Parse a scenario file's contents: check the format version, then read it, refusing unknown
-/// fields. Structural and content checks are [`crate::lint()`], run as a CI control in the admin
-/// repository before a file can be deployed, not at load time.
+/// fields, and put the transactions in (day, minute, ID) order, so releasing a day is a prefix
+/// of one sorted list and requests never sort. Structural and content checks are
+/// [`crate::lint()`], run as a CI control in the admin repository before a file can be deployed,
+/// not at load time.
 pub fn from_json(json: &str) -> Result<Scenario, LoadError> {
     // Read the format version alone first: another version may have different fields.
     #[derive(Deserialize)]
@@ -37,7 +39,11 @@ pub fn from_json(json: &str) -> Result<Scenario, LoadError> {
         return Err(LoadError::UnsupportedFormat(probe.format_version));
     }
     // Only format 1 exists. A later format adds an upgrade from 1 here.
-    serde_json::from_str(json).map_err(parse)
+    let mut scenario: Scenario = serde_json::from_str(json).map_err(parse)?;
+    scenario
+        .transactions
+        .sort_by(|a, b| (a.day, a.minute, &a.id).cmp(&(b.day, b.minute, &b.id)));
+    Ok(scenario)
 }
 
 /// Read and parse a scenario file. See [`from_json`].

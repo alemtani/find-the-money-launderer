@@ -87,6 +87,8 @@ pub enum Problem {
     LaundererIsDecoy(ClientId),
     #[error("decoy {0} is listed twice")]
     DuplicateDecoy(ClientId),
+    #[error("transaction {0} touches no client's account")]
+    TouchesNoClient(TxnId),
 }
 
 /// Every problem in `s`. Empty means the file can be deployed.
@@ -106,6 +108,7 @@ const RULES: &[fn(&Ctx) -> Vec<Problem>] = &[
     rules_leave_a_winning_day,
     decoys,
     cash_out,
+    transactions_touch_a_client,
 ];
 
 /// The scenario with the indexes the rules share, built once.
@@ -413,6 +416,22 @@ fn cash_out(ctx: &Ctx) -> Vec<Problem> {
             }),
     );
     p
+}
+
+/// Every transaction has a client's account on at least one side: the bank only sees its
+/// clients' transactions, and the player view takes its counterparties from them.
+fn transactions_touch_a_client(ctx: &Ctx) -> Vec<Problem> {
+    let clients = |id: &AccountId| {
+        ctx.s
+            .account(id)
+            .is_some_and(|a| matches!(a.holder, Holder::Client { .. }))
+    };
+    ctx.s
+        .transactions
+        .iter()
+        .filter(|t| !clients(&t.from) && !clients(&t.to))
+        .map(|t| Problem::TouchesNoClient(t.id.clone()))
+        .collect()
 }
 
 /// `YYYY-MM-DD` naming a real calendar day.

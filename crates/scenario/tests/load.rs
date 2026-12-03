@@ -73,6 +73,15 @@ fn loading_parses_but_leaves_structural_checks_to_lint() {
     assert_eq!(s.answer.cash_out_txn, TxnId::new("t99"));
 }
 
+#[test]
+fn transactions_are_in_day_minute_id_order_whatever_the_file_order() {
+    // Reversed, the file has t38 first and t31 before t30 (both 12:00 on day 3).
+    let s = load_edited(|v| v["transactions"].as_array_mut().unwrap().reverse()).unwrap();
+    let ids: Vec<&str> = s.transactions.iter().map(|t| t.id.as_str()).collect();
+    let expected: Vec<String> = (1..=38).map(|n| format!("t{n:02}")).collect();
+    assert_eq!(ids, expected);
+}
+
 // ── Format version ──────────────────────────────────────────────────────────────────────────
 
 #[test]
