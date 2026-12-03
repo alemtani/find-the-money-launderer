@@ -11,7 +11,7 @@ A browser game for practicing anti-money-laundering (AML) detection. In single p
 3. Design: architecture, data flow, and an end-to-end walkthrough with edge cases. **Checkpoint: design review.** Done: `docs/DESIGN.md` (designed around scenario 28); open items in its §7.
 4. Implementation: one scenario end to end, then the other two. ← **CURRENT STEP**. Plan in DECISIONS.md, "Implementation plan (step 4)": M0 contract (scenario types, fixture, `ts-rs` view types, private admin repo) → M1 core flow end to end on the fixture (tracks: data, Rust core, web, deploy) → M2 features in parallel → M3 content, freeze 28, then 183 and 211.
    **Track B progress** (seven PRs, strictly in order; scope of each in DECISIONS.md, "Implementation plan (step 4)"): B1 state machine · B2 visibility and facts · B3 view · B4 server skeleton ← **next** · B5 games · B6 actions · B7 dev reset, debrief stub, leak test. Each phase runs in a fresh session: read this marker, branch from `main`, do the phase, open the PR, and move the marker in that PR.
-   **Track A progress** (six PRs, in order, alongside track B; scope in the same section): A1 content rules in lint ← **next** · A2 extract reading · A3 disguise · A4 content and output · A5 baselines · A6 scenario 28 in the admin repository. Same routine as track B.
+   **Track A progress** (six PRs, in order, alongside track B; scope in the same section): A1 content rules in lint · A2 extract reading ← **next** · A3 disguise · A4 content and output · A5 baselines · A6 scenario 28 in the admin repository. Same routine as track B.
 5. Testing: unit tests, scenario lint, heuristic baselines, AI agent eval, and phone playtests.
 
 Phase 2 (multiplayer) is context only. Don't build it.
