@@ -146,3 +146,15 @@ fn a_pattern_line_that_does_not_parse_is_refused() {
         (PATTERNS.to_string(), 20)
     );
 }
+
+#[test]
+fn a_pattern_line_before_any_begin_line_is_refused() {
+    assert_eq!(
+        bad_row(
+            PATTERNS,
+            "BEGIN LAUNDERING ATTEMPT - FAN-IN:  Max 2-degree Fan-In\n",
+            ""
+        ),
+        (PATTERNS.to_string(), 1)
+    );
+}

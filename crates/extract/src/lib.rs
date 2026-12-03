@@ -8,6 +8,7 @@
 mod config;
 mod error;
 pub mod hi_small;
+mod read;
 mod select;
 
 pub use config::{Config, parse_config, read_config};

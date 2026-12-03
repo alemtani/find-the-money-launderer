@@ -34,10 +34,14 @@ pub struct Config {
 
 /// Parses a `config.toml`.
 pub fn parse_config(text: &str) -> Result<Config, ExtractError> {
-    todo!("{text}")
+    toml::from_str(text).map_err(|e| ExtractError::Config(e.to_string()))
 }
 
 /// Reads and parses a `config.toml`.
 pub fn read_config(path: &Path) -> Result<Config, ExtractError> {
-    todo!("{}", path.display())
+    let text = std::fs::read_to_string(path).map_err(|source| ExtractError::Io {
+        path: path.to_path_buf(),
+        source,
+    })?;
+    parse_config(&text)
 }
