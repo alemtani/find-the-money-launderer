@@ -66,11 +66,16 @@ fn a_foreign_currency_transaction_is_converted_at_its_own_rate() {
 }
 
 /// The fixture with its transactions in the given order.
+/// The fixture loaded from a file with its transactions in the given order, so it goes through
+/// the loader as a real scenario file does.
 fn reordered(order: &[usize]) -> Scenario {
-    let mut scenario = fixture().clone();
-    let txns = scenario.transactions.clone();
-    scenario.transactions = order.iter().map(|&i| txns[i].clone()).collect();
-    scenario
+    let mut value = serde_json::to_value(fixture()).expect("the fixture serializes");
+    let txns = value["transactions"]
+        .as_array()
+        .expect("transactions")
+        .clone();
+    value["transactions"] = order.iter().map(|&i| txns[i].clone()).collect();
+    scenario::from_json(&value.to_string()).expect("the reordered fixture loads")
 }
 
 fn any_order() -> impl Strategy<Value = Vec<usize>> {

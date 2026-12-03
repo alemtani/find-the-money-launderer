@@ -13,14 +13,13 @@ use scenario::{
 use crate::view::{ClientDaily, CounterpartyView, DailyTotals, DayInfo, Facts, FirstSeen, TxnView};
 
 /// The transactions of days 1 to `day`, in (day, minute, ID) order, with USD equivalents.
+/// The loader has already sorted them, so this is a prefix of the scenario's list.
 pub fn released(scenario: &Scenario, day: Day) -> Vec<TxnView> {
-    let mut txns: Vec<&Txn> = scenario
-        .transactions
+    let end = scenario.transactions.partition_point(|t| t.day <= day);
+    scenario.transactions[..end]
         .iter()
-        .filter(|t| t.day <= day)
-        .collect();
-    txns.sort_by(|a, b| (a.day, a.minute, &a.id).cmp(&(b.day, b.minute, &b.id)));
-    txns.into_iter().map(|t| txn_view(scenario, t)).collect()
+        .map(|t| txn_view(scenario, t))
+        .collect()
 }
 
 /// The external accounts in the transactions released through `day`, in order of first

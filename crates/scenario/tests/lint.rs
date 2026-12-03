@@ -456,3 +456,14 @@ fn id_problems_name_the_kind_of_id() {
         "transaction t01 is used twice"
     );
 }
+
+// ── Transactions touch a client ─────────────────────────────────────────────────────────────
+
+#[test]
+fn a_transaction_between_two_external_accounts_is_refused() {
+    // t01 is A paying Morning Flour Co; from Card Takings Ltd instead, it touches no client.
+    refused(
+        |v| txn(v, "t01")["from"] = json!("acc_x_cards"),
+        Problem::TouchesNoClient(TxnId::new("t01")),
+    );
+}
