@@ -28,6 +28,7 @@ Phase 2 (multiplayer) is context only. Don't build it.
 
 - Stop for review at each checkpoint above. Don't run ahead into the next step.
 - Keep the "current step" marker above and the README status line up to date.
+- Before writing a phase's tests, post its public signatures and the call site of the phase that uses them, for a quick review.
 - Pushed docs hold finalized context only: what was decided and why. No history of how we got there. The exception is a legitimate alternative that was viable but not chosen, recorded with its concrete pros and cons.
 
 ## Definition of done
