@@ -99,7 +99,10 @@ fn an_ended_response_may_carry_its_own_verdict_marker_only() {
 #[test]
 fn an_ended_response_may_not_carry_other_hidden_text() {
     assert_eq!(
-        scan(r#"{"why":"[leak:launderer-why]"}"#, ended(Outcome::Caught, 3)),
+        scan(
+            r#"{"why":"[leak:launderer-why]"}"#,
+            ended(Outcome::Caught, 3)
+        ),
         vec![Leak::Marker("[leak:launderer-why]".into())]
     );
 }
@@ -265,8 +268,8 @@ fn an_ended_view_carries_its_verdict_marker() {
         ),
     ] {
         let game = game::replay(fixture(), &game).unwrap();
-        let json = serde_json::to_string(&build_view(prepared(), &GameId::new("g1"), &game))
-            .unwrap();
+        let json =
+            serde_json::to_string(&build_view(prepared(), &GameId::new("g1"), &game)).unwrap();
         assert!(json.contains(marker), "{marker}");
     }
 }

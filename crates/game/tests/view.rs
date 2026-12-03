@@ -83,9 +83,7 @@ fn banner(client: &str, result: SarResult) -> Option<SarBanner> {
 
 /// The IDs of the view's transactions, which must be `t01` to `t{last}`.
 fn assert_released_through(view: &GameView, last: u8) {
-    let expected: Vec<TxnId> = (1..=last)
-        .map(|n| TxnId::new(format!("t{n:02}")))
-        .collect();
+    let expected: Vec<TxnId> = (1..=last).map(|n| TxnId::new(format!("t{n:02}"))).collect();
     let actual: Vec<TxnId> = view.transactions.iter().map(|t| t.id.clone()).collect();
     assert_eq!(actual, expected);
 }
@@ -244,7 +242,10 @@ fn a_sar_view_keeps_its_reason() {
         reason: Some("strangers paying in once".into()),
     };
     let v = view(&[end_day(), with_reason]);
-    assert_eq!(v.sars[0].reason.as_deref(), Some("strangers paying in once"));
+    assert_eq!(
+        v.sars[0].reason.as_deref(),
+        Some("strangers paying in once")
+    );
 }
 
 // ── A wrong SAR on D at the end of day 2 ────────────────────────────────────────────────────
@@ -262,7 +263,10 @@ fn then(action: Action) -> Vec<Action> {
 #[test]
 fn a_wrong_sar_on_d_shows_the_banner_on_day_3_with_1_sar_left() {
     let v = view(&after_wrong_sar_on_d());
-    assert_eq!(v.status, playing(3, Weekday::Saturday, 1, &["A", "B", "C", "E", "F"]));
+    assert_eq!(
+        v.status,
+        playing(3, Weekday::Saturday, 1, &["A", "B", "C", "E", "F"])
+    );
     assert_eq!(v.version, 2);
     assert_eq!(v.banner, banner("D", SarResult::Innocent));
     assert_eq!(v.cleared, ids(&["D"]));
@@ -333,7 +337,11 @@ fn giving_up_ends_the_game_on_that_day() {
     ];
     for (actions, day, last_txn) in cases {
         let v = view(&actions);
-        assert_eq!(v.status, ended(Outcome::GaveUp, day, GAVE_UP), "{actions:?}");
+        assert_eq!(
+            v.status,
+            ended(Outcome::GaveUp, day, GAVE_UP),
+            "{actions:?}"
+        );
         assert_eq!(v.banner, None);
         assert_released_through(&v, last_txn);
     }
@@ -361,5 +369,8 @@ fn the_banner_is_gone_the_morning_after_next() {
     let v = build_view(&prepared, &GameId::new("g1"), &game);
     assert_eq!(v.banner, None);
     assert_eq!(v.cleared, ids(&["D"]));
-    assert_eq!(v.status, playing(4, Weekday::Sunday, 1, &["A", "B", "C", "E", "F"]));
+    assert_eq!(
+        v.status,
+        playing(4, Weekday::Sunday, 1, &["A", "B", "C", "E", "F"])
+    );
 }

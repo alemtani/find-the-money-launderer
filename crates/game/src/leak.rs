@@ -5,8 +5,9 @@
 //! crate and raw HTTP bodies from the server. What it looks for depends only on the scenario,
 //! so [`LeakScanner::new`] works it out once and [`LeakScanner::scan`] only searches.
 
-use scenario::{AccountId, Day, Scenario, TxnId};
+use scenario::{Account, AccountId, Day, Holder, Scenario, TxnId};
 
+use crate::build::verdict;
 use crate::{Game, Outcome};
 
 /// When a response was made: what it may show.
@@ -16,10 +17,26 @@ pub enum Moment {
     Ended { outcome: Outcome, last_day: Day },
 }
 
+impl Moment {
+    /// The last day the response may show.
+    fn day(self) -> Day {
+        match self {
+            Moment::Playing { day } | Moment::Ended { last_day: day, .. } => day,
+        }
+    }
+}
+
 impl From<&Game> for Moment {
     fn from(game: &Game) -> Self {
-        let _ = game;
-        todo!()
+        match game {
+            Game::Playing { day, .. } => Moment::Playing { day: *day },
+            Game::Ended {
+                outcome, last_day, ..
+            } => Moment::Ended {
+                outcome: *outcome,
+                last_day: *last_day,
+            },
+        }
     }
 }
 
@@ -28,7 +45,7 @@ impl From<&Game> for Moment {
 pub enum Leak {
     /// A `[leak:…]` marker, other than the verdict line's own once the game has ended.
     Marker(String),
-    /// The word "launderer", which only a caught game may show.
+    /// The word "launderer", in any case, which only a caught game may show.
     LaundererRole,
     /// `cash_out`.
     CashOut,
@@ -38,19 +55,137 @@ pub enum Leak {
     FutureAccount(AccountId),
 }
 
-/// The leak checks for one scenario.
+const MARKER: &str = "[leak:";
+const OUTCOMES: [Outcome; 4] = [
+    Outcome::Caught,
+    Outcome::OutOfSars,
+    Outcome::MoneyGone,
+    Outcome::GaveUp,
+];
+
+/// The leak checks for one scenario, worked out once.
 #[derive(Debug)]
-pub struct LeakScanner {}
+pub struct LeakScanner {
+    /// Transaction and external account IDs, as quoted JSON strings.
+    ids: Vec<Watched>,
+    /// For each outcome, the markers its verdict line carries.
+    verdict_markers: Vec<(Outcome, Vec<String>)>,
+}
+
+/// An ID and the first day a response may show it; `None` for never during a game.
+#[derive(Debug)]
+struct Watched {
+    quoted: String,
+    visible_from: Option<Day>,
+    leak: Leak,
+}
 
 impl LeakScanner {
     pub fn new(scenario: &Scenario) -> Self {
-        let _ = scenario;
-        todo!()
+        let txns = scenario.transactions.iter().map(|t| Watched {
+            quoted: quoted(t.id.as_str()),
+            visible_from: Some(t.day),
+            leak: Leak::FutureTxn(t.id.clone()),
+        });
+        let external = scenario
+            .accounts
+            .iter()
+            .filter(|a| matches!(a.holder, Holder::External { .. }))
+            .map(|a| account(a, first_seen(scenario, &a.id)));
+        let hidden = scenario
+            .answer
+            .hidden_accounts
+            .iter()
+            .map(|a| account(a, None));
+        let verdict_markers = OUTCOMES
+            .iter()
+            .map(|&outcome| {
+                let line = verdict(scenario, outcome);
+                let gloss = line.gloss.as_deref().unwrap_or_default();
+                (outcome, [markers(&line.text), markers(gloss)].concat())
+            })
+            .collect();
+        LeakScanner {
+            ids: txns.chain(external).chain(hidden).collect(),
+            verdict_markers,
+        }
     }
 
     /// Every leak in `json` for a response made at `moment`. Empty means clean.
     pub fn scan(&self, json: &str, moment: Moment) -> Vec<Leak> {
-        let _ = (json, moment);
-        todo!()
+        let allowed: &[String] = match moment {
+            Moment::Playing { .. } => &[],
+            Moment::Ended { outcome, .. } => self.allowed_markers(outcome),
+        };
+        let mut leaks: Vec<Leak> = markers(json)
+            .into_iter()
+            .filter(|marker| !allowed.contains(marker))
+            .map(Leak::Marker)
+            .collect();
+        let caught = matches!(
+            moment,
+            Moment::Ended {
+                outcome: Outcome::Caught,
+                ..
+            }
+        );
+        if !caught && json.to_lowercase().contains("launderer") {
+            leaks.push(Leak::LaundererRole);
+        }
+        if json.contains("cash_out") {
+            leaks.push(Leak::CashOut);
+        }
+        let day = moment.day();
+        leaks.extend(
+            self.ids
+                .iter()
+                .filter(|w| w.visible_from.is_none_or(|from| from > day))
+                .filter(|w| json.contains(&w.quoted))
+                .map(|w| w.leak.clone()),
+        );
+        leaks
     }
+
+    fn allowed_markers(&self, outcome: Outcome) -> &[String] {
+        self.verdict_markers
+            .iter()
+            .find(|(o, _)| *o == outcome)
+            .map_or(&[], |(_, markers)| markers.as_slice())
+    }
+}
+
+fn account(account: &Account, visible_from: Option<Day>) -> Watched {
+    Watched {
+        quoted: quoted(account.id.as_str()),
+        visible_from,
+        leak: Leak::FutureAccount(account.id.clone()),
+    }
+}
+
+/// The first day `account` is in a transaction the bank can see.
+fn first_seen(scenario: &Scenario, account: &AccountId) -> Option<Day> {
+    scenario
+        .transactions
+        .iter()
+        .filter(|t| &t.from == account || &t.to == account)
+        .map(|t| t.day)
+        .min()
+}
+
+/// An ID as it appears in JSON, so it can't match inside a longer string.
+fn quoted(id: &str) -> String {
+    format!("\"{id}\"")
+}
+
+/// Every `[leak:…]` marker in `text`, in order; an unclosed one runs to the end.
+fn markers(text: &str) -> Vec<String> {
+    let mut found = Vec::new();
+    let mut rest = text;
+    while let Some(start) = rest.find(MARKER) {
+        let tail = &rest[start..];
+        let end = tail.find(']').map_or(tail.len(), |close| close + 1);
+        found.push(tail[..end].to_string());
+        rest = &tail[end..];
+    }
+    found
 }
