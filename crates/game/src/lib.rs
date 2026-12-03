@@ -13,7 +13,7 @@ pub mod view;
 mod visibility;
 
 pub use state::{Game, Rejected, Sar, apply, replay};
-pub use visibility::{counterparties, facts, released};
+pub use visibility::{Visible, released, visible};
 
 /// A game, a random UUID.
 #[derive(Debug, Clone, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize, TS)]

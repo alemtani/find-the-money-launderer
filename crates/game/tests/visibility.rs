@@ -7,7 +7,7 @@ mod common;
 
 use common::fixture;
 use game::view::{ClientDaily, CounterpartyView, DayInfo, FirstSeen};
-use game::{counterparties, facts, released};
+use game::{released, visible};
 use proptest::prelude::*;
 use scenario::money::approx_eq;
 use scenario::{AccountId, ClientId, Day, Scenario, TxnId, Weekday};
@@ -41,6 +41,16 @@ fn through_day_3_the_release_is_t01_to_t34() {
 #[test]
 fn through_day_4_the_release_is_t01_to_t38() {
     assert_eq!(released_ids(fixture(), 4), txn_range(38));
+}
+
+#[test]
+fn the_visible_transactions_are_the_release() {
+    let ids: Vec<TxnId> = visible(fixture(), 2)
+        .transactions
+        .into_iter()
+        .map(|t| t.id)
+        .collect();
+    assert_eq!(ids, txn_range(22));
 }
 
 #[test]
@@ -122,14 +132,19 @@ fn the_days_run_from_1_to_the_current_day_with_their_weekday() {
             weekday: Weekday::Saturday,
         },
     ];
-    assert_eq!(facts(fixture(), 3).days, expected);
+    assert_eq!(visible(fixture(), 3).facts.days, expected);
 }
 
 #[test]
 fn the_weekday_wraps_after_sunday() {
     let mut scenario = fixture().clone();
     scenario.case.day1_weekday = Weekday::Saturday;
-    let weekdays: Vec<Weekday> = facts(&scenario, 4).days.iter().map(|d| d.weekday).collect();
+    let weekdays: Vec<Weekday> = visible(&scenario, 4)
+        .facts
+        .days
+        .iter()
+        .map(|d| d.weekday)
+        .collect();
     assert_eq!(
         weekdays,
         [
@@ -205,22 +220,22 @@ fn assert_daily_matches(daily: &[ClientDaily], through: Day) {
 
 #[test]
 fn daily_totals_through_day_1() {
-    assert_daily_matches(&facts(fixture(), 1).daily, 1);
+    assert_daily_matches(&visible(fixture(), 1).facts.daily, 1);
 }
 
 #[test]
 fn daily_totals_through_day_2() {
-    assert_daily_matches(&facts(fixture(), 2).daily, 2);
+    assert_daily_matches(&visible(fixture(), 2).facts.daily, 2);
 }
 
 #[test]
 fn daily_totals_through_day_3() {
-    assert_daily_matches(&facts(fixture(), 3).daily, 3);
+    assert_daily_matches(&visible(fixture(), 3).facts.daily, 3);
 }
 
 #[test]
 fn daily_totals_through_day_4() {
-    assert_daily_matches(&facts(fixture(), 4).daily, 4);
+    assert_daily_matches(&visible(fixture(), 4).facts.daily, 4);
 }
 
 // ── First appearance of each counterparty, per client ───────────────────────────────────────
@@ -263,22 +278,34 @@ fn expected_first_seen(through: Day) -> Vec<FirstSeen> {
 
 #[test]
 fn first_appearances_through_day_1() {
-    assert_eq!(facts(fixture(), 1).first_seen, expected_first_seen(1));
+    assert_eq!(
+        visible(fixture(), 1).facts.first_seen,
+        expected_first_seen(1)
+    );
 }
 
 #[test]
 fn first_appearances_through_day_2() {
-    assert_eq!(facts(fixture(), 2).first_seen, expected_first_seen(2));
+    assert_eq!(
+        visible(fixture(), 2).facts.first_seen,
+        expected_first_seen(2)
+    );
 }
 
 #[test]
 fn first_appearances_through_day_3() {
-    assert_eq!(facts(fixture(), 3).first_seen, expected_first_seen(3));
+    assert_eq!(
+        visible(fixture(), 3).facts.first_seen,
+        expected_first_seen(3)
+    );
 }
 
 #[test]
 fn first_appearances_through_day_4() {
-    assert_eq!(facts(fixture(), 4).first_seen, expected_first_seen(4));
+    assert_eq!(
+        visible(fixture(), 4).facts.first_seen,
+        expected_first_seen(4)
+    );
 }
 
 // ── External counterparties in the view ─────────────────────────────────────────────────────
@@ -314,7 +341,8 @@ fn expected_counterparties(through: Day) -> Vec<&'static str> {
 }
 
 fn got_counterparties(through: Day) -> Vec<String> {
-    counterparties(fixture(), through)
+    visible(fixture(), through)
+        .counterparties
         .into_iter()
         .map(|c| c.account.0)
         .collect()
@@ -352,7 +380,7 @@ fn a_counterparty_at_the_players_own_bank_shows_its_name_number_and_bank() {
         number: "10-00-01 41000099".into(),
         bank_name: "Fixture Bank".into(),
     };
-    assert!(counterparties(fixture(), 1).contains(&expected));
+    assert!(visible(fixture(), 1).counterparties.contains(&expected));
 }
 
 #[test]
@@ -363,7 +391,7 @@ fn a_counterparty_at_another_bank_shows_that_bank() {
         number: "DE00 1000 0000 0000 0001 01".into(),
         bank_name: "Rhine Test Bank".into(),
     };
-    assert!(counterparties(fixture(), 3).contains(&expected));
+    assert!(visible(fixture(), 3).counterparties.contains(&expected));
 }
 
 #[test]
@@ -372,6 +400,6 @@ fn the_hidden_hop_never_appears() {
         let ids = got_counterparties(day);
         assert!(!ids.iter().any(|id| id == "acc_h_u1"), "day {day}");
     }
-    let json = serde_json::to_string(&facts(fixture(), 4)).expect("facts serialize");
+    let json = serde_json::to_string(&visible(fixture(), 4).facts).expect("facts serialize");
     assert!(!json.contains("acc_h_u1"));
 }
