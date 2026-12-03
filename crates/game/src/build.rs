@@ -4,9 +4,11 @@
 //! [`Prepared::new`]. Each request does only what depends on the game: one [`visible`] call for
 //! the day, and the status, SARs, banner and cleared clients from the state.
 
-use scenario::{ClientId, Day, Holder, Scenario, VerdictLine};
+use scenario::{BankId, ClientId, Day, Holder, Scenario, VerdictLine};
 
-use crate::view::{AccountView, CaseHeader, ClientView, GameView, SarBanner, SarView, Status};
+use crate::view::{
+    AccountView, CaseHeader, ClientView, Facts, GameView, SarBanner, SarView, Status,
+};
 use crate::{Game, GameId, Outcome, Sar, SarResult, Visible, visible};
 
 /// A scenario with the parts of the view that depend only on it, built once per scenario
@@ -38,34 +40,17 @@ impl Prepared {
 /// last day played and the verdict line for the outcome; the rest is the debrief's.
 pub fn build_view(prepared: &Prepared, game_id: &GameId, game: &Game) -> GameView {
     let scenario = &prepared.scenario;
-    let (day, sars) = match game {
-        Game::Playing { day, sars } => (*day, sars),
-        Game::Ended { last_day, sars, .. } => (*last_day, sars),
-    };
+    let (day, sars) = game.shown();
     let Visible {
         transactions,
         counterparties,
         facts,
     } = visible(scenario, day);
-    let status = match game {
-        Game::Playing { .. } => Status::Playing {
-            day,
-            // `visible` worked out every day's weekday; today's is the last.
-            weekday: facts.days[facts.days.len() - 1].weekday,
-            sars_left: game.sars_left(scenario),
-            sar_candidates: game.sar_candidates(scenario),
-        },
-        Game::Ended { outcome, .. } => Status::Ended {
-            outcome: *outcome,
-            last_day: day,
-            verdict: verdict(scenario, *outcome).clone(),
-        },
-    };
     GameView {
         game_id: game_id.clone(),
         version: game.version(),
         case: prepared.header.clone(),
-        status,
+        status: status(game, scenario, &facts),
         sars: sar_views(sars),
         cleared: cleared(sars),
         banner: banner(game),
@@ -73,6 +58,27 @@ pub fn build_view(prepared: &Prepared, game_id: &GameId, game: &Game) -> GameVie
         counterparties,
         transactions,
         facts,
+    }
+}
+
+/// Playing with today's SAR options, or ended with the verdict line. `facts` are the view's,
+/// for today's weekday.
+fn status(game: &Game, scenario: &Scenario, facts: &Facts) -> Status {
+    match game {
+        Game::Playing { day, .. } => Status::Playing {
+            day: *day,
+            // `visible` worked out every day's weekday, through today: today's is the last.
+            weekday: facts.days[facts.days.len() - 1].weekday,
+            sars_left: game.sars_left(scenario),
+            sar_candidates: game.sar_candidates(scenario),
+        },
+        Game::Ended {
+            outcome, last_day, ..
+        } => Status::Ended {
+            outcome: *outcome,
+            last_day: *last_day,
+            verdict: verdict(scenario, *outcome).clone(),
+        },
     }
 }
 
@@ -122,7 +128,7 @@ fn banner(game: &Game) -> Option<SarBanner> {
         })
 }
 
-fn bank_name(scenario: &Scenario, bank: &scenario::BankId) -> String {
+fn bank_name(scenario: &Scenario, bank: &BankId) -> String {
     scenario
         .banks
         .iter()
@@ -154,22 +160,27 @@ fn client_views(scenario: &Scenario) -> Vec<ClientView> {
             kind: client.kind,
             category: client.category.clone(),
             description: client.description.clone(),
-            accounts: scenario
-                .accounts
-                .iter()
-                .filter_map(|account| match &account.holder {
-                    Holder::Client {
-                        client: holder,
-                        opened,
-                    } if holder == &client.id => Some(AccountView {
-                        id: account.id.clone(),
-                        number: account.number.clone(),
-                        bank_name: bank_name(scenario, &account.bank),
-                        opened: opened.clone(),
-                    }),
-                    _ => None,
-                })
-                .collect(),
+            accounts: account_views(scenario, &client.id),
+        })
+        .collect()
+}
+
+/// `client`'s accounts, in the scenario's order.
+fn account_views(scenario: &Scenario, client: &ClientId) -> Vec<AccountView> {
+    scenario
+        .accounts
+        .iter()
+        .filter_map(|account| match &account.holder {
+            Holder::Client {
+                client: holder,
+                opened,
+            } if holder == client => Some(AccountView {
+                id: account.id.clone(),
+                number: account.number.clone(),
+                bank_name: bank_name(scenario, &account.bank),
+                opened: opened.clone(),
+            }),
+            _ => None,
         })
         .collect()
 }

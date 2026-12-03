@@ -5,9 +5,9 @@
 
 mod common;
 
-use common::{fixture, prepared};
+use common::{fixture, view_of};
 use game::leak::{Leak, LeakScanner, Moment};
-use game::{Action, Game, GameId, Outcome, apply, build_view};
+use game::{Action, Game, Outcome, apply, replay};
 use scenario::{AccountId, ClientId, TxnId};
 
 fn scanner() -> LeakScanner {
@@ -251,8 +251,7 @@ fn no_view_on_any_path_leaks() {
     // Every path ends: start, 2 days of play, then SARs and endings. Enough to cover them all.
     assert!(games.len() > 50, "{} games", games.len());
     for game in games {
-        let view = build_view(prepared(), &GameId::new("g1"), &game);
-        let json = serde_json::to_string(&view).unwrap();
+        let json = serde_json::to_string(&view_of(&game)).unwrap();
         assert_eq!(scanner.scan(&json, Moment::from(&game)), vec![], "{game:?}");
     }
 }
@@ -260,16 +259,15 @@ fn no_view_on_any_path_leaks() {
 #[test]
 fn an_ended_view_carries_its_verdict_marker() {
     // The scan above allows the verdict marker; check it's really there, so the allowance is used.
-    for (game, marker) in [
+    for (actions, marker) in [
         (vec![Action::GiveUp {}], "[leak:verdict-gave-up]"),
         (
             vec![Action::EndDay {}, Action::EndDay {}, Action::EndDay {}],
             "[leak:verdict-money-gone]",
         ),
     ] {
-        let game = game::replay(fixture(), &game).unwrap();
-        let json =
-            serde_json::to_string(&build_view(prepared(), &GameId::new("g1"), &game)).unwrap();
+        let game = replay(fixture(), &actions).unwrap();
+        let json = serde_json::to_string(&view_of(&game)).unwrap();
         assert!(json.contains(marker), "{marker}");
     }
 }

@@ -113,37 +113,33 @@ impl LeakScanner {
 
     /// Every leak in `json` for a response made at `moment`. Empty means clean.
     pub fn scan(&self, json: &str, moment: Moment) -> Vec<Leak> {
+        let mut leaks = self.marker_leaks(json, moment);
+        leaks.extend(word_leaks(json, moment));
+        leaks.extend(self.id_leaks(json, moment.day()));
+        leaks
+    }
+
+    /// Markers, less the verdict line's own once the game has ended.
+    fn marker_leaks(&self, json: &str, moment: Moment) -> Vec<Leak> {
         let allowed: &[String] = match moment {
             Moment::Playing { .. } => &[],
             Moment::Ended { outcome, .. } => self.allowed_markers(outcome),
         };
-        let mut leaks: Vec<Leak> = markers(json)
+        markers(json)
             .into_iter()
             .filter(|marker| !allowed.contains(marker))
             .map(Leak::Marker)
-            .collect();
-        let caught = matches!(
-            moment,
-            Moment::Ended {
-                outcome: Outcome::Caught,
-                ..
-            }
-        );
-        if !caught && json.to_lowercase().contains("launderer") {
-            leaks.push(Leak::LaundererRole);
-        }
-        if json.contains("cash_out") {
-            leaks.push(Leak::CashOut);
-        }
-        let day = moment.day();
-        leaks.extend(
-            self.ids
-                .iter()
-                .filter(|w| w.visible_from.is_none_or(|from| from > day))
-                .filter(|w| json.contains(&w.quoted))
-                .map(|w| w.leak.clone()),
-        );
-        leaks
+            .collect()
+    }
+
+    /// IDs a response through `day` can't show yet.
+    fn id_leaks(&self, json: &str, day: Day) -> Vec<Leak> {
+        self.ids
+            .iter()
+            .filter(|w| w.visible_from.is_none_or(|from| from > day))
+            .filter(|w| json.contains(&w.quoted))
+            .map(|w| w.leak.clone())
+            .collect()
     }
 
     fn allowed_markers(&self, outcome: Outcome) -> &[String] {
@@ -152,6 +148,25 @@ impl LeakScanner {
             .find(|(o, _)| *o == outcome)
             .map_or(&[], |(_, markers)| markers.as_slice())
     }
+}
+
+/// The launderer's role, unless caught, and the cash-out.
+fn word_leaks(json: &str, moment: Moment) -> Vec<Leak> {
+    let caught = matches!(
+        moment,
+        Moment::Ended {
+            outcome: Outcome::Caught,
+            ..
+        }
+    );
+    let mut leaks = Vec::new();
+    if !caught && json.to_lowercase().contains("launderer") {
+        leaks.push(Leak::LaundererRole);
+    }
+    if json.contains("cash_out") {
+        leaks.push(Leak::CashOut);
+    }
+    leaks
 }
 
 fn account(account: &Account, visible_from: Option<Day>) -> Watched {

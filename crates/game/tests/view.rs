@@ -5,7 +5,7 @@
 
 mod common;
 
-use common::{fixture, prepared};
+use common::{fixture, view_of};
 use game::view::{AccountView, CaseHeader, ClientView, GameView, SarBanner, SarView, Status};
 use game::{Action, Game, GameId, Outcome, Prepared, SarResult, build_view, replay};
 use scenario::{
@@ -35,8 +35,7 @@ const ALL: [&str; 6] = ["A", "B", "C", "D", "E", "F"];
 
 /// The view after `actions`, every one of which must be accepted.
 fn view(actions: &[Action]) -> GameView {
-    let game = replay(fixture(), actions).expect("every action is legal");
-    build_view(prepared(), &GameId::new("g1"), &game)
+    view_of(&replay(fixture(), actions).expect("every action is legal"))
 }
 
 fn playing(day: Day, weekday: Weekday, sars_left: u8, candidates: &[&str]) -> Status {

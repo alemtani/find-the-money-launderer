@@ -79,8 +79,16 @@ impl Game {
 
     /// SARs the player can still file: the scenario's `max_sars` minus the SARs filed.
     pub fn sars_left(&self, scenario: &Scenario) -> u8 {
-        let (Game::Playing { sars, .. } | Game::Ended { sars, .. }) = self;
-        sars_left(sars, scenario)
+        sars_left(self.shown().1, scenario)
+    }
+
+    /// The day a view of this game shows up to (today, or the last day played) and the SARs
+    /// filed.
+    pub(crate) fn shown(&self) -> (Day, &[Sar]) {
+        match self {
+            Game::Playing { day, sars } => (*day, sars),
+            Game::Ended { last_day, sars, .. } => (*last_day, sars),
+        }
     }
 }
 
