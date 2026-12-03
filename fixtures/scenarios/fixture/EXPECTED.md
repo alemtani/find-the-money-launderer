@@ -31,7 +31,7 @@ The fixture passes every content check:
 - 4 decoys (A, D, E, F), each with a misconception and an explanation; at least 2 are needed.
 - No blank text: every client's description and word on the street, all 38 references, and the names of all 18 public external accounts and the hidden one (`acc_h_u1`).
 - Laundering visible before day *k* = 4: `t06` on day 1, then `t18`, `t19` (day 2), `t26`, `t27` (day 3). Only `t35` and `t36` are on day 4.
-- No dataset IDs: no "Bank #*n*" in any string, and no nine-hex-digit word starting `80`. The closest is `acc_x_r2`'s routing number `021000000`, which starts `02`.
+- No dataset IDs: no "#" followed by digits in any string, and no nine-hex-digit word starting `80`. The closest is `acc_x_r2`'s routing number `021000000`, which starts `02`.
 
 ## Released transactions
 

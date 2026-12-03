@@ -518,13 +518,13 @@ fn laundering_before_cash_out(ctx: &Ctx) -> Vec<Problem> {
     })
 }
 
-/// No string anywhere in the file, hidden parts included, carries a dataset bank name or an
+/// No string anywhere in the file, hidden parts included, carries a dataset name number or an
 /// account or entity ID, so the case can't be looked up in the public dataset (DESIGN.md §5.3).
 fn no_dataset_ids(ctx: &Ctx) -> Vec<Problem> {
     let json = serde_json::to_value(ctx.s).expect("a scenario always serializes");
     let mut p = Vec::new();
     for_each_string(&json, &mut String::new(), &mut |at, text| {
-        let found = dataset_bank_names(text).chain(dataset_hex_ids(text));
+        let found = dataset_numbers(text).chain(dataset_hex_ids(text));
         p.extend(found.map(|found| Problem::DatasetId {
             at: at.to_string(),
             found: found.to_string(),
@@ -558,24 +558,19 @@ fn for_each_string(v: &serde_json::Value, at: &mut String, f: &mut impl FnMut(&s
     }
 }
 
-/// HI-Small's bank names end in "Bank #n" ("UK Bank #29"): every "bank", optional spaces, "#",
-/// optional spaces and digits in `text`, in any letter case.
-fn dataset_bank_names(text: &str) -> impl Iterator<Item = &str> {
-    // ASCII lowercasing keeps every byte offset, so offsets in `lower` are offsets in `text`.
-    let lower = text.to_ascii_lowercase();
-    let starts: Vec<usize> = lower.match_indices("bank").map(|(i, _)| i).collect();
+/// HI-Small numbers its bank and entity names ("UK Bank #29", "Corporation #33520"): every "#",
+/// optional spaces and digits in `text`. Any such number is refused, not only after a known
+/// word, so a numbering style nobody listed can't slip through; an authored reference writes
+/// "ORDER 4471" instead.
+fn dataset_numbers(text: &str) -> impl Iterator<Item = &str> {
     let b = text.as_bytes();
     // The offset after the run of bytes from `i` that match `want`.
     let past =
         move |i: usize, want: fn(&u8) -> bool| i + b[i..].iter().take_while(|c| want(c)).count();
-    starts.into_iter().filter_map(move |start| {
-        let hash = past(start + "bank".len(), |c| *c == b' ');
-        if b.get(hash) != Some(&b'#') {
-            return None;
-        }
+    text.match_indices('#').filter_map(move |(hash, _)| {
         let digits = past(hash + 1, |c| *c == b' ');
         let end = past(digits, u8::is_ascii_digit);
-        (end > digits).then(|| &text[start..end])
+        (end > digits).then(|| &text[hash..end])
     })
 }
 

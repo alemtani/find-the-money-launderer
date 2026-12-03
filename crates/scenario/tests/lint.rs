@@ -603,25 +603,51 @@ fn dataset_id(edit: impl FnOnce(&mut Value), at: &str, found: &str) {
 
 #[test]
 fn a_dataset_bank_name_is_refused_anywhere() {
+    // HI-Small numbers its banks: "UK Bank #29". Any "#" and digits is refused.
     dataset_id(
         |v| v["banks"][0]["name"] = json!("UK Bank #29"),
         "/banks/0/name",
-        "Bank #29",
+        "#29",
     );
     dataset_id(
-        |v| txn(v, "t01")["reference"] = json!("via savings bank #7 ltd"),
-        "/transactions/0/reference",
-        "bank #7",
-    );
-    dataset_id(
-        |v| v["answer"]["typology_text"] = json!("Routed through BANK#3."),
+        |v| v["answer"]["typology_text"] = json!("Routed through BANK# 3."),
         "/answer/typology_text",
-        "BANK#3",
+        "# 3",
     );
-    // A bank and a number that isn't a dataset name.
-    clean(|v| v["banks"][0]["name"] = json!("Fixture Bank"));
+}
+
+#[test]
+fn a_dataset_entity_name_is_refused_anywhere() {
+    // HI-Small names its entities by kind and number: "Corporation #33520".
+    dataset_id(
+        |v| v["clients"][0]["name"] = json!("Corporation #33520"),
+        "/clients/0/name",
+        "#33520",
+    );
+    dataset_id(
+        |v| v["accounts"][12]["holder"]["name"] = json!("Sole Proprietorship #5"),
+        "/accounts/12/holder/name",
+        "#5",
+    );
+    dataset_id(
+        |v| v["answer"]["decoys"][0]["explanation"] = json!("Paid Partnership #12 daily."),
+        "/answer/decoys/0/explanation",
+        "#12",
+    );
+}
+
+#[test]
+fn any_hash_number_is_refused_even_in_a_reference() {
+    // No real-world exception: an authored reference writes "ORDER 4471", not "ORDER #4471".
+    dataset_id(
+        |v| txn(v, "t01")["reference"] = json!("ORDER #4471"),
+        "/transactions/0/reference",
+        "#4471",
+    );
+    // A "#" without digits, and digits without a "#", are fine.
     clean(|v| txn(v, "t01")["reference"] = json!("BANK # TRANSFER"));
-    clean(|v| txn(v, "t01")["reference"] = json!("BANKS #1 CHOICE"));
+    clean(|v| txn(v, "t01")["reference"] = json!("TABLE#A"));
+    clean(|v| txn(v, "t01")["reference"] = json!("ORDER 4471"));
 }
 
 #[test]
@@ -668,10 +694,10 @@ fn content_problem_messages_say_what_and_where() {
     assert_eq!(
         Problem::DatasetId {
             at: "/banks/0/name".into(),
-            found: "Bank #29".into()
+            found: "#29".into()
         }
         .to_string(),
-        "/banks/0/name contains \"Bank #29\", which looks like a dataset ID"
+        "/banks/0/name contains \"#29\", which looks like a dataset ID"
     );
     assert_eq!(
         Problem::ClientCount(5).to_string(),
