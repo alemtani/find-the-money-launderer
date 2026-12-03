@@ -214,6 +214,10 @@ pub struct Client {
     pub category: Option<String>,
     /// One line for the client card.
     pub description: String,
+    /// "Word on the street": one line of gossip that makes the client look a little guilty.
+    /// Reputation, not evidence: it never describes the transactions, and every client has one
+    /// of about the same weight, the launderer included (DECISIONS.md, "Profiles and decoys").
+    pub word_on_street: String,
 }
 
 /// One transaction: every dataset column except the label, plus a payment reference.
