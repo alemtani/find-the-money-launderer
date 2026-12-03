@@ -100,7 +100,7 @@ Each scenario file carries four short verdict lines (caught, out of SARs, money 
 
 ### 5.1 What the player sees about each payment
 
-The principle is to show what a real bank sees. Every transaction gets a payment reference, and external counterparties get generated names (DECISIONS.md, Game flow). The research behind it, from memory of the main payment systems (verify the exact limits before they go into code):
+The principle is to show what a real bank sees. Every transaction gets a payment reference, and external counterparties get names, all authored in the admin repository (DECISIONS.md, Game flow). The research behind it, from memory of the main payment systems (verify the exact limits before they go into code):
 
 | Payment type | What the bank sees beyond amount, date and accounts |
 |---|---|
@@ -115,7 +115,7 @@ What follows for the game:
 - **A bank sees a short, unverified reference, not the substance.** No quantities, unit prices or invoice values, and a payer can type anything. So references won't say "£8M overpaid."
 - **Every row gets one,** launderer included, in the same style, so "no reference" never marks anything. The launderer's references are plausible for its front (lesson block bookings, a "vehicle purchase" for a new instructor car). The tell stays the pattern, not the wording.
 - **A baseline guards against leaks:** "most unusual references" joins the heuristic baselines. If it wins on the first SAR, the references are a giveaway.
-- **AMLworld has no references,** so they're authored per scenario (templates by client category, counterparty role and format).
+- **AMLworld has no references,** so they're authored per scenario as data in the admin repository, keyed by transaction, and reviewed before freeze.
 
 ### 5.2 Writing the content
 
@@ -125,7 +125,7 @@ References, counterparty names, case titles, verdict lines, the debrief text and
 
 The dataset is public with its labels, so the game shouldn't make a lookup trivial. The extractor (`crates/extract`) applies three transformations, all deterministic from a per-scenario seed kept with the scenario's private config:
 
-- **Bank names:** every bank, ours and every counterparty's, gets a name that fits its country, from a per-country pool of parodies of real banks topped up with invented names (DECISIONS.md, "Profiles and decoys"). Ours is named in the scenario's content; the rest are assigned by a seeded shuffle that ignores what their accounts do, so no name stands out. The same dataset bank always maps to the same name within a scenario. Dataset bank IDs never appear.
+- **Bank names:** every bank, ours and every counterparty's, gets a name that fits its country, from a per-country list of parodies of real banks topped up with invented names, authored in the admin repository (DECISIONS.md, "Profiles and decoys"). Ours is named in the scenario's content; the rest are assigned by a seeded shuffle that ignores what their accounts do, so no name stands out. The same dataset bank always maps to the same name within a scenario. Dataset bank IDs never appear.
 - **Account numbers:** every account gets a generated number in its country's style (a sort code and account number in the UK, an IBAN-like number in Germany, a branch and account number in Japan). Dataset account IDs never appear.
 - **Timestamps:** one monotone time-of-day warp per scenario, applied to every transaction: a piecewise-linear map of the 24-hour day with randomly moved knots (each moved by at most ±90 minutes, a default). Because it's one increasing map shared by all days, it keeps every transaction on its day, keeps the order of all transactions, and keeps regularity (a payment at the same time every day still is). Times change, so a timestamp can't be searched for. The cash-out time shown in the verdict and debrief is the warped one.
 
