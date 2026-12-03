@@ -93,6 +93,8 @@ pub struct ClientView {
     pub kind: ClientKind,
     pub category: Option<String>,
     pub description: String,
+    /// "Word on the street": one rumour, reputation and not evidence.
+    pub word_on_street: String,
     pub accounts: Vec<AccountView>,
 }
 

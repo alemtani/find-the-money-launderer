@@ -157,6 +157,8 @@ fn a_client_card_has_its_profile_and_every_account() {
             kind: ClientKind::Individual,
             category: None,
             description: "A personal current account.".into(),
+            word_on_street:
+                "Neighbours say Robin was seen leaving a card game with a thick envelope.".into(),
             accounts: vec![account("acc_b1", "10-00-01 41000002", "2019-07-02")],
         }
     );
@@ -169,6 +171,8 @@ fn a_client_card_has_its_profile_and_every_account() {
             kind: ClientKind::Business,
             category: Some("football club".into()),
             description: "A lower-league football club, with a ground development fund.".into(),
+            word_on_street:
+                "Fans whisper that the chairman's loans to the club never get paid back.".into(),
             accounts: vec![
                 account("acc_d1", "10-00-01 41000004", "2011-05-16"),
                 account("acc_d2", "10-00-01 41000005", "2018-01-09"),

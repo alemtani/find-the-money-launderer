@@ -111,6 +111,7 @@ fn sample_view(status: Status) -> GameView {
             kind: ClientKind::Individual,
             category: None,
             description: "A personal current account.".into(),
+            word_on_street: "Seen at a card game.".into(),
             accounts: vec![AccountView {
                 id: AccountId::new("acc_b1"),
                 number: "10-00-01 41000002".into(),
@@ -199,6 +200,7 @@ fn a_playing_view_has_this_shape() {
                 "kind": "individual",
                 "category": null,
                 "description": "A personal current account.",
+                "word_on_street": "Seen at a card game.",
                 "accounts": [{
                     "id": "acc_b1",
                     "number": "10-00-01 41000002",
