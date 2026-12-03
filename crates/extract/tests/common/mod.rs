@@ -5,6 +5,8 @@
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicU32, Ordering};
 
+use extract::{DataFiles, ExtractError, Selection, parse_config, select};
+
 pub fn data_dir() -> PathBuf {
     Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/data")
 }
@@ -46,4 +48,9 @@ pub fn edited_data(file: &str, edit: impl FnOnce(String) -> String) -> PathBuf {
 pub fn replace_once(text: &str, from: &str, to: &str) -> String {
     assert_eq!(text.matches(from).count(), 1, "{from:?} must occur once");
     text.replacen(from, to, 1)
+}
+
+/// Selects from the dataset in `dir` with the given config text.
+pub fn select_in(dir: &Path, config_text: &str) -> Result<Selection, ExtractError> {
+    select(&DataFiles::in_dir(dir), &parse_config(config_text).unwrap())
 }

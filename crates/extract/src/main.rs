@@ -7,7 +7,7 @@
 use std::path::{Path, PathBuf};
 use std::process::ExitCode;
 
-use extract::{DataFiles, ExtractError, Selection, read_config, select};
+use extract::{Config, DataFiles, ExtractError, Selection, read_config, select};
 
 const USAGE: &str = "usage: extract select DATA_DIR CONFIG";
 
@@ -22,11 +22,8 @@ fn main() -> ExitCode {
         return ExitCode::from(2);
     }
     match run(data, config) {
-        Ok(s) => {
-            print!(
-                "{}",
-                summary(&s, &read_config(config).map_or(0, |c| c.pattern))
-            );
+        Ok((config, s)) => {
+            print!("{}", summary(&s, config.pattern));
             ExitCode::SUCCESS
         }
         Err(e) => {
@@ -36,11 +33,13 @@ fn main() -> ExitCode {
     }
 }
 
-fn run(data: &Path, config: &Path) -> Result<Selection, ExtractError> {
-    select(&DataFiles::in_dir(data), &read_config(config)?)
+fn run(data: &Path, config: &Path) -> Result<(Config, Selection), ExtractError> {
+    let config = read_config(config)?;
+    let selection = select(&DataFiles::in_dir(data), &config)?;
+    Ok((config, selection))
 }
 
-fn summary(s: &Selection, pattern: &u32) -> String {
+fn summary(s: &Selection, pattern: u32) -> String {
     let typology = format!("{:?}", s.typology);
     let laundering = s.transactions.iter().filter(|t| t.laundering).count();
     let rates: Vec<String> = s

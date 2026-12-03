@@ -105,36 +105,18 @@ pub fn select(files: &DataFiles, config: &Config) -> Result<Selection, ExtractEr
     }
     let first = scan.first.expect("a pattern row was read");
     let raw = |(row, r): &(u64, Row)| RawTxn::new(*row, r, &first);
-    let ours = |t: &RawTxn| {
-        cast.client_at_bank(&t.from) == Some(&launderer)
-            || cast.client_at_bank(&t.to) == Some(&launderer)
-    };
-    let pattern_rows: Vec<RawTxn> = scan.pattern_rows.iter().map(raw).collect();
-    let launderers: Vec<&RawTxn> = pattern_rows.iter().filter(|t| ours(t)).collect();
-    let k = launderers
+    // Every pattern row with a client is the launderer's: `launderer` checked there is one.
+    let (hidden_hops, launderers): (Vec<RawTxn>, Vec<RawTxn>) = scan
+        .pattern_rows
         .iter()
-        .map(|t| t.day)
-        .max()
-        .expect("the launderer is in the pattern");
-    let cash_out_day = Day::try_from(k)
-        .ok()
-        .filter(|k| *k <= MAX_CASH_OUT_DAY)
-        .ok_or(ExtractError::CashOutTooLate(k))?;
-    let cash_out = launderers
-        .iter()
-        .filter(|t| t.day == k)
-        .max_by_key(|t| (t.minute, t.row))
-        .expect("k is a launderer's pattern day");
+        .map(raw)
+        .partition(|t| cast.clients_on(&t.from, &t.to).next().is_none());
+    let (cash_out_day, cash_out_row) = cash_out(&launderers)?;
     let transactions: Vec<RawTxn> = scan
         .client_rows
         .iter()
         .map(raw)
-        .filter(|t| t.day <= k)
-        .collect();
-    let hidden_hops: Vec<RawTxn> = pattern_rows
-        .iter()
-        .filter(|t| !cast.touches_client(t))
-        .cloned()
+        .filter(|t| t.day <= DatasetDay::from(cash_out_day))
         .collect();
     let selected = || transactions.iter().chain(&hidden_hops);
     Ok(Selection {
@@ -142,13 +124,27 @@ pub fn select(files: &DataFiles, config: &Config) -> Result<Selection, ExtractEr
         day1_weekday: first.weekday(),
         launderer,
         cash_out_day,
-        cash_out_row: cash_out.row,
+        cash_out_row,
         bank_names: cast.bank_names(selected()),
         usd_rates: usd_rates(&scan.ratios, selected())?,
         client_accounts: cast.at_bank_by_client(),
         transactions,
         hidden_hops,
     })
+}
+
+/// *k* and the cash-out row: the day of the launderer's last pattern transaction, and the
+/// latest transaction that day (the later row on a tie).
+fn cash_out(launderers: &[RawTxn]) -> Result<(Day, u64), ExtractError> {
+    let last = launderers
+        .iter()
+        .max_by_key(|t| (t.day, t.minute, t.row))
+        .expect("the launderer is in the pattern");
+    let k = Day::try_from(last.day)
+        .ok()
+        .filter(|k| *k <= MAX_CASH_OUT_DAY)
+        .ok_or(ExtractError::CashOutTooLate(last.day))?;
+    Ok((k, last.row))
 }
 
 impl RawTxn {
@@ -215,12 +211,13 @@ impl Cast {
         Ok(cast)
     }
 
-    fn client_at_bank(&self, account: &DatasetAccount) -> Option<&ClientId> {
-        self.at_bank.get(account)
-    }
-
-    fn touches_client(&self, t: &RawTxn) -> bool {
-        self.at_bank.contains_key(&t.from) || self.at_bank.contains_key(&t.to)
+    /// The clients whose accounts at the bank are on either side of a transaction.
+    fn clients_on<'a>(
+        &'a self,
+        from: &'a DatasetAccount,
+        to: &'a DatasetAccount,
+    ) -> impl Iterator<Item = &'a ClientId> {
+        [from, to].into_iter().filter_map(|a| self.at_bank.get(a))
     }
 
     fn at_bank_by_client(&self) -> BTreeMap<ClientId, Vec<DatasetAccount>> {
@@ -289,7 +286,7 @@ impl Scan {
                 matched.extend(found);
                 scan.pattern_rows.push((n, row.clone()));
             }
-            if cast.at_bank.contains_key(&row.from) || cast.at_bank.contains_key(&row.to) {
+            if cast.clients_on(&row.from, &row.to).next().is_some() {
                 scan.client_rows.push((n, row));
             }
         })?;
@@ -304,8 +301,7 @@ impl Scan {
         let clients: BTreeSet<&ClientId> = self
             .pattern_rows
             .iter()
-            .flat_map(|(_, r)| [&r.from, &r.to])
-            .filter_map(|a| cast.client_at_bank(a))
+            .flat_map(|(_, r)| cast.clients_on(&r.from, &r.to))
             .collect();
         match clients.into_iter().collect::<Vec<_>>()[..] {
             [] => Err(ExtractError::NoLaunderer(pattern)),

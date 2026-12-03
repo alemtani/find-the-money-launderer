@@ -3,16 +3,11 @@
 mod common;
 
 use std::collections::BTreeMap;
-use std::path::Path;
 
-use common::{config_text, data_dir, edited_data, replace_once};
-use extract::{DataFiles, DatasetAccount, ExtractError, RawTxn, Selection, parse_config, select};
+use common::{config_text, data_dir, edited_data, replace_once, select_in};
+use extract::{DatasetAccount, ExtractError, RawTxn, Selection};
 use scenario::money::approx_eq;
 use scenario::{ClientId, Currency, PaymentFormat, Typology, Weekday};
-
-fn select_in(dir: &Path, config_text: &str) -> Result<Selection, ExtractError> {
-    select(&DataFiles::in_dir(dir), &parse_config(config_text).unwrap())
-}
 
 fn selection() -> Selection {
     select_in(&data_dir(), &config_text()).unwrap()

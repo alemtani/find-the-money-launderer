@@ -2,22 +2,15 @@
 
 mod common;
 
-use std::path::{Path, PathBuf};
+use std::path::PathBuf;
 
-use common::{config_text, data_dir, edited_data, replace_once, temp_dir};
-use extract::{DataFiles, ExtractError, Selection, parse_config, select};
-
-fn select_in(dir: &Path) -> Result<Selection, ExtractError> {
-    select(
-        &DataFiles::in_dir(dir),
-        &parse_config(&config_text()).unwrap(),
-    )
-}
+use common::{config_text, data_dir, edited_data, replace_once, select_in, temp_dir};
+use extract::{DataFiles, ExtractError};
 
 /// Edits `file`, selects, and returns the refused file name and line.
 fn bad_row(file: &str, from: &str, to: &str) -> (String, u64) {
     let dir = edited_data(file, |t| replace_once(&t, from, to));
-    match select_in(&dir).unwrap_err() {
+    match select_in(&dir, &config_text()).unwrap_err() {
         ExtractError::BadRow { file, line, .. } => (
             file.file_name().unwrap().to_string_lossy().into_owned(),
             line,
@@ -52,7 +45,7 @@ fn a_missing_file_is_refused_with_its_path() {
     let dir = temp_dir("missing");
     std::fs::copy(data_dir().join(ACCOUNTS), dir.join(ACCOUNTS)).unwrap();
     std::fs::copy(data_dir().join(PATTERNS), dir.join(PATTERNS)).unwrap();
-    let err = select_in(&dir).unwrap_err();
+    let err = select_in(&dir, &config_text()).unwrap_err();
     assert!(
         matches!(&err, ExtractError::Io { path, .. } if path == &dir.join(TRANS)),
         "{err}"
