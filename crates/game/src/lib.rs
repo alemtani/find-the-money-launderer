@@ -1,13 +1,16 @@
 //! The game: actions, outcomes and the player view.
 //!
-//! The state machine (DESIGN.md §6.1), visibility and computed facts are built in M1. This
-//! crate is pure: no I/O, no clock, no randomness.
+//! The state machine (DESIGN.md §6.1) is in [`state`]; visibility and computed facts come later
+//! in M1. This crate is pure: no I/O, no clock, no randomness.
 
 use scenario::ClientId;
 use serde::{Deserialize, Serialize};
 use ts_rs::TS;
 
+mod state;
 pub mod view;
+
+pub use state::{Game, Rejected, Sar, apply, replay};
 
 /// A game, a random UUID.
 #[derive(Debug, Clone, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize, TS)]
