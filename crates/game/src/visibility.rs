@@ -36,8 +36,22 @@ pub fn visible(scenario: &Scenario, day: Day) -> Visible {
 }
 
 /// The transactions of days 1 to `day`, in (day, minute, ID) order, with USD equivalents.
-/// The loader has already sorted them, so this is a prefix of the scenario's list.
+///
+/// `scenario` must have come through the loader ([`scenario::from_json`] or
+/// [`scenario::load_file`]), which sorts the transactions: the release is then a prefix of the
+/// scenario's list, found by binary search. A scenario built or edited in memory skips that sort,
+/// and an unsorted list gives a wrong release, possibly with future days in it. Code that builds
+/// a scenario itself, such as the extractor before running heuristic baselines, writes it out
+/// and loads it back first. Debug builds check the order and panic if it's wrong.
 pub fn released(scenario: &Scenario, day: Day) -> Vec<TxnView> {
+    // An owned key, so the check has no comparison of its own to get wrong. Debug builds only:
+    // it's a pass over every transaction on each call.
+    debug_assert!(
+        scenario
+            .transactions
+            .is_sorted_by_key(|t| (t.day, t.minute, t.id.clone())),
+        "transactions aren't in (day, minute, ID) order: the scenario must have come through the loader"
+    );
     let end = scenario.transactions.partition_point(|t| t.day <= day);
     scenario.transactions[..end]
         .iter()

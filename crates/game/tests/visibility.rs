@@ -92,6 +92,17 @@ fn any_order() -> impl Strategy<Value = Vec<usize>> {
     Just((0..fixture().transactions.len()).collect::<Vec<_>>()).prop_shuffle()
 }
 
+/// `released` relies on the loader's sort. A scenario edited in memory skips it, so debug
+/// builds (and so the tests) refuse it rather than release the wrong transactions.
+#[test]
+#[cfg(debug_assertions)]
+#[should_panic(expected = "must have come through the loader")]
+fn releasing_from_a_scenario_that_skipped_the_loader_panics_in_debug_builds() {
+    let mut scenario = fixture().clone();
+    scenario.transactions.reverse();
+    released(&scenario, 1);
+}
+
 proptest! {
     /// The file's order doesn't matter: the release is in (day, minute, ID) order. `t30` and
     /// `t31` are both at 12:00 on day 3; the ID breaks the tie.
