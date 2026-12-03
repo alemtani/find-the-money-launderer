@@ -2,21 +2,12 @@
 //! `fixtures/scenarios/fixture/EXPECTED.md`, "The state machine on the fixture": *k* = 4, so play
 //! runs days 1–3, SARs from the end of day 2, two SARs, and the launderer is C.
 
-use std::path::Path;
-use std::sync::OnceLock;
+mod common;
 
+use common::fixture;
 use game::{Action, Game, Outcome, Rejected, Sar, SarResult, apply, replay};
 use proptest::prelude::*;
-use scenario::{ClientId, Day, Scenario};
-
-fn fixture() -> &'static Scenario {
-    static FIXTURE: OnceLock<Scenario> = OnceLock::new();
-    FIXTURE.get_or_init(|| {
-        let path =
-            Path::new(env!("CARGO_MANIFEST_DIR")).join("../../fixtures/scenarios/fixture/v1.json");
-        scenario::load_file(&path).expect("the fixture loads")
-    })
-}
+use scenario::{ClientId, Day};
 
 fn end_day() -> Action {
     Action::EndDay {}

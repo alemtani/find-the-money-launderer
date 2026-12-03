@@ -3,23 +3,14 @@
 //! "Daily totals (USD)", "First appearance of each counterparty, per client", "External
 //! counterparties in the view"), worked out by hand. Day 4 is *k*: debrief only.
 
-use std::path::Path;
-use std::sync::OnceLock;
+mod common;
 
+use common::fixture;
 use game::view::{ClientDaily, CounterpartyView, DayInfo, FirstSeen};
 use game::{counterparties, facts, released};
 use proptest::prelude::*;
 use scenario::money::approx_eq;
 use scenario::{AccountId, ClientId, Day, Scenario, TxnId, Weekday};
-
-fn fixture() -> &'static Scenario {
-    static FIXTURE: OnceLock<Scenario> = OnceLock::new();
-    FIXTURE.get_or_init(|| {
-        let path =
-            Path::new(env!("CARGO_MANIFEST_DIR")).join("../../fixtures/scenarios/fixture/v1.json");
-        scenario::load_file(&path).expect("the fixture loads")
-    })
-}
 
 /// `t01` to `t{last}`.
 fn txn_range(last: u8) -> Vec<TxnId> {
