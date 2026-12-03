@@ -61,6 +61,35 @@ impl Game {
             Game::Ended { last_day, .. } => u32::from(*last_day),
         }
     }
+
+    /// The clients a SAR can be filed on today: every client the SAR checks accept, in the
+    /// scenario's order. Empty on a day before the first SAR day, and once the game has ended.
+    pub fn sar_candidates(&self, scenario: &Scenario) -> Vec<ClientId> {
+        let Game::Playing { day, sars } = self else {
+            return Vec::new();
+        };
+        scenario
+            .clients
+            .iter()
+            .map(|client| &client.id)
+            .filter(|id| check_sar(*day, sars, id, scenario).is_ok())
+            .cloned()
+            .collect()
+    }
+
+    /// SARs the player can still file: the scenario's `max_sars` minus the SARs filed.
+    pub fn sars_left(&self, scenario: &Scenario) -> u8 {
+        sars_left(self.shown().1, scenario)
+    }
+
+    /// The day a view of this game shows up to (today, or the last day played) and the SARs
+    /// filed.
+    pub(crate) fn shown(&self) -> (Day, &[Sar]) {
+        match self {
+            Game::Playing { day, sars } => (*day, sars),
+            Game::Ended { last_day, sars, .. } => (*last_day, sars),
+        }
+    }
 }
 
 /// Apply one action to a game. A rejected action changes nothing.
@@ -128,11 +157,17 @@ fn file_sar(
     });
     Ok(match result {
         SarResult::Launderer => ended(Outcome::Caught, sars, day),
-        SarResult::Innocent if sars.len() >= usize::from(scenario.rules.max_sars) => {
+        SarResult::Innocent if sars_left(&sars, scenario) == 0 => {
             ended(Outcome::OutOfSars, sars, day)
         }
         SarResult::Innocent => end_day(day, sars, scenario),
     })
+}
+
+/// `max_sars` minus the SARs filed.
+fn sars_left(sars: &[Sar], scenario: &Scenario) -> u8 {
+    let filed = u8::try_from(sars.len()).unwrap_or(u8::MAX);
+    scenario.rules.max_sars.saturating_sub(filed)
 }
 
 /// The illegal SARs (DESIGN.md §4): too early, an unknown client, a cleared client.

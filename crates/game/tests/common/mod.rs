@@ -13,3 +13,16 @@ pub fn fixture() -> &'static Scenario {
         scenario::load_file(&path).expect("the fixture loads")
     })
 }
+
+/// The fixture with its scenario-only view parts built, once.
+#[allow(dead_code)] // Not every test binary that shares this module builds views.
+pub fn prepared() -> &'static game::Prepared {
+    static PREPARED: OnceLock<game::Prepared> = OnceLock::new();
+    PREPARED.get_or_init(|| game::Prepared::new(fixture().clone()))
+}
+
+/// The fixture view of `game`, as game `g1`.
+#[allow(dead_code)] // Not every test binary that shares this module builds views.
+pub fn view_of(game: &game::Game) -> game::view::GameView {
+    game::build_view(prepared(), &game::GameId::new("g1"), game)
+}
