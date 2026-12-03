@@ -49,12 +49,12 @@
     { "id": "acc_x_power", "bank": "bk_ng", "number": "20-11-02 52000007", "holder": { "kind": "external", "name": "Test Power plc" } }
   ],
   "clients": [
-    { "id": "A", "name": "Test Street Bakery", "kind": "business", "category": "bakery", "description": "A bakery and café on Fixture Street." },
-    { "id": "B", "name": "Robin Testwell", "kind": "individual", "category": null, "description": "A personal current account." },
-    { "id": "C", "name": "Fixture School of Motoring", "kind": "business", "category": "driving instructor", "description": "A self-employed driving instructor." },
-    { "id": "D", "name": "Testmoor Athletic FC", "kind": "business", "category": "football club", "description": "A lower-league football club, with a ground development fund." },
-    { "id": "E", "name": "Test Travel", "kind": "business", "category": "travel agent", "description": "A travel agent specialising in Australia." },
-    { "id": "F", "name": "Test Stores", "kind": "business", "category": "department store", "description": "A department store." }
+    { "id": "A", "name": "Test Street Bakery", "kind": "business", "category": "bakery", "description": "A bakery and café on Fixture Street.", "word_on_street": "Regulars swear the owner pays the Saturday staff cash in hand." },
+    { "id": "B", "name": "Robin Testwell", "kind": "individual", "category": null, "description": "A personal current account.", "word_on_street": "Neighbours say Robin was seen leaving a card game with a thick envelope." },
+    { "id": "C", "name": "Fixture School of Motoring", "kind": "business", "category": "driving instructor", "description": "A self-employed driving instructor.", "word_on_street": "Pupils say the instructor will knock a bit off for cash." },
+    { "id": "D", "name": "Testmoor Athletic FC", "kind": "business", "category": "football club", "description": "A lower-league football club, with a ground development fund.", "word_on_street": "Fans whisper that the chairman's loans to the club never get paid back." },
+    { "id": "E", "name": "Test Travel", "kind": "business", "category": "travel agent", "description": "A travel agent specialising in Australia.", "word_on_street": "Word is the owner spends more time in Australia than in the shop." },
+    { "id": "F", "name": "Test Stores", "kind": "business", "category": "department store", "description": "A department store.", "word_on_street": "Staff gossip that the owner was looked at by the taxman years ago." }
   ],
   "transactions": [
     { "id": "t01", "day": 1, "minute": 360, "from": "acc_a1", "to": "acc_x_flour", "amount_paid": 1000.0, "currency_paid": "GBP", "amount_received": 1000.0, "currency_received": "GBP", "format": "cash", "reference": "BREAD ORDER" },

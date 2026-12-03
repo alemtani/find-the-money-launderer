@@ -467,3 +467,215 @@ fn a_transaction_between_two_external_accounts_is_refused() {
         Problem::TouchesNoClient(TxnId::new("t01")),
     );
 }
+
+// ── Content: the cast ───────────────────────────────────────────────────────────────────────
+
+/// The fixture's client F (Test Stores), as JSON, with `id` instead of "F".
+fn extra_client(id: &str) -> Value {
+    json!({
+        "id": id, "name": "Test Annex", "kind": "business", "category": "department store",
+        "description": "A second store.", "word_on_street": "They say the annex is never open."
+    })
+}
+
+#[test]
+fn a_scenario_has_exactly_six_clients() {
+    // Drop F (and its account, so nothing else breaks): five clients.
+    refused(
+        |v| {
+            v["clients"].as_array_mut().unwrap().pop();
+            v["accounts"][6]["holder"]["client"] = json!("E");
+        },
+        Problem::ClientCount(5),
+    );
+    // Add G with an account of its own: seven clients.
+    refused(
+        |v| {
+            v["clients"].as_array_mut().unwrap().push(extra_client("G"));
+            v["accounts"][6]["holder"]["client"] = json!("G");
+            v["accounts"][5]["holder"]["client"] = json!("F");
+        },
+        Problem::ClientCount(7),
+    );
+}
+
+#[test]
+fn a_scenario_needs_at_least_two_decoys() {
+    // The fixture has four decoys: A, D, E and F.
+    let keep_first =
+        |n: usize| move |v: &mut Value| v["answer"]["decoys"].as_array_mut().unwrap().truncate(n);
+    clean(keep_first(2));
+    refused(keep_first(1), Problem::TooFewDecoys(1));
+    refused(keep_first(0), Problem::TooFewDecoys(0));
+}
+
+// ── Content: no empty text ──────────────────────────────────────────────────────────────────
+
+#[test]
+fn every_client_needs_a_description_and_a_word_on_the_street() {
+    refused(
+        |v| v["clients"][2]["description"] = json!(""),
+        Problem::EmptyText("client C's description".into()),
+    );
+    refused(
+        |v| v["clients"][0]["word_on_street"] = json!(""),
+        Problem::EmptyText("client A's word on the street".into()),
+    );
+    // Blank is as empty as empty.
+    refused(
+        |v| v["clients"][3]["word_on_street"] = json!("  \t"),
+        Problem::EmptyText("client D's word on the street".into()),
+    );
+}
+
+#[test]
+fn a_client_without_a_word_on_the_street_doesnt_load() {
+    let mut v = fixture_value();
+    v["clients"][1]
+        .as_object_mut()
+        .unwrap()
+        .remove("word_on_street");
+    assert!(from_json(&v.to_string()).is_err());
+}
+
+#[test]
+fn every_transaction_needs_a_reference() {
+    refused(
+        |v| txn(v, "t05")["reference"] = json!(""),
+        Problem::EmptyText("transaction t05's reference".into()),
+    );
+    refused(
+        |v| txn(v, "t36")["reference"] = json!(" "),
+        Problem::EmptyText("transaction t36's reference".into()),
+    );
+}
+
+#[test]
+fn every_external_counterparty_needs_a_name_hidden_ones_included() {
+    // accounts[12] is acc_x_s1, A. Pennyworth.
+    refused(
+        |v| v["accounts"][12]["holder"]["name"] = json!(""),
+        Problem::EmptyText("account acc_x_s1's name".into()),
+    );
+    refused(
+        |v| v["answer"]["hidden_accounts"][0]["holder"]["name"] = json!(" "),
+        Problem::EmptyText("account acc_h_u1's name".into()),
+    );
+}
+
+#[test]
+fn every_decoy_needs_a_misconception_and_an_explanation() {
+    // decoys[1] is D.
+    refused(
+        |v| v["answer"]["decoys"][1]["misconception"] = json!(""),
+        Problem::EmptyText("decoy D's misconception".into()),
+    );
+    refused(
+        |v| v["answer"]["decoys"][1]["explanation"] = json!("\n"),
+        Problem::EmptyText("decoy D's explanation".into()),
+    );
+}
+
+// ── Content: something to notice in time ────────────────────────────────────────────────────
+
+#[test]
+fn some_laundering_must_be_visible_before_the_cash_out_day() {
+    // The fixture's laundering starts with t06 on day 1. Keep only day 4's two (t35, t36).
+    refused(
+        |v| v["answer"]["laundering_txns"] = json!(["t35", "t36"]),
+        Problem::NoLaunderingBeforeCashOut { cash_out_day: 4 },
+    );
+    // t27 is on day 3, k − 1: the evening before the cash-out is still in time.
+    clean(|v| v["answer"]["laundering_txns"] = json!(["t27", "t35", "t36"]));
+}
+
+// ── Content: no dataset IDs ─────────────────────────────────────────────────────────────────
+
+#[track_caller]
+fn dataset_id(edit: impl FnOnce(&mut Value), at: &str, found: &str) {
+    refused(
+        edit,
+        Problem::DatasetId {
+            at: at.into(),
+            found: found.into(),
+        },
+    );
+}
+
+#[test]
+fn a_dataset_bank_name_is_refused_anywhere() {
+    dataset_id(
+        |v| v["banks"][0]["name"] = json!("UK Bank #29"),
+        "/banks/0/name",
+        "Bank #29",
+    );
+    dataset_id(
+        |v| txn(v, "t01")["reference"] = json!("via savings bank #7 ltd"),
+        "/transactions/0/reference",
+        "bank #7",
+    );
+    dataset_id(
+        |v| v["answer"]["typology_text"] = json!("Routed through BANK#3."),
+        "/answer/typology_text",
+        "BANK#3",
+    );
+    // A bank and a number that isn't a dataset name.
+    clean(|v| v["banks"][0]["name"] = json!("Fixture Bank"));
+    clean(|v| txn(v, "t01")["reference"] = json!("BANK # TRANSFER"));
+    clean(|v| txn(v, "t01")["reference"] = json!("BANKS #1 CHOICE"));
+}
+
+#[test]
+fn a_dataset_account_or_entity_id_is_refused_anywhere() {
+    // HI-Small account and entity IDs are both nine hex digits starting 80.
+    dataset_id(
+        |v| v["accounts"][0]["number"] = json!("800A60A40"),
+        "/accounts/0/number",
+        "800A60A40",
+    );
+    dataset_id(
+        |v| txn(v, "t05")["reference"] = json!("INV#800999190"),
+        "/transactions/4/reference",
+        "800999190",
+    );
+    dataset_id(
+        |v| v["clients"][2]["description"] = json!("Formerly 80062e840."),
+        "/clients/2/description",
+        "80062e840",
+    );
+    dataset_id(
+        |v| v["answer"]["hidden_accounts"][0]["id"] = json!("acc_8000F0E80"),
+        "/answer/hidden_accounts/0/id",
+        "8000F0E80",
+    );
+    // Near misses: too long, too short, the wrong start, not hex, a 9-digit routing number.
+    for near in [
+        "8000A61E0X",
+        "80062E84",
+        "810A60A40",
+        "80G0A60A4",
+        "ABA 021000000",
+    ] {
+        clean(|v| txn(v, "t01")["reference"] = json!(near));
+    }
+}
+
+#[test]
+fn content_problem_messages_say_what_and_where() {
+    assert_eq!(
+        Problem::EmptyText("client A's word on the street".into()).to_string(),
+        "client A's word on the street is empty"
+    );
+    assert_eq!(
+        Problem::DatasetId {
+            at: "/banks/0/name".into(),
+            found: "Bank #29".into()
+        }
+        .to_string(),
+        "/banks/0/name contains \"Bank #29\", which looks like a dataset ID"
+    );
+    assert_eq!(
+        Problem::ClientCount(5).to_string(),
+        "5 clients; a scenario has exactly 6"
+    );
+}

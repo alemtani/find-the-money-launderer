@@ -10,6 +10,29 @@ The tests for `crates/game` and `crates/server` assert against these numbers. Th
 - USD per unit: GBP 1.25, EUR 1.1, AUD 0.7, USD 1.0.
 - Rules from DECISIONS.md "Contract (M0)": money in uses the amount received, money out the amount paid, both in USD. A transaction with both sides in the same client's accounts (`t26`, `t31`, `t35`) counts as neither, and its counterparty isn't a new counterparty. `t29` (B pays A) is money out for B and money in for A.
 
+## Client cards
+
+Every client has a description and one "Word on the street" line: a rumour, not evidence, of about the same weight for each client, the launderer included. None describes anything in the transactions.
+
+| Client | Word on the street |
+|---|---|
+| A | Regulars swear the owner pays the Saturday staff cash in hand. |
+| B | Neighbours say Robin was seen leaving a card game with a thick envelope. |
+| C | Pupils say the instructor will knock a bit off for cash. |
+| D | Fans whisper that the chairman's loans to the club never get paid back. |
+| E | Word is the owner spends more time in Australia than in the shop. |
+| F | Staff gossip that the owner was looked at by the taxman years ago. |
+
+## Content checks (scenario lint)
+
+The fixture passes every content check:
+
+- 6 clients, A to F.
+- 4 decoys (A, D, E, F), each with a misconception and an explanation; at least 2 are needed.
+- No blank text: every client's description and word on the street, all 38 references, and the names of all 18 public external accounts and the hidden one (`acc_h_u1`).
+- Laundering visible before day *k* = 4: `t06` on day 1, then `t18`, `t19` (day 2), `t26`, `t27` (day 3). Only `t35` and `t36` are on day 4.
+- No dataset IDs: no "Bank #*n*" in any string, and no nine-hex-digit word starting `80`. The closest is `acc_x_r2`'s routing number `021000000`, which starts `02`.
+
 ## Released transactions
 
 | Through day | Transactions | Count |

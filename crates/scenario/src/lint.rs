@@ -1,8 +1,9 @@
 //! Scenario lint: the checks a scenario file must pass before it can be deployed.
 //!
 //! The admin repository's CI runs these on every scenario file (DESIGN.md §6.9), so the server
-//! only ever loads files that passed. Structural checks are here now; the content checks from
-//! PRD §6 (six clients, visibility, baselines, no dataset IDs) join them in M1 as more [`RULES`].
+//! only ever loads files that passed. Structural checks come first, then the content checks
+//! (six clients, enough decoys, no empty text, laundering visible in time, no dataset IDs).
+//! The heuristic baselines are a separate command.
 //!
 //! Each rule is a small function over a shared [`Ctx`], which builds the indexes once. A new
 //! check is a new rule; a new kind of ID reference is one more entry in [`references`].
@@ -89,6 +90,16 @@ pub enum Problem {
     DuplicateDecoy(ClientId),
     #[error("transaction {0} touches no client's account")]
     TouchesNoClient(TxnId),
+    #[error("{0} clients; a scenario has exactly 6")]
+    ClientCount(usize),
+    #[error("{0} decoys; a scenario needs at least 2")]
+    TooFewDecoys(usize),
+    #[error("{0} is empty")]
+    EmptyText(String),
+    #[error("no laundering transaction is visible before the cash-out day {cash_out_day}")]
+    NoLaunderingBeforeCashOut { cash_out_day: Day },
+    #[error("{at} contains {found:?}, which looks like a dataset ID")]
+    DatasetId { at: String, found: String },
 }
 
 /// Every problem in `s`. Empty means the file can be deployed.
@@ -109,6 +120,11 @@ const RULES: &[fn(&Ctx) -> Vec<Problem>] = &[
     decoys,
     cash_out,
     transactions_touch_a_client,
+    six_clients,
+    enough_decoys,
+    text_present,
+    laundering_before_cash_out,
+    no_dataset_ids,
 ];
 
 /// The scenario with the indexes the rules share, built once.
@@ -432,6 +448,152 @@ fn transactions_touch_a_client(ctx: &Ctx) -> Vec<Problem> {
         .filter(|t| !clients(&t.from) && !clients(&t.to))
         .map(|t| Problem::TouchesNoClient(t.id.clone()))
         .collect()
+}
+
+// ── Content ─────────────────────────────────────────────────────────────────────────────────
+
+fn six_clients(ctx: &Ctx) -> Vec<Problem> {
+    let n = ctx.s.clients.len();
+    if n == 6 {
+        Vec::new()
+    } else {
+        vec![Problem::ClientCount(n)]
+    }
+}
+
+/// At least two hard decoys (DECISIONS.md, "Profiles and decoys"). A decoy listed twice is
+/// [`decoys`]'s problem.
+fn enough_decoys(ctx: &Ctx) -> Vec<Problem> {
+    let n = ctx.s.answer.decoys.len();
+    if n >= 2 {
+        Vec::new()
+    } else {
+        vec![Problem::TooFewDecoys(n)]
+    }
+}
+
+/// Authored text the player or the debrief shows is never blank. Whether every counterparty and
+/// transaction got a content entry at all is the extractor's check; this is the finished file's.
+fn text_present(ctx: &Ctx) -> Vec<Problem> {
+    let s = ctx.s;
+    let mut texts: Vec<(String, &str)> = Vec::new();
+    for c in &s.clients {
+        texts.push((format!("client {}'s description", c.id), &c.description));
+        let wos = format!("client {}'s word on the street", c.id);
+        texts.push((wos, &c.word_on_street));
+    }
+    for t in &s.transactions {
+        texts.push((format!("transaction {}'s reference", t.id), &t.reference));
+    }
+    for a in &ctx.all_accounts {
+        if let Holder::External { name } = &a.holder {
+            texts.push((format!("account {}'s name", a.id), name));
+        }
+    }
+    for d in &s.answer.decoys {
+        let what = |field| format!("decoy {}'s {field}", d.client);
+        texts.push((what("misconception"), &d.misconception));
+        texts.push((what("explanation"), &d.explanation));
+    }
+    texts
+        .into_iter()
+        .filter(|(_, text)| text.trim().is_empty())
+        .map(|(what, _)| Problem::EmptyText(what))
+        .collect()
+}
+
+/// The player can only win on days 1 to k − 1, so some laundering has to show by then.
+fn laundering_before_cash_out(ctx: &Ctx) -> Vec<Problem> {
+    let visible_in_time = ctx
+        .s
+        .answer
+        .laundering_txns
+        .iter()
+        .filter_map(|id| ctx.txns.get(id))
+        .any(|t| t.day < ctx.k);
+    if visible_in_time {
+        Vec::new()
+    } else {
+        vec![Problem::NoLaunderingBeforeCashOut {
+            cash_out_day: ctx.k,
+        }]
+    }
+}
+
+/// No string anywhere in the file, hidden parts included, carries a dataset bank name or an
+/// account or entity ID, so the case can't be looked up in the public dataset (DESIGN.md §5.3).
+fn no_dataset_ids(ctx: &Ctx) -> Vec<Problem> {
+    let json = serde_json::to_value(ctx.s).expect("a scenario always serializes");
+    let mut p = Vec::new();
+    for_each_string(&json, &mut String::new(), &mut |at, text| {
+        let found = dataset_bank_names(text).chain(dataset_hex_ids(text));
+        p.extend(found.map(|found| Problem::DatasetId {
+            at: at.to_string(),
+            found: found.to_string(),
+        }));
+    });
+    p
+}
+
+/// Calls `f` with the JSON pointer and text of every string value under `v`.
+fn for_each_string(v: &serde_json::Value, at: &mut String, f: &mut impl FnMut(&str, &str)) {
+    use serde_json::Value;
+    let mut descend = |key: &dyn fmt::Display, child: &Value, at: &mut String| {
+        let len = at.len();
+        at.push_str(&format!("/{key}"));
+        for_each_string(child, at, f);
+        at.truncate(len);
+    };
+    match v {
+        Value::String(text) => f(at, text),
+        Value::Array(items) => {
+            for (i, child) in items.iter().enumerate() {
+                descend(&i, child, at);
+            }
+        }
+        Value::Object(fields) => {
+            for (key, child) in fields {
+                descend(key, child, at);
+            }
+        }
+        _ => {}
+    }
+}
+
+/// HI-Small's bank names end in "Bank #n" ("UK Bank #29"): every "bank", optional spaces, "#",
+/// optional spaces and digits in `text`, in any letter case.
+fn dataset_bank_names(text: &str) -> impl Iterator<Item = &str> {
+    let lower = text.to_ascii_lowercase();
+    let starts: Vec<usize> = lower.match_indices("bank").map(|(i, _)| i).collect();
+    starts.into_iter().filter_map(move |start| {
+        let b = text.as_bytes();
+        let skip_spaces = |mut i: usize| {
+            while b.get(i) == Some(&b' ') {
+                i += 1;
+            }
+            i
+        };
+        let hash = skip_spaces(start + 4);
+        if b.get(hash) != Some(&b'#') {
+            return None;
+        }
+        let first_digit = skip_spaces(hash + 1);
+        let end = first_digit
+            + b[first_digit..]
+                .iter()
+                .take_while(|c| c.is_ascii_digit())
+                .count();
+        (end > first_digit).then(|| &text[start..end])
+    })
+}
+
+/// HI-Small's account and entity IDs are nine hex digits starting "80" (`800A60A40`): every
+/// such word in `text`, where words are split on anything that isn't an ASCII letter or digit.
+fn dataset_hex_ids(text: &str) -> impl Iterator<Item = &str> {
+    text.split(|c: char| !c.is_ascii_alphanumeric())
+        .filter(|word| {
+            word.len() == 9 && word.starts_with("80") && word.chars().all(|c| c.is_ascii_hexdigit())
+        })
 }
 
 /// `YYYY-MM-DD` naming a real calendar day.
