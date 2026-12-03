@@ -250,7 +250,9 @@ async fn launch(
     let listener = TcpListener::bind("127.0.0.1:0").await.unwrap();
     let base = format!("http://{}", listener.local_addr().unwrap());
     let task = tokio::spawn(async move {
-        server::serve(listener, app).await.unwrap();
+        server::serve(listener, app, std::future::pending())
+            .await
+            .unwrap();
     });
     Ok(TestServer {
         base,

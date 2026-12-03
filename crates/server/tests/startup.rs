@@ -241,3 +241,15 @@ async fn games_are_unique_per_player_and_scenario() {
     );
     assert!(second.is_err());
 }
+
+#[tokio::test]
+async fn a_broken_database_is_refused() {
+    let s = TestServer::start().await;
+    s.db()
+        .execute_batch("DROP TABLE actions; DROP TABLE games")
+        .unwrap();
+    assert!(matches!(
+        s.try_restart().await,
+        Err(StartupError::Db(server::db::DbError::Sqlite(_)))
+    ));
+}

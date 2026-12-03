@@ -141,3 +141,15 @@ async fn an_unknown_route_is_a_json_404() {
         json!({ "code": "not_found", "message": "not found", "game_id": null, "current_view": null })
     );
 }
+
+#[tokio::test]
+async fn a_database_failure_is_a_500_without_details() {
+    let s = TestServer::start().await;
+    s.db().execute_batch("DROP TABLE players").unwrap();
+    let response = s.post("/api/v1/players").send().await.unwrap();
+    assert_eq!(response.status(), 500);
+    assert_eq!(
+        response.json::<Value>().await.unwrap(),
+        json!({ "code": "internal", "message": "internal error", "game_id": null, "current_view": null })
+    );
+}

@@ -2,9 +2,10 @@
 
 mod common;
 
+use std::io::Read;
 use std::net::TcpListener;
 use std::process::{Child, Command, Stdio};
-use std::time::Duration;
+use std::time::{Duration, Instant};
 
 use common::FIXTURE;
 
@@ -48,10 +49,27 @@ fn with_fixture() -> tempfile::TempDir {
     dir
 }
 
+/// Run `command` and check it exits with status 1 and `message` on stderr, within 10 s (a
+/// server that starts instead of failing would otherwise run forever).
 fn fails_with(command: &mut Command, message: &str) {
-    let output = command.output().unwrap();
-    assert_eq!(output.status.code(), Some(1));
-    let stderr = String::from_utf8(output.stderr).unwrap();
+    let mut child = Running(command.spawn().unwrap());
+    let deadline = Instant::now() + Duration::from_secs(10);
+    let status = loop {
+        if let Some(status) = child.0.try_wait().unwrap() {
+            break status;
+        }
+        assert!(Instant::now() < deadline, "still running after 10 s");
+        std::thread::sleep(Duration::from_millis(20));
+    };
+    assert_eq!(status.code(), Some(1));
+    let mut stderr = String::new();
+    child
+        .0
+        .stderr
+        .take()
+        .unwrap()
+        .read_to_string(&mut stderr)
+        .unwrap();
     assert!(stderr.contains(message), "{stderr}");
 }
 
@@ -80,24 +98,35 @@ fn a_bad_port_is_reported() {
     );
 }
 
-#[tokio::test]
-async fn it_serves_the_api_on_port() {
-    let dir = with_fixture();
+/// Start the binary on a free port and wait until `POST /players` answers `201`.
+async fn serving(dir: &std::path::Path) -> Running {
     let port = free_port();
-    let _server = Running(
-        command(dir.path())
-            .env("PORT", port.to_string())
-            .spawn()
-            .unwrap(),
-    );
+    let server = Running(command(dir).env("PORT", port.to_string()).spawn().unwrap());
     let url = format!("http://127.0.0.1:{port}/api/v1/players");
     let client = reqwest::Client::new();
     for _ in 0..100 {
         if let Ok(response) = client.post(&url).send().await {
             assert_eq!(response.status(), 201);
-            return;
+            return server;
         }
         tokio::time::sleep(Duration::from_millis(50)).await;
     }
     panic!("the server never answered on port {port}");
+}
+
+#[tokio::test]
+async fn it_serves_the_api_on_port() {
+    let dir = with_fixture();
+    serving(dir.path()).await;
+}
+
+#[tokio::test]
+async fn sigterm_shuts_it_down_cleanly() {
+    let dir = with_fixture();
+    let mut server = serving(dir.path()).await;
+    let pid = server.0.id().to_string();
+    let kill = Command::new("kill").args(["-TERM", &pid]).status().unwrap();
+    assert!(kill.success());
+    let status = server.0.wait().unwrap();
+    assert_eq!(status.code(), Some(0), "{status}");
 }

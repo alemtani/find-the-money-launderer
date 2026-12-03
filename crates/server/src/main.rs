@@ -28,7 +28,19 @@ async fn run() -> Result<(), String> {
         .await
         .map_err(|e| format!("can't listen on port {port}: {e}"))?;
     eprintln!("server: listening on port {port}");
-    server::serve(listener, app)
+    server::serve(listener, app, stop_requested())
         .await
-        .map_err(|e| e.to_string())
+        .map_err(|e| e.to_string())?;
+    eprintln!("server: stopped");
+    Ok(())
+}
+
+/// Ctrl-C, or SIGTERM (how hosts stop a server on deploy).
+async fn stop_requested() {
+    let mut sigterm = tokio::signal::unix::signal(tokio::signal::unix::SignalKind::terminate())
+        .expect("can listen for SIGTERM");
+    tokio::select! {
+        _ = tokio::signal::ctrl_c() => {}
+        _ = sigterm.recv() => {}
+    }
 }

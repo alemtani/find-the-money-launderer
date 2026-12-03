@@ -165,3 +165,48 @@ fn is_where_it_belongs(path: &Path, scenario: &Scenario) -> bool {
     path.parent().and_then(file_name) == Some(scenario.id.as_str())
         && file_name(path) == Some(&format!("v{}.json", scenario.version))
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    const FIXTURE: &str = include_str!("../../../fixtures/scenarios/fixture/v1.json");
+
+    /// A `SCENARIOS_DIR` with the fixture as versions 1 and 2.
+    fn two_versions() -> tempfile::TempDir {
+        let dir = tempfile::tempdir().unwrap();
+        let folder = dir.path().join("fixture");
+        std::fs::create_dir(&folder).unwrap();
+        std::fs::write(folder.join("v1.json"), FIXTURE).unwrap();
+        let v2 = FIXTURE.replacen("\"version\": 1", "\"version\": 2", 1);
+        std::fs::write(folder.join("v2.json"), v2).unwrap();
+        dir
+    }
+
+    #[test]
+    fn new_games_start_on_the_highest_version() {
+        let dir = two_versions();
+        let store = ScenarioStore::load_dir(dir.path()).unwrap();
+        let current = store.current(&ScenarioId::new("fixture")).unwrap();
+        assert_eq!(current.version(), 2);
+    }
+
+    #[test]
+    fn every_loaded_version_can_be_fetched() {
+        let dir = two_versions();
+        let store = ScenarioStore::load_dir(dir.path()).unwrap();
+        let fixture = ScenarioId::new("fixture");
+        assert_eq!(store.get(&fixture, 1).unwrap().version(), 1);
+        assert_eq!(store.get(&fixture, 2).unwrap().version(), 2);
+        assert!(store.get(&fixture, 3).is_none());
+        assert_eq!(store.all().count(), 2);
+    }
+
+    #[test]
+    fn an_unknown_scenario_has_no_current_version() {
+        let dir = two_versions();
+        let store = ScenarioStore::load_dir(dir.path()).unwrap();
+        assert!(store.current(&ScenarioId::new("fixturf")).is_none());
+        assert!(store.current(&ScenarioId::new("28")).is_none());
+    }
+}
