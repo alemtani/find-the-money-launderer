@@ -18,7 +18,7 @@ fn expected() -> Value {
 }
 
 async fn fetch(s: &TestServer, token: &str, accept: Option<&str>) -> (Option<String>, Vec<u8>) {
-    let mut request = s.get("/api/v1/scenarios").bearer_auth(token);
+    let mut request = s.get_as("/api/v1/scenarios", token);
     if let Some(accept) = accept {
         request = request.header("accept-encoding", accept);
     }

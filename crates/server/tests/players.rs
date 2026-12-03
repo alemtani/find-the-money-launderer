@@ -111,12 +111,7 @@ async fn an_authorized_request_records_when_the_player_was_last_seen() {
     let s = TestServer::start().await;
     let token = s.new_player().await;
     s.clock().advance(5_000);
-    let response = s
-        .get("/api/v1/scenarios")
-        .bearer_auth(&token)
-        .send()
-        .await
-        .unwrap();
+    let response = s.get_as("/api/v1/scenarios", &token).send().await.unwrap();
     assert_eq!(response.status(), 200);
     let (created, seen): (i64, i64) = s
         .db()
@@ -132,12 +127,7 @@ async fn a_token_still_works_after_a_restart() {
     let s = TestServer::start().await;
     let token = s.new_player().await;
     let s = s.restart().await;
-    let response = s
-        .get("/api/v1/scenarios")
-        .bearer_auth(&token)
-        .send()
-        .await
-        .unwrap();
+    let response = s.get_as("/api/v1/scenarios", &token).send().await.unwrap();
     assert_eq!(response.status(), 200);
 }
 

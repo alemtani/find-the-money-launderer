@@ -6,7 +6,7 @@ use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
 use game::Prepared;
-use scenario::{LoadError, ScenarioId};
+use scenario::{LoadError, Scenario, ScenarioId};
 use sha2::{Digest, Sha256};
 use thiserror::Error;
 
@@ -139,25 +139,17 @@ fn is_version_name(name: &str) -> bool {
         .is_some_and(|digits| !digits.is_empty() && digits.bytes().all(|b| b.is_ascii_digit()))
 }
 
-/// Read, hash and load one file, and check it sits at `<id>/v<version>.json`. The hash is of
-/// the exact bytes parsed.
+/// Read, load and hash one file, and check it sits at `<id>/v<version>.json`. The hash is of
+/// the exact text parsed.
 fn load_file(path: &Path) -> Result<LoadedScenario, StoreError> {
-    let bytes = std::fs::read(path).map_err(|e| io_error(path, &e))?;
-    let shown = path.display().to_string();
-    let text = String::from_utf8(bytes).map_err(|e| StoreError::Load {
-        path: shown.clone(),
-        source: LoadError::Parse(e.to_string()),
-    })?;
+    let text = std::fs::read_to_string(path).map_err(|e| io_error(path, &e))?;
     let scenario = scenario::from_json(&text).map_err(|source| StoreError::Load {
-        path: shown.clone(),
+        path: path.display().to_string(),
         source,
     })?;
-    let folder = path.parent().and_then(file_name);
-    if folder != Some(scenario.id.as_str())
-        || file_name(path) != Some(&format!("v{}.json", scenario.version))
-    {
+    if !is_where_it_belongs(path, &scenario) {
         return Err(StoreError::Misplaced {
-            path: shown,
+            path: path.display().to_string(),
             id: scenario.id,
             version: scenario.version,
         });
@@ -166,4 +158,10 @@ fn load_file(path: &Path) -> Result<LoadedScenario, StoreError> {
         content_hash: ContentHash(Sha256::digest(text.as_bytes()).into()),
         prepared: Arc::new(Prepared::new(scenario)),
     })
+}
+
+/// At `<id>/v<version>.json`, by the scenario's own ID and version.
+fn is_where_it_belongs(path: &Path, scenario: &Scenario) -> bool {
+    path.parent().and_then(file_name) == Some(scenario.id.as_str())
+        && file_name(path) == Some(&format!("v{}.json", scenario.version))
 }

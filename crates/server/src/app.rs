@@ -62,24 +62,29 @@ fn record_versions(db: &Db, store: &ScenarioStore, now: i64) -> Result<(), Start
             match db::recorded_hash(&tx, id, version)? {
                 None => db::record_version(&tx, id, version, &loaded.content_hash, now)?,
                 Some(hash) if hash == loaded.content_hash => {}
-                Some(_) => return Ok(Err(StartupError::changed(id, version))),
+                Some(_) => return Err(StartupError::changed(id, version)),
             }
         }
-        tx.commit()?;
-        Ok(Ok(()))
-    })?
+        Ok(tx.commit()?)
+    })
 }
 
 /// Every version a game is pinned to must be loaded, so a game never fails mid-play for want
 /// of its scenario (DESIGN.md §6.9).
 fn check_pinned_versions(db: &Db, store: &ScenarioStore) -> Result<(), StartupError> {
-    let pinned = db.call_now(|conn| Ok(db::pinned_versions(conn)?))?;
+    let pinned = db.call_now(|conn| db::pinned_versions(conn))?;
     match pinned
         .into_iter()
         .find(|(id, v)| store.get(id, *v).is_none())
     {
         Some((id, version)) => Err(StartupError::MissingVersion { id, version }),
         None => Ok(()),
+    }
+}
+
+impl From<rusqlite::Error> for StartupError {
+    fn from(error: rusqlite::Error) -> Self {
+        StartupError::Db(error.into())
     }
 }
 

@@ -76,6 +76,19 @@ impl Default for Options {
     }
 }
 
+impl Options {
+    /// Dev mode off, and exactly these files in `SCENARIOS_DIR`.
+    pub fn with_files(files: &[(&str, &str)]) -> Options {
+        Options {
+            dev_mode: false,
+            scenarios: files
+                .iter()
+                .map(|(path, contents)| ((*path).to_owned(), (*contents).to_owned()))
+                .collect(),
+        }
+    }
+}
+
 /// The app, running on a local port.
 pub struct TestServer {
     base: String,
@@ -125,6 +138,11 @@ impl TestServer {
 
     pub fn get(&self, path: &str) -> reqwest::RequestBuilder {
         self.client.get(self.url(path))
+    }
+
+    /// A `GET` as the player holding `token`.
+    pub fn get_as(&self, path: &str, token: &str) -> reqwest::RequestBuilder {
+        self.get(path).bearer_auth(token)
     }
 
     pub fn post(&self, path: &str) -> reqwest::RequestBuilder {
@@ -198,6 +216,19 @@ pub struct SeedGame<'a> {
     pub scenario_id: &'a str,
     pub version: u32,
     pub actions: &'a [&'a str],
+}
+
+impl<'a> SeedGame<'a> {
+    /// A game on the fixture's version 1.
+    pub fn on_fixture(id: &'a str, player_id: &'a str, actions: &'a [&'a str]) -> Self {
+        SeedGame {
+            id,
+            player_id,
+            scenario_id: "fixture",
+            version: 1,
+            actions,
+        }
+    }
 }
 
 async fn launch(

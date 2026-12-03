@@ -18,14 +18,16 @@ fn fixture_case(status: &str, game_id: Option<&str>) -> Value {
 }
 
 async fn case_list(s: &TestServer, token: &str) -> Value {
-    let response = s
-        .get("/api/v1/scenarios")
-        .bearer_auth(token)
-        .send()
-        .await
-        .unwrap();
+    let response = s.get_as("/api/v1/scenarios", token).send().await.unwrap();
     assert_eq!(response.status(), 200);
     response.json().await.unwrap()
+}
+
+/// Make `actions` the player's only game, `g-1` on the fixture.
+fn replace_game(s: &TestServer, player: &str, actions: &[&str]) {
+    s.db().execute("DELETE FROM actions", []).unwrap();
+    s.db().execute("DELETE FROM games", []).unwrap();
+    s.seed_game(&SeedGame::on_fixture("g-1", player, actions));
 }
 
 #[tokio::test]
@@ -60,15 +62,7 @@ async fn a_game_in_play_shows_as_playing_with_its_id() {
     let token = s.new_player().await;
     let player = seq_uuid(1);
     for actions in [&[][..], &[r#"{"type":"end_day"}"#][..]] {
-        s.db().execute("DELETE FROM actions", []).unwrap();
-        s.db().execute("DELETE FROM games", []).unwrap();
-        s.seed_game(&SeedGame {
-            id: "g-1",
-            player_id: &player,
-            scenario_id: "fixture",
-            version: 1,
-            actions,
-        });
+        replace_game(&s, &player, actions);
         assert_eq!(
             case_list(&s, &token).await,
             json!({ "cases": [fixture_case("playing", Some("g-1"))] }),
@@ -87,15 +81,7 @@ async fn an_ended_game_shows_as_ended() {
     let give_up: &[&str] = &[r#"{"type":"give_up"}"#];
     let end_days: &[&str] = &[r#"{"type":"end_day"}"#; 3];
     for actions in [give_up, end_days] {
-        s.db().execute("DELETE FROM actions", []).unwrap();
-        s.db().execute("DELETE FROM games", []).unwrap();
-        s.seed_game(&SeedGame {
-            id: "g-1",
-            player_id: &player,
-            scenario_id: "fixture",
-            version: 1,
-            actions,
-        });
+        replace_game(&s, &player, actions);
         assert_eq!(
             case_list(&s, &token).await,
             json!({ "cases": [fixture_case("ended", Some("g-1"))] }),
@@ -109,13 +95,7 @@ async fn another_players_game_is_not_in_my_list() {
     let s = TestServer::start().await;
     let _first = s.new_player().await;
     let second = s.new_player().await;
-    s.seed_game(&SeedGame {
-        id: "g-1",
-        player_id: &seq_uuid(1),
-        scenario_id: "fixture",
-        version: 1,
-        actions: &[],
-    });
+    s.seed_game(&SeedGame::on_fixture("g-1", &seq_uuid(1), &[]));
     assert_eq!(
         case_list(&s, &second).await,
         json!({ "cases": [fixture_case("not_started", None)] })
@@ -128,13 +108,10 @@ async fn the_list_shows_each_scenarios_latest_version() {
         f["version"] = json!(2);
         f["case"]["title"] = json!("Six on Fixture Street, again");
     });
-    let s = TestServer::start_with(Options {
-        scenarios: vec![
-            ("fixture/v1.json".into(), FIXTURE.into()),
-            ("fixture/v2.json".into(), v2),
-        ],
-        ..Options::default()
-    })
+    let s = TestServer::start_with(Options::with_files(&[
+        ("fixture/v1.json", FIXTURE),
+        ("fixture/v2.json", &v2),
+    ]))
     .await;
     let token = s.new_player().await;
     let mut expected = fixture_case("not_started", None);
@@ -145,22 +122,17 @@ async fn the_list_shows_each_scenarios_latest_version() {
 #[tokio::test]
 async fn a_game_on_an_older_version_still_shows_its_status() {
     let v2 = fixture_with(|f| f["version"] = json!(2));
-    let s = TestServer::start_with(Options {
-        scenarios: vec![
-            ("fixture/v1.json".into(), FIXTURE.into()),
-            ("fixture/v2.json".into(), v2),
-        ],
-        ..Options::default()
-    })
+    let s = TestServer::start_with(Options::with_files(&[
+        ("fixture/v1.json", FIXTURE),
+        ("fixture/v2.json", &v2),
+    ]))
     .await;
     let token = s.new_player().await;
-    s.seed_game(&SeedGame {
-        id: "g-1",
-        player_id: &seq_uuid(1),
-        scenario_id: "fixture",
-        version: 1,
-        actions: &[r#"{"type":"give_up"}"#],
-    });
+    s.seed_game(&SeedGame::on_fixture(
+        "g-1",
+        &seq_uuid(1),
+        &[r#"{"type":"give_up"}"#],
+    ));
     assert_eq!(
         case_list(&s, &token).await,
         json!({ "cases": [fixture_case("ended", Some("g-1"))] })
@@ -173,22 +145,13 @@ async fn cases_are_listed_by_scenario_id() {
         f["id"] = json!("another");
         f["case"]["title"] = json!("Another Street");
     });
-    let s = TestServer::start_with(Options {
-        scenarios: vec![
-            ("fixture/v1.json".into(), FIXTURE.into()),
-            ("another/v1.json".into(), other),
-        ],
-        ..Options::default()
-    })
+    let s = TestServer::start_with(Options::with_files(&[
+        ("fixture/v1.json", FIXTURE),
+        ("another/v1.json", &other),
+    ]))
     .await;
     let token = s.new_player().await;
-    s.seed_game(&SeedGame {
-        id: "g-1",
-        player_id: &seq_uuid(1),
-        scenario_id: "fixture",
-        version: 1,
-        actions: &[],
-    });
+    s.seed_game(&SeedGame::on_fixture("g-1", &seq_uuid(1), &[]));
     let mut another = fixture_case("not_started", None);
     another["scenario_id"] = json!("another");
     another["title"] = json!("Another Street");
@@ -203,19 +166,9 @@ async fn a_stored_game_that_no_longer_replays_is_a_server_error() {
     let s = TestServer::start().await;
     let token = s.new_player().await;
     // Two give-ups: the second is rejected (the game has ended), so the stored game is corrupt.
-    s.seed_game(&SeedGame {
-        id: "g-1",
-        player_id: &seq_uuid(1),
-        scenario_id: "fixture",
-        version: 1,
-        actions: &[r#"{"type":"give_up"}"#, r#"{"type":"give_up"}"#],
-    });
-    let response = s
-        .get("/api/v1/scenarios")
-        .bearer_auth(&token)
-        .send()
-        .await
-        .unwrap();
+    let actions = [r#"{"type":"give_up"}"#, r#"{"type":"give_up"}"#];
+    s.seed_game(&SeedGame::on_fixture("g-1", &seq_uuid(1), &actions));
+    let response = s.get_as("/api/v1/scenarios", &token).send().await.unwrap();
     assert_eq!(response.status(), 500);
     assert_eq!(
         response.json::<Value>().await.unwrap(),
@@ -227,18 +180,11 @@ async fn a_stored_game_that_no_longer_replays_is_a_server_error() {
 async fn a_stored_action_that_does_not_parse_is_a_server_error() {
     let s = TestServer::start().await;
     let token = s.new_player().await;
-    s.seed_game(&SeedGame {
-        id: "g-1",
-        player_id: &seq_uuid(1),
-        scenario_id: "fixture",
-        version: 1,
-        actions: &[r#"{"type":"dance"}"#],
-    });
-    let response = s
-        .get("/api/v1/scenarios")
-        .bearer_auth(&token)
-        .send()
-        .await
-        .unwrap();
+    s.seed_game(&SeedGame::on_fixture(
+        "g-1",
+        &seq_uuid(1),
+        &[r#"{"type":"dance"}"#],
+    ));
+    let response = s.get_as("/api/v1/scenarios", &token).send().await.unwrap();
     assert_eq!(response.status(), 500);
 }

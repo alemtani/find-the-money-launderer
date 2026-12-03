@@ -90,10 +90,7 @@ impl Db {
     }
 
     /// Run `f` on the connection on this thread. For startup, before serving.
-    pub fn call_now<R>(
-        &self,
-        f: impl FnOnce(&mut Connection) -> Result<R, DbError>,
-    ) -> Result<R, DbError> {
+    pub fn call_now<R, E>(&self, f: impl FnOnce(&mut Connection) -> Result<R, E>) -> Result<R, E> {
         let mut conn = self.0.lock().unwrap_or_else(PoisonError::into_inner);
         f(&mut conn)
     }

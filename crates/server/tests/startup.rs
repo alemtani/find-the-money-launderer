@@ -25,18 +25,8 @@ fn sha256(text: &str) -> Vec<u8> {
     Sha256::digest(text.as_bytes()).to_vec()
 }
 
-fn with_files(files: &[(&str, &str)]) -> Options {
-    Options {
-        scenarios: files
-            .iter()
-            .map(|(p, c)| ((*p).to_owned(), (*c).to_owned()))
-            .collect(),
-        ..Options::default()
-    }
-}
-
 async fn start_error(files: &[(&str, &str)]) -> StartupError {
-    match TestServer::try_start(with_files(files)).await {
+    match TestServer::try_start(Options::with_files(files)).await {
         Ok(_) => panic!(
             "started with {:?}",
             files.iter().map(|f| f.0).collect::<Vec<_>>()
@@ -48,7 +38,7 @@ async fn start_error(files: &[(&str, &str)]) -> StartupError {
 #[tokio::test]
 async fn every_scenario_version_is_recorded_with_its_hash() {
     let v2 = fixture_with(|f| f["version"] = serde_json::json!(2));
-    let s = TestServer::start_with(with_files(&[
+    let s = TestServer::start_with(Options::with_files(&[
         ("fixture/v1.json", FIXTURE),
         ("fixture/v2.json", &v2),
     ]))
@@ -95,7 +85,7 @@ async fn a_version_whose_file_changed_is_refused() {
 #[tokio::test]
 async fn a_version_no_game_uses_may_be_withdrawn() {
     let v2 = fixture_with(|f| f["version"] = serde_json::json!(2));
-    let s = TestServer::start_with(with_files(&[
+    let s = TestServer::start_with(Options::with_files(&[
         ("fixture/v1.json", FIXTURE),
         ("fixture/v2.json", &v2),
     ]))
@@ -107,19 +97,13 @@ async fn a_version_no_game_uses_may_be_withdrawn() {
 #[tokio::test]
 async fn a_version_a_game_is_pinned_to_must_stay_deployed() {
     let v2 = fixture_with(|f| f["version"] = serde_json::json!(2));
-    let s = TestServer::start_with(with_files(&[
+    let s = TestServer::start_with(Options::with_files(&[
         ("fixture/v1.json", FIXTURE),
         ("fixture/v2.json", &v2),
     ]))
     .await;
     s.new_player().await;
-    s.seed_game(&SeedGame {
-        id: "g-1",
-        player_id: &seq_uuid(1),
-        scenario_id: "fixture",
-        version: 1,
-        actions: &[],
-    });
+    s.seed_game(&SeedGame::on_fixture("g-1", &seq_uuid(1), &[]));
     s.remove_scenario("fixture/v1.json");
     match s.try_restart().await {
         Err(StartupError::MissingVersion { id, version }) => {
@@ -148,7 +132,7 @@ async fn a_scenarios_dir_with_only_other_files_is_refused() {
 
 #[tokio::test]
 async fn files_that_are_not_versions_are_ignored() {
-    TestServer::start_with(with_files(&[
+    TestServer::start_with(Options::with_files(&[
         ("fixture/v1.json", FIXTURE),
         ("README.md", "not a scenario"),
         ("fixture/notes.txt", "not a scenario"),
@@ -249,13 +233,7 @@ async fn games_are_unique_per_player_and_scenario() {
     let s = TestServer::start().await;
     s.new_player().await;
     let player = seq_uuid(1);
-    s.seed_game(&SeedGame {
-        id: "g-1",
-        player_id: &player,
-        scenario_id: "fixture",
-        version: 1,
-        actions: &[],
-    });
+    s.seed_game(&SeedGame::on_fixture("g-1", &player, &[]));
     let second = s.db().execute(
         "INSERT INTO games (id, player_id, scenario_id, scenario_version, created_at, last_action_at)
          VALUES ('g-2', ?1, 'fixture', 1, 0, 0)",
