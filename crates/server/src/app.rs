@@ -9,6 +9,7 @@ use thiserror::Error;
 use tokio::net::TcpListener;
 use tower_http::compression::CompressionLayer;
 
+use crate::actions::post_action;
 use crate::cases::list_cases;
 use crate::config::Config;
 use crate::db::{self, Db, DbError};
@@ -106,6 +107,7 @@ pub fn router(state: AppState) -> Router {
         .route("/api/v1/scenarios", get(list_cases))
         .route("/api/v1/scenarios/{scenario_id}/games", post(start_game))
         .route("/api/v1/games/{game_id}", get(get_game))
+        .route("/api/v1/games/{game_id}/actions", post(post_action))
         .fallback(async || ApiErrorResponse::not_found())
         .layer(CompressionLayer::new())
         .with_state(state)

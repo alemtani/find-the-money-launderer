@@ -25,6 +25,19 @@ pub fn seq_uuid(n: u64) -> String {
     format!("00000000-0000-4000-8000-{n:012x}")
 }
 
+/// A response header's value, if present.
+pub fn header(response: &reqwest::Response, name: &str) -> Option<String> {
+    response
+        .headers()
+        .get(name)
+        .map(|v| v.to_str().unwrap().to_owned())
+}
+
+/// `t01` to `t<n>`.
+pub fn txns_through(n: usize) -> Vec<String> {
+    (1..=n).map(|i| format!("t{i:02}")).collect()
+}
+
 /// A clock that only moves when told to.
 pub struct FixedClock(AtomicI64);
 
