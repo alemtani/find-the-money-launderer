@@ -1,0 +1,125 @@
+# Synthetic HI-Small: expected values, worked out by hand
+
+`crates/extract`'s tests assert against these values. The three data files here are made up and written by hand in HI-Small's formats (spike/FINDINGS.md §1); no row comes from the real dataset. `config.toml` is a made-up config for them. The values below are worked out by hand from the files, never by running the code under test (DECISIONS.md, Verification). If a file changes, redo this one by hand first.
+
+Rows are numbered from 0 in `HI-Small_Trans.csv`, not counting the header, as the spike's `txn_id` does. Patterns are numbered from 0 by their `BEGIN` lines.
+
+## Cast
+
+The scenario's bank is `10`. The transactions file pads bank IDs (`010`, `0220`, `007`, `099`); the accounts file doesn't; one line of the patterns file writes `00010`. All of them are the same bank once leading zeros go.
+
+| Client | Entity | Accounts at bank 10 | Notes |
+|---|---|---|---|
+| A | `20000000A` | `10000000A` | |
+| B | `20000000B` | `10000000B`, `1000000B2` | two accounts; row 3 moves money between them |
+| C | `20000000C` | `10000000C` | the launderer: the only client in pattern 1 |
+| D | `20000000D` | `10000000D` | also holds `1000000D2` at bank 220, which isn't a client account |
+| E | `20000000E` | `10000000E` | |
+| F | `20000000F` | `10000000F` | |
+
+Others: `100000010` (entity `200000010`) is a non-client account at bank 10. Banks 220, 3301 and 7 hold the other external accounts. Bank 99 (`100000099`) isn't in the accounts file.
+
+## Days
+
+The first row (row 0) is on 2022/02/28, but row 1 is on 2022/02/27, the earliest date in the file. So day 1 is 2022/02/27, a **Sunday**. 2022 isn't a leap year, so the days run across the month end:
+
+| Date | 02/27 | 02/28 | 03/01 | 03/02 | 03/03 | 03/04 | 03/09 | 03/10 |
+|---|---|---|---|---|---|---|---|---|
+| Day | 1 | 2 | 3 | 4 | 5 | 6 | 11 | 12 |
+
+## Pattern 1 (`GATHER-SCATTER`), the config's pick
+
+Its nine lines match rows 7, 10, 13, 14, 17, 18, 19, 23 and 24. Line 8 of the file (row 10) writes the bank as `00010` and the amounts as `1000.0`, and still matches.
+
+| Row | Day | Time | From → to | Client? |
+|---|---|---|---|---|
+| 7 | 2 | 10:30 | `100000040` (7) → `100000020` (220) | none: hidden |
+| 10 | 3 | 09:00 | `100000020` → C | C |
+| 13 | 4 | 08:30 | `100000021` → C | C |
+| 14 | 4 | 10:00 | `100000030` → C | C |
+| 17 | 5 | 14:30 | C → `100000040` | C |
+| 18 | 5 | 14:30 | C → `100000021` | C |
+| 19 | 5 | 09:00 | C → `100000031` | C |
+| 23 | 6 | 09:00 | `100000031` (3301) → `100000010` (10, not a client) | none: hidden |
+| 24 | 12 | 12:00 | `100000040` (7) → `100000099` (99) | none: hidden |
+
+- **Launderer:** C, the only client with an account in the pattern.
+- **Typology:** gather-scatter.
+- ***k* = 5**, the day of C's last pattern row (rows 17–19).
+- **Cash-out: row 18.** On day 5, rows 17 and 18 are both at 14:30 (minute 870), later than row 19 at 09:00 (minute 540), which comes later in the file. Of the tie, row 18 is the later row.
+- **Hidden hops:** rows 7, 23, 24, in that order. Row 23 lands on a bank-10 account, but not a client's. Row 24 is on day 12, after the game window, and is still a hop.
+
+## Visible transactions, days 1 to 5
+
+Every row with a client's bank-10 account on either side, on days 1 to 5, in row order: **14 rows**.
+
+| Row | Day | Minute | Client side | Laundering |
+|---|---|---|---|---|
+| 0 | 2 | 480 | A pays | 0 |
+| 1 | 1 | 555 | A pays | 0 |
+| 3 | 1 | 690 | B to B (own accounts) | 0 |
+| 4 | 1 | 720 | E pays (USD paid, EUR received) | 0 |
+| 8 | 2 | 840 | C receives cash from bank 99 | **1** (not in the pattern) |
+| 10 | 3 | 540 | C receives | **1** |
+| 11 | 3 | 660 | F pays A | 0 |
+| 13 | 4 | 510 | C receives | **1** |
+| 14 | 4 | 600 | C receives (GBP) | **1** |
+| 15 | 4 | 960 | C pays B | 0 |
+| 17 | 5 | 870 | C pays | **1** |
+| 18 | 5 | 870 | C pays | **1** |
+| 19 | 5 | 540 | C pays | **1** |
+| 21 | 5 | 1439 | D pays (23:59, still day 5) | 0 |
+
+Seven are labelled laundering: rows 8, 10, 13, 14, 17, 18, 19. Row 8 is labelled but in no pattern; the label comes from the `Is Laundering` column, not from the pattern.
+
+Not visible: row 5 (D's account at bank 220, not at bank 10), row 22 (A, but day 6, after *k*), row 23 (pattern hop to a non-client at bank 10), rows 2, 6, 9, 12, 16, 20, 25–28 (no client account).
+
+## Banks
+
+Banks in the visible rows and hidden hops, with the accounts file's names:
+
+| Bank | Name |
+|---|---|
+| 10 | Testland Bank #10 |
+| 220 | Faraway Bank #220 |
+| 3301 | Otherland Bank #3301 |
+| 7 | Savings Bank of Nowhere |
+| 99 | none (not in the accounts file) |
+
+## USD rates
+
+As the spike works them out (`spike/aml_data.py`, `usd_rates`): for each currency X, the median of received ÷ paid over the rows paid in USD and received in X, across the whole file; that's units of X per USD, and the scenario wants USD per unit, so 1 ÷ median. USD is 1.
+
+| Currency | Rows (paid USD) | Received ÷ paid | Median | USD per unit |
+|---|---|---|---|---|
+| GBP | 2, 9, 11 | 80/100 = 0.8, 150/200 = 0.75, 41/50 = 0.82 | 0.8 | **1.25** |
+| EUR | 4, 6 | 50/100 = 0.5, 30/100 = 0.3 | (0.5 + 0.3) / 2 = 0.4 | **2.5** |
+| USD | | | | **1** |
+
+- Row 12 (paid GBP, received USD) and row 16 (paid GBP, received EUR) aren't paid in USD, so they don't count. Counting row 16 would make EUR's median 0.5 and its rate 2.
+- The even count for EUR takes the mean of the middle two ratios. Averaging the inverted ratios instead (2 and 3.33…) would give 2.67, not 2.5.
+- Row 20 gives CHF a rate (0.92 per USD), but no visible row or hidden hop uses CHF, so CHF isn't in the selection's rates.
+- Rows 2, 6, 9 don't touch a client: rates come from the whole file.
+
+## Other configs
+
+Each is `config.toml` with one change:
+
+| Change | Result |
+|---|---|
+| `bank = "0010"` | the same selection: leading zeros don't matter |
+| `pattern = 0` (`FAN-IN`, rows 25 and 26, both C on day 12) | refused: cash-out on day 12, after day 10 |
+| `pattern = 2` (`CYCLE`, rows 27 and 28, no client; its `BEGIN` line has no `:` detail) | refused: no client in pattern 2 |
+| `pattern = 3` | refused: there's no pattern 3 |
+| `F = "200000010"` (the non-client at bank 10) | refused: C and F both in the pattern (row 23 reaches `100000010`) |
+| `F = "20000000A"` | refused: entity `20000000A` given twice |
+| `F = "200000020"` (an entity at bank 220 only) | refused: F has no account at bank 10 |
+
+## Edited data
+
+| Change | Result |
+|---|---|
+| Row 22's label set to 1 (A, day 6, outside the window) | refused: A is innocent but has a laundering row |
+| Row 5's label set to 1 (D's account at bank 220) | refused: D is innocent but has a laundering row; innocence is per entity, at any bank (spike: `labeled_entities`) |
+| Row 21's currencies set to `Yen` | refused: no USD rate for JPY (no row pays USD and receives yen) |
+| Pattern 1's line for row 14 with amount `801.00` | refused: patterns file line 10 matches no transaction |
