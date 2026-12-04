@@ -3,13 +3,14 @@
 
 use axum::Json;
 use axum::extract::State;
-use game::{Action, Game, GameId, replay};
+use game::{Game, GameId};
 
 use crate::api::{CaseList, CaseListItem, CaseStatus};
 use crate::app::AppState;
 use crate::auth::Player;
 use crate::db::{self, StoredGame};
 use crate::error::ApiErrorResponse;
+use crate::games::LoadedGame;
 use crate::store::{LoadedScenario, ScenarioStore};
 
 pub async fn list_cases(
@@ -45,26 +46,10 @@ fn case_item(
     })
 }
 
-/// Playing or ended, by replaying the game on the version it's pinned to. Startup checked that
-/// version is loaded and every stored action was legal when stored, so a failure here means
-/// the database was changed by hand.
+/// Playing or ended, by replaying the game on the version it's pinned to.
 fn status(store: &ScenarioStore, game: &StoredGame) -> Result<CaseStatus, ApiErrorResponse> {
-    let corrupt = |what: String| {
-        eprintln!("game {}: {what}", game.id);
-        ApiErrorResponse::internal()
-    };
-    let loaded = store
-        .get(&game.scenario_id, game.version)
-        .ok_or_else(|| corrupt(format!("version {} isn't loaded", game.version)))?;
-    let actions = game
-        .actions
-        .iter()
-        .map(|json| serde_json::from_str::<Action>(json))
-        .collect::<Result<Vec<_>, _>>()
-        .map_err(|e| corrupt(format!("unreadable action: {e}")))?;
-    match replay(loaded.prepared.scenario(), &actions) {
-        Ok(Game::Playing { .. }) => Ok(CaseStatus::Playing),
-        Ok(Game::Ended { .. }) => Ok(CaseStatus::Ended),
-        Err(rejected) => Err(corrupt(format!("doesn't replay: {rejected:?}"))),
-    }
+    Ok(match LoadedGame::replay(store, game)?.game {
+        Game::Playing { .. } => CaseStatus::Playing,
+        Game::Ended { .. } => CaseStatus::Ended,
+    })
 }

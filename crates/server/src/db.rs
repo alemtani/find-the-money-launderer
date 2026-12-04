@@ -51,14 +51,7 @@ impl Db {
         R: Send + 'static,
         F: FnOnce(&mut Connection) -> rusqlite::Result<R> + Send + 'static,
     {
-        let conn = Arc::clone(&self.0);
-        let result = tokio::task::spawn_blocking(move || {
-            let mut conn = conn.lock().unwrap_or_else(PoisonError::into_inner);
-            f(&mut conn)
-        })
-        .await
-        .map_err(|e| DbError::Task(e.to_string()))?;
-        Ok(result?)
+        self.try_call(move |conn| Ok(f(conn)?)).await
     }
 
     /// Like [`Db::call`], but `f` returns its own error type, so a handler can answer with any
@@ -172,26 +165,33 @@ pub struct StoredGame {
     pub actions: Vec<String>,
 }
 
+const GAME_COLUMNS: &str = "SELECT id, scenario_id, scenario_version FROM games";
+
+/// A [`GAME_COLUMNS`] row, before its actions are read.
+fn game_row(r: &rusqlite::Row<'_>) -> rusqlite::Result<StoredGame> {
+    Ok(StoredGame {
+        id: r.get(0)?,
+        scenario_id: ScenarioId(r.get(1)?),
+        version: r.get(2)?,
+        actions: Vec::new(),
+    })
+}
+
+/// Read `game`'s actions, in order.
+fn with_actions(conn: &Connection, mut game: StoredGame) -> rusqlite::Result<StoredGame> {
+    game.actions = conn
+        .prepare_cached("SELECT action FROM actions WHERE game_id = ?1 ORDER BY seq")?
+        .query_map([&game.id], |r| r.get(0))?
+        .collect::<rusqlite::Result<_>>()?;
+    Ok(game)
+}
+
 /// Every game of `player`, with its actions.
 pub fn player_games(conn: &Connection, player: &PlayerId) -> rusqlite::Result<Vec<StoredGame>> {
-    let mut games: Vec<StoredGame> = conn
-        .prepare("SELECT id, scenario_id, scenario_version FROM games WHERE player_id = ?1")?
-        .query_map([&player.0], |r| {
-            Ok(StoredGame {
-                id: r.get(0)?,
-                scenario_id: ScenarioId(r.get(1)?),
-                version: r.get(2)?,
-                actions: Vec::new(),
-            })
-        })?
-        .collect::<rusqlite::Result<_>>()?;
-    let mut actions = conn.prepare("SELECT action FROM actions WHERE game_id = ?1 ORDER BY seq")?;
-    for game in &mut games {
-        game.actions = actions
-            .query_map([&game.id], |r| r.get(0))?
-            .collect::<rusqlite::Result<_>>()?;
-    }
-    Ok(games)
+    conn.prepare(&format!("{GAME_COLUMNS} WHERE player_id = ?1"))?
+        .query_map([&player.0], game_row)?
+        .map(|game| with_actions(conn, game?))
+        .collect()
 }
 
 /// `player`'s game `id`, with its actions. Someone else's game is `None`, like a missing one.
@@ -200,28 +200,14 @@ pub fn find_game(
     player: &PlayerId,
     id: &GameId,
 ) -> rusqlite::Result<Option<StoredGame>> {
-    let game = conn
-        .query_row(
-            "SELECT id, scenario_id, scenario_version FROM games WHERE id = ?1 AND player_id = ?2",
-            params![id.0, player.0],
-            |r| {
-                Ok(StoredGame {
-                    id: r.get(0)?,
-                    scenario_id: ScenarioId(r.get(1)?),
-                    version: r.get(2)?,
-                    actions: Vec::new(),
-                })
-            },
-        )
-        .optional()?;
-    let Some(mut game) = game else {
-        return Ok(None);
-    };
-    game.actions = conn
-        .prepare("SELECT action FROM actions WHERE game_id = ?1 ORDER BY seq")?
-        .query_map([&game.id], |r| r.get(0))?
-        .collect::<rusqlite::Result<_>>()?;
-    Ok(Some(game))
+    conn.query_row(
+        &format!("{GAME_COLUMNS} WHERE id = ?1 AND player_id = ?2"),
+        params![id.0, player.0],
+        game_row,
+    )
+    .optional()?
+    .map(|game| with_actions(conn, game))
+    .transpose()
 }
 
 /// A game to store: new, with no actions.
