@@ -1,6 +1,6 @@
 [workspace]
 resolver = "3"
-members = ["crates/scenario", "crates/game", "crates/server"]
+members = ["crates/scenario", "crates/game", "crates/server", "crates/extract"]
 
 [workspace.package]
 edition = "2024"
@@ -14,6 +14,8 @@ serde_json = { version = "1", features = ["float_roundtrip"] }
 thiserror = "2"
 ts-rs = { version = "12", features = ["serde-compat", "no-serde-warnings"] }
 proptest = "1"
+csv = "1"
+toml = "0.9"
 
 [workspace.lints.rust]
 unsafe_code = "forbid"

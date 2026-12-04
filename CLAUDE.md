@@ -10,8 +10,8 @@ A browser game for practicing anti-money-laundering (AML) detection. In single p
    Start from `spike/FINDINGS.md` and `docs/DECISIONS.md`. Picks (ruled): fan-in 183, fan-out 211, gather-scatter 28. Drafts: `drafts/` in the private admin repository (`alemtani/find-the-money-launderer-admin`), data export: `spike/scenario_drafts.py`. **Scenario 28 goes first**: review, freeze, then design and build it end to end. 183 and 211 are reviewed later. 28's profiles are agreed; its debrief text is reviewed before freeze (DECISIONS.md).
 3. Design: architecture, data flow, and an end-to-end walkthrough with edge cases. **Checkpoint: design review.** Done: `docs/DESIGN.md` (designed around scenario 28); open items in its §7.
 4. Implementation: one scenario end to end, then the other two. ← **CURRENT STEP**. Plan in DECISIONS.md, "Implementation plan (step 4)": M0 contract (scenario types, fixture, `ts-rs` view types, private admin repo) → M1 core flow end to end on the fixture (tracks: data, Rust core, web, deploy) → M2 features in parallel → M3 content, freeze 28, then 183 and 211.
-   **Track B progress** (seven PRs, strictly in order; scope of each in DECISIONS.md, "Implementation plan (step 4)"): B1 state machine · B2 visibility and facts · B3 view · B4 server skeleton · B5 games · B6 actions ← **next** · B7 dev reset, debrief stub, leak test. Each phase runs in a fresh session: read this marker, branch from `main`, do the phase, open the PR, and move the marker in that PR.
-   **Track A progress** (six PRs, in order, alongside track B; scope in the same section): A1 content rules in lint · A2 extract reading ← **next** · A3 disguise · A4 content and output · A5 baselines · A6 scenario 28 in the admin repository. Same routine as track B.
+   **Track B progress** (seven phases, strictly in order; scope of each, and its split into PRs, in DECISIONS.md, "Implementation plan (step 4)"): B1 state machine · B2 visibility and facts · B3 view · B4 server skeleton · B5 games (B5a, B5b) · B6 actions (B6a ← **next**, B6b) · B7 dev reset, debrief stub, leak test (B7a, B7b). Each PR runs in a fresh session: read this marker, branch from `main`, do that PR's scope, open the PR, and move the marker in that PR.
+   **Track A progress** (six phases, in order, alongside track B; scope and split in the same section): A1 content rules in lint · A2 extract reading · A3 disguise (A3a ← **next**, A3b, A3c) · A4 content and output (A4a, A4b, A4c) · A5 baselines (A5a, A5b) · A6 scenario 28 in the admin repository. Same routine as track B.
 5. Testing: unit tests, scenario lint, heuristic baselines, AI agent eval, and phone playtests.
 
 Phase 2 (multiplayer) is context only. Don't build it.
@@ -30,6 +30,8 @@ Phase 2 (multiplayer) is context only. Don't build it.
 - Stop for review at each checkpoint above. Don't run ahead into the next step.
 - Keep the "current step" marker above and the README status line up to date.
 - Before writing a phase's tests, post its public signatures and the call site of the phase that uses them, for a quick review.
+- Small PRs: at most about 400 changed lines of non-test code and about 800 of diff in all (generated files and test data excluded). Prefer an established crate to hand-rolled code, and build nothing for a later PR ahead of time. Over budget: split, or say why in the PR (DECISIONS.md, Verification).
+- Review depth follows risk: track B is reviewed closely; track A merges on green CI after a skim of its new rulings, except A3 (disguise). Open every PR with a short review guide: what's worth reading, with file and line, and what can be skipped.
 - Pushed docs hold finalized context only: what was decided and why. No history of how we got there. The exception is a legitimate alternative that was viable but not chosen, recorded with its concrete pros and cons.
 
 ## Definition of done
