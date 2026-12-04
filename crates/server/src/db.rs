@@ -4,9 +4,11 @@
 use std::path::Path;
 use std::sync::{Arc, Mutex, PoisonError};
 
-use rusqlite::{Connection, OptionalExtension, params};
+use rusqlite::{Connection, OptionalExtension, named_params, params};
 use scenario::ScenarioId;
 use thiserror::Error;
+
+use game::GameId;
 
 use crate::auth::PlayerId;
 use crate::store::ContentHash;
@@ -49,14 +51,24 @@ impl Db {
         R: Send + 'static,
         F: FnOnce(&mut Connection) -> rusqlite::Result<R> + Send + 'static,
     {
+        self.try_call(move |conn| Ok(f(conn)?)).await
+    }
+
+    /// Like [`Db::call`], but `f` returns its own error type, so a handler can answer with any
+    /// error from inside a transaction.
+    pub async fn try_call<R, E, F>(&self, f: F) -> Result<R, E>
+    where
+        R: Send + 'static,
+        E: From<DbError> + Send + 'static,
+        F: FnOnce(&mut Connection) -> Result<R, E> + Send + 'static,
+    {
         let conn = Arc::clone(&self.0);
-        let result = tokio::task::spawn_blocking(move || {
+        tokio::task::spawn_blocking(move || {
             let mut conn = conn.lock().unwrap_or_else(PoisonError::into_inner);
             f(&mut conn)
         })
         .await
-        .map_err(|e| DbError::Task(e.to_string()))?;
-        Ok(result?)
+        .map_err(|e| DbError::Task(e.to_string()))?
     }
 
     /// Run `f` on the connection on this thread. For startup, before serving.
@@ -144,33 +156,141 @@ pub fn pinned_versions(conn: &Connection) -> rusqlite::Result<Vec<(ScenarioId, u
         .collect()
 }
 
-/// A stored game with its actions, as stored (API JSON), in order.
+/// A game that belongs to the player who asked. Only the queries below that filter by player
+/// make one (its fields are private), and every query on one game takes one, so no per-game
+/// query can skip the ownership check (DESIGN.md §6.3).
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct OwnedGame {
+    id: GameId,
+    scenario_id: ScenarioId,
+    scenario_version: u32,
+}
+
+impl OwnedGame {
+    pub fn id(&self) -> &GameId {
+        &self.id
+    }
+
+    pub fn scenario_id(&self) -> &ScenarioId {
+        &self.scenario_id
+    }
+
+    /// The scenario version the game is pinned to.
+    pub fn scenario_version(&self) -> u32 {
+        self.scenario_version
+    }
+}
+
+/// The one ownership filter: the games of player `:player`.
+const OWNED: &str = "SELECT id, scenario_id, scenario_version FROM games WHERE player_id = :player";
+
+fn owned_row(r: &rusqlite::Row<'_>) -> rusqlite::Result<OwnedGame> {
+    Ok(OwnedGame {
+        id: GameId(r.get(0)?),
+        scenario_id: ScenarioId(r.get(1)?),
+        scenario_version: r.get(2)?,
+    })
+}
+
+/// Every game of `player`.
+pub fn owned_games(conn: &Connection, player: &PlayerId) -> rusqlite::Result<Vec<OwnedGame>> {
+    conn.prepare(OWNED)?
+        .query_map(named_params! { ":player": player.0 }, owned_row)?
+        .collect()
+}
+
+/// `player`'s game `id`. Someone else's game is `None`, like a missing one.
+pub fn owned_game(
+    conn: &Connection,
+    player: &PlayerId,
+    id: &GameId,
+) -> rusqlite::Result<Option<OwnedGame>> {
+    conn.query_row(
+        &format!("{OWNED} AND id = :id"),
+        named_params! { ":player": player.0, ":id": id.0 },
+        owned_row,
+    )
+    .optional()
+}
+
+/// `player`'s game on `scenario`, if they have one.
+fn owned_game_on(
+    conn: &Connection,
+    player: &PlayerId,
+    scenario: &ScenarioId,
+) -> rusqlite::Result<Option<OwnedGame>> {
+    conn.query_row(
+        &format!("{OWNED} AND scenario_id = :scenario"),
+        named_params! { ":player": player.0, ":scenario": scenario.as_str() },
+        owned_row,
+    )
+    .optional()
+}
+
+/// The game's version: the sequence number of its last action, 0 with none. Reads only the
+/// primary key.
+pub fn version(conn: &Connection, game: &OwnedGame) -> rusqlite::Result<u32> {
+    conn.query_row(
+        "SELECT COALESCE(MAX(seq), 0) FROM actions WHERE game_id = ?1",
+        [&game.id.0],
+        |r| r.get(0),
+    )
+}
+
+/// A game with its actions, as stored (API JSON), in order.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct StoredGame {
-    pub id: String,
-    pub scenario_id: ScenarioId,
-    pub version: u32,
+    pub game: OwnedGame,
     pub actions: Vec<String>,
 }
 
-/// Every game of `player`, with its actions.
-pub fn player_games(conn: &Connection, player: &PlayerId) -> rusqlite::Result<Vec<StoredGame>> {
-    let mut games: Vec<StoredGame> = conn
-        .prepare("SELECT id, scenario_id, scenario_version FROM games WHERE player_id = ?1")?
-        .query_map([&player.0], |r| {
-            Ok(StoredGame {
-                id: r.get(0)?,
-                scenario_id: ScenarioId(r.get(1)?),
-                version: r.get(2)?,
-                actions: Vec::new(),
-            })
-        })?
+/// Read `game`'s actions.
+pub fn with_actions(conn: &Connection, game: OwnedGame) -> rusqlite::Result<StoredGame> {
+    let actions = conn
+        .prepare_cached("SELECT action FROM actions WHERE game_id = ?1 ORDER BY seq")?
+        .query_map([&game.id.0], |r| r.get(0))?
         .collect::<rusqlite::Result<_>>()?;
-    let mut actions = conn.prepare("SELECT action FROM actions WHERE game_id = ?1 ORDER BY seq")?;
-    for game in &mut games {
-        game.actions = actions
-            .query_map([&game.id], |r| r.get(0))?
-            .collect::<rusqlite::Result<_>>()?;
-    }
-    Ok(games)
+    Ok(StoredGame { game, actions })
+}
+
+/// A game to store: new, with no actions.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct NewGame {
+    pub id: GameId,
+    pub player: PlayerId,
+    pub scenario_id: ScenarioId,
+    pub version: u32,
+    pub now: i64,
+}
+
+/// What [`insert_game`] did.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum Inserted {
+    Created,
+    /// The player already has this game on the scenario; nothing was stored.
+    Exists(GameId),
+}
+
+/// Store `game`, unless its player already has a game on its scenario. The UNIQUE constraint on
+/// (player, scenario) decides.
+pub fn insert_game(conn: &mut Connection, game: &NewGame) -> rusqlite::Result<Inserted> {
+    let tx = conn.transaction()?;
+    let created = tx
+        .query_row(
+            "INSERT INTO games (id, player_id, scenario_id, scenario_version, created_at, last_action_at)
+             VALUES (?1, ?2, ?3, ?4, ?5, ?5)
+             ON CONFLICT (player_id, scenario_id) DO NOTHING RETURNING id",
+            params![game.id.0, game.player.0, game.scenario_id.as_str(), game.version, game.now],
+            |_| Ok(()),
+        )
+        .optional()?;
+    let inserted = match created {
+        Some(()) => Inserted::Created,
+        // The insert conflicted on (player, scenario), so that game exists.
+        None => owned_game_on(&tx, &game.player, &game.scenario_id)?
+            .map(|existing| Inserted::Exists(existing.id))
+            .ok_or(rusqlite::Error::QueryReturnedNoRows)?,
+    };
+    tx.commit()?;
+    Ok(inserted)
 }

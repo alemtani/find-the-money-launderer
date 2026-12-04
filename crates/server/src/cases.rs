@@ -3,13 +3,14 @@
 
 use axum::Json;
 use axum::extract::State;
-use game::{Action, Game, GameId, replay};
+use game::Game;
 
 use crate::api::{CaseList, CaseListItem, CaseStatus};
 use crate::app::AppState;
 use crate::auth::Player;
 use crate::db::{self, StoredGame};
 use crate::error::ApiErrorResponse;
+use crate::games::LoadedGame;
 use crate::store::{LoadedScenario, ScenarioStore};
 
 pub async fn list_cases(
@@ -18,7 +19,12 @@ pub async fn list_cases(
 ) -> Result<Json<CaseList>, ApiErrorResponse> {
     let games = state
         .db
-        .call(move |conn| db::player_games(conn, &player.id))
+        .call(move |conn| {
+            db::owned_games(conn, &player.id)?
+                .into_iter()
+                .map(|game| db::with_actions(conn, game))
+                .collect::<rusqlite::Result<Vec<_>>>()
+        })
         .await?;
     let cases = state
         .scenarios
@@ -34,37 +40,21 @@ fn case_item(
     games: &[StoredGame],
 ) -> Result<CaseListItem, ApiErrorResponse> {
     let header = loaded.prepared.header();
-    let game = games.iter().find(|g| &g.scenario_id == loaded.id());
+    let game = games.iter().find(|g| g.game.scenario_id() == loaded.id());
     Ok(CaseListItem {
         scenario_id: header.scenario_id.clone(),
         title: header.title.clone(),
         bank_name: header.bank_name.clone(),
         country: header.country.clone(),
         status: game.map_or(Ok(CaseStatus::NotStarted), |g| status(store, g))?,
-        game_id: game.map(|g| GameId::new(&g.id)),
+        game_id: game.map(|g| g.game.id().clone()),
     })
 }
 
-/// Playing or ended, by replaying the game on the version it's pinned to. Startup checked that
-/// version is loaded and every stored action was legal when stored, so a failure here means
-/// the database was changed by hand.
+/// Playing or ended, by replaying the game on the version it's pinned to.
 fn status(store: &ScenarioStore, game: &StoredGame) -> Result<CaseStatus, ApiErrorResponse> {
-    let corrupt = |what: String| {
-        eprintln!("game {}: {what}", game.id);
-        ApiErrorResponse::internal()
-    };
-    let loaded = store
-        .get(&game.scenario_id, game.version)
-        .ok_or_else(|| corrupt(format!("version {} isn't loaded", game.version)))?;
-    let actions = game
-        .actions
-        .iter()
-        .map(|json| serde_json::from_str::<Action>(json))
-        .collect::<Result<Vec<_>, _>>()
-        .map_err(|e| corrupt(format!("unreadable action: {e}")))?;
-    match replay(loaded.prepared.scenario(), &actions) {
-        Ok(Game::Playing { .. }) => Ok(CaseStatus::Playing),
-        Ok(Game::Ended { .. }) => Ok(CaseStatus::Ended),
-        Err(rejected) => Err(corrupt(format!("doesn't replay: {rejected:?}"))),
-    }
+    Ok(match LoadedGame::replay(store, game)?.game {
+        Game::Playing { .. } => CaseStatus::Playing,
+        Game::Ended { .. } => CaseStatus::Ended,
+    })
 }
