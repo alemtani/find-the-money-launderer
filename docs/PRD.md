@@ -48,7 +48,7 @@ The game moves **one day at a time**. There's no real-time clock, because no dec
 3. **Client detail view:**
    - current balance of each account the client holds at your bank
    - full transaction history since day 1, sortable and filterable by direction, format, currency, and counterparty
-   - **minimal profile, for readability only:** individual or business, business category if a business (e.g. "restaurant"), account open date, number of accounts. **The profile must carry no signal.** It should be impossible to infer the launderer from it. The same rule applies to names.
+   - **minimal profile, for readability only:** individual or business, business category if a business (e.g. "restaurant"), number of accounts. **The profile must carry no signal.** It should be impossible to infer the launderer from it. The same rule applies to names.
 4. **Activity dashboard.** One chart per client of daily totals in USD-equivalent: **money in** and **money out** (all formats), plus a line for **net flow since day 1**. It's labeled net flow, not balance, because the data has no opening balances.
 5. **Info tab** (always available):
    - the glossary (§2, player-facing wording)
