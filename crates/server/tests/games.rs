@@ -446,3 +446,26 @@ async fn if_none_match_on_someone_elses_game_is_404() {
         }
     }
 }
+
+/// A game started on the newest of several loaded versions resumes on that version, not an
+/// older one.
+#[tokio::test]
+async fn a_game_on_the_newest_version_resumes_on_that_version() {
+    let v2 = fixture_with(|f| {
+        f["version"] = json!(2);
+        f["case"]["title"] = json!("Six on Fixture Street, again");
+    });
+    let s = TestServer::start_with(Options::with_files(&[
+        ("fixture/v1.json", FIXTURE),
+        ("fixture/v2.json", &v2),
+    ]))
+    .await;
+    let token = s.new_player().await;
+    start(&s, &token).await;
+    let view: Value = get_game(&s, &token, &seq_uuid(2))
+        .await
+        .json()
+        .await
+        .unwrap();
+    assert_eq!(view["case"]["title"], json!("Six on Fixture Street, again"));
+}
