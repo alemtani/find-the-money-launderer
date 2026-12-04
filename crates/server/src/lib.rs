@@ -12,6 +12,8 @@ pub mod config;
 pub mod db;
 pub mod deps;
 pub mod error;
+mod etag;
+mod games;
 mod players;
 pub mod store;
 

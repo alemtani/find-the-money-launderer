@@ -8,6 +8,8 @@ use rusqlite::{Connection, OptionalExtension, params};
 use scenario::ScenarioId;
 use thiserror::Error;
 
+use game::GameId;
+
 use crate::auth::PlayerId;
 use crate::store::ContentHash;
 
@@ -57,6 +59,23 @@ impl Db {
         .await
         .map_err(|e| DbError::Task(e.to_string()))?;
         Ok(result?)
+    }
+
+    /// Like [`Db::call`], but `f` returns its own error type, so a handler can answer with any
+    /// error from inside a transaction.
+    pub async fn try_call<R, E, F>(&self, f: F) -> Result<R, E>
+    where
+        R: Send + 'static,
+        E: From<DbError> + Send + 'static,
+        F: FnOnce(&mut Connection) -> Result<R, E> + Send + 'static,
+    {
+        let conn = Arc::clone(&self.0);
+        tokio::task::spawn_blocking(move || {
+            let mut conn = conn.lock().unwrap_or_else(PoisonError::into_inner);
+            f(&mut conn)
+        })
+        .await
+        .map_err(|e| DbError::Task(e.to_string()))?
     }
 
     /// Run `f` on the connection on this thread. For startup, before serving.
@@ -173,4 +192,77 @@ pub fn player_games(conn: &Connection, player: &PlayerId) -> rusqlite::Result<Ve
             .collect::<rusqlite::Result<_>>()?;
     }
     Ok(games)
+}
+
+/// `player`'s game `id`, with its actions. Someone else's game is `None`, like a missing one.
+pub fn find_game(
+    conn: &Connection,
+    player: &PlayerId,
+    id: &GameId,
+) -> rusqlite::Result<Option<StoredGame>> {
+    let game = conn
+        .query_row(
+            "SELECT id, scenario_id, scenario_version FROM games WHERE id = ?1 AND player_id = ?2",
+            params![id.0, player.0],
+            |r| {
+                Ok(StoredGame {
+                    id: r.get(0)?,
+                    scenario_id: ScenarioId(r.get(1)?),
+                    version: r.get(2)?,
+                    actions: Vec::new(),
+                })
+            },
+        )
+        .optional()?;
+    let Some(mut game) = game else {
+        return Ok(None);
+    };
+    game.actions = conn
+        .prepare("SELECT action FROM actions WHERE game_id = ?1 ORDER BY seq")?
+        .query_map([&game.id], |r| r.get(0))?
+        .collect::<rusqlite::Result<_>>()?;
+    Ok(Some(game))
+}
+
+/// A game to store: new, with no actions.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct NewGame {
+    pub id: GameId,
+    pub player: PlayerId,
+    pub scenario_id: ScenarioId,
+    pub version: u32,
+    pub now: i64,
+}
+
+/// What [`insert_game`] did.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum Inserted {
+    Created,
+    /// The player already has this game on the scenario; nothing was stored.
+    Exists(GameId),
+}
+
+/// Store `game`, unless its player already has a game on its scenario. The UNIQUE constraint on
+/// (player, scenario) decides.
+pub fn insert_game(conn: &mut Connection, game: &NewGame) -> rusqlite::Result<Inserted> {
+    let tx = conn.transaction()?;
+    let created = tx
+        .query_row(
+            "INSERT INTO games (id, player_id, scenario_id, scenario_version, created_at, last_action_at)
+             VALUES (?1, ?2, ?3, ?4, ?5, ?5)
+             ON CONFLICT (player_id, scenario_id) DO NOTHING RETURNING id",
+            params![game.id.0, game.player.0, game.scenario_id.as_str(), game.version, game.now],
+            |_| Ok(()),
+        )
+        .optional()?;
+    let inserted = match created {
+        Some(()) => Inserted::Created,
+        None => Inserted::Exists(tx.query_row(
+            "SELECT id FROM games WHERE player_id = ?1 AND scenario_id = ?2",
+            params![game.player.0, game.scenario_id.as_str()],
+            |r| r.get(0).map(GameId),
+        )?),
+    };
+    tx.commit()?;
+    Ok(inserted)
 }

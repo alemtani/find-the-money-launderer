@@ -1,0 +1,135 @@
+//! Starting and reading games (DESIGN.md §6.3–6.5): `POST /api/v1/scenarios/{id}/games` and
+//! `GET /api/v1/games/{id}`, and the loading and replaying of a stored game that every game
+//! endpoint shares.
+
+use std::sync::Arc;
+
+use axum::Json;
+use axum::extract::{Path, State};
+use axum::http::header::{ETAG, LOCATION};
+use axum::http::{HeaderMap, HeaderValue, StatusCode};
+use axum::response::{IntoResponse, Response};
+use game::view::GameView;
+use game::{Action, Game, GameId, Prepared, build_view, replay};
+use rusqlite::Connection;
+use scenario::ScenarioId;
+
+use crate::api::StartGameResponse;
+use crate::app::AppState;
+use crate::auth::{Player, PlayerId};
+use crate::db::{self, Inserted, NewGame, StoredGame};
+use crate::error::ApiErrorResponse;
+use crate::etag::{etag, none_match};
+use crate::store::ScenarioStore;
+
+/// A stored game, replayed on the scenario version it's pinned to.
+pub(crate) struct LoadedGame {
+    pub id: GameId,
+    pub prepared: Arc<Prepared>,
+    pub game: Game,
+}
+
+impl LoadedGame {
+    /// Replay `stored` on its pinned version. Startup checked that version is loaded, and every
+    /// action was legal when stored, so a failure means the database was changed by hand: it's
+    /// logged and answered with `500`.
+    pub fn replay(store: &ScenarioStore, stored: &StoredGame) -> Result<Self, ApiErrorResponse> {
+        let corrupt = |what: String| {
+            eprintln!("game {}: {what}", stored.id);
+            ApiErrorResponse::internal()
+        };
+        let loaded = store
+            .get(&stored.scenario_id, stored.version)
+            .ok_or_else(|| corrupt(format!("version {} isn't loaded", stored.version)))?;
+        let actions = stored
+            .actions
+            .iter()
+            .map(|json| serde_json::from_str::<Action>(json))
+            .collect::<Result<Vec<_>, _>>()
+            .map_err(|e| corrupt(format!("unreadable action: {e}")))?;
+        let game = replay(loaded.prepared.scenario(), &actions)
+            .map_err(|rejected| corrupt(format!("doesn't replay: {rejected:?}")))?;
+        Ok(LoadedGame {
+            id: GameId::new(&stored.id),
+            prepared: Arc::clone(&loaded.prepared),
+            game,
+        })
+    }
+
+    pub fn view(&self) -> GameView {
+        build_view(&self.prepared, &self.id, &self.game)
+    }
+}
+
+/// `player`'s game `id`, replayed. Someone else's game is `404`, the same as a missing one
+/// (DESIGN.md §6.3). Takes a connection so an action can load inside its transaction.
+pub(crate) fn load_game(
+    conn: &Connection,
+    store: &ScenarioStore,
+    player: &PlayerId,
+    id: &GameId,
+) -> Result<LoadedGame, ApiErrorResponse> {
+    let stored = db::find_game(conn, player, id)?.ok_or_else(ApiErrorResponse::not_found)?;
+    LoadedGame::replay(store, &stored)
+}
+
+/// A view response: `status`, the view as JSON, and its `ETag`.
+pub(crate) fn view_response(status: StatusCode, view: &GameView) -> Response {
+    (status, [(ETAG, etag(view.version))], Json(view)).into_response()
+}
+
+/// Start a game on the scenario's current version. `409` with the existing game's ID if the
+/// player already has one on it, `404` for an unknown scenario.
+pub async fn start_game(
+    State(state): State<AppState>,
+    player: Player,
+    Path(scenario_id): Path<String>,
+) -> Result<Response, ApiErrorResponse> {
+    let scenario_id = ScenarioId::new(scenario_id);
+    let loaded = state
+        .scenarios
+        .current(&scenario_id)
+        .ok_or_else(ApiErrorResponse::not_found)?;
+    let prepared = Arc::clone(&loaded.prepared);
+    let id = GameId::new(state.deps.ids.uuid().to_string());
+    let new = NewGame {
+        id: id.clone(),
+        player: player.id,
+        scenario_id,
+        version: prepared.scenario().version,
+        now: state.deps.clock.now_ms(),
+    };
+    let inserted = state
+        .db
+        .call(move |conn| db::insert_game(conn, &new))
+        .await?;
+    if let Inserted::Exists(existing) = inserted {
+        return Err(ApiErrorResponse::game_exists(existing));
+    }
+    let view = build_view(&prepared, &id, &Game::start());
+    let location = HeaderValue::from_str(&format!("/api/v1/games/{}", id.0))
+        .expect("a UUID is a valid header");
+    let headers = [(LOCATION, location), (ETAG, etag(view.version))];
+    let body = StartGameResponse { game_id: id, view };
+    Ok((StatusCode::CREATED, headers, Json(body)).into_response())
+}
+
+/// Read a game: its view with its `ETag`, or `304` with no body if `If-None-Match` names the
+/// game's version, without building the view.
+pub async fn get_game(
+    State(state): State<AppState>,
+    player: Player,
+    Path(id): Path<GameId>,
+    headers: HeaderMap,
+) -> Result<Response, ApiErrorResponse> {
+    let store = Arc::clone(&state.scenarios);
+    let loaded = state
+        .db
+        .try_call(move |conn| load_game(conn, &store, &player.id, &id))
+        .await?;
+    let version = loaded.game.version();
+    if none_match(&headers, version) {
+        return Ok((StatusCode::NOT_MODIFIED, [(ETAG, etag(version))]).into_response());
+    }
+    Ok(view_response(StatusCode::OK, &loaded.view()))
+}
