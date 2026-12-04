@@ -14,6 +14,7 @@ use crate::config::Config;
 use crate::db::{self, Db, DbError};
 use crate::deps::Deps;
 use crate::error::ApiErrorResponse;
+use crate::games::{get_game, start_game};
 use crate::players::create_player;
 use crate::store::{ScenarioStore, StoreError};
 
@@ -103,6 +104,8 @@ pub fn router(state: AppState) -> Router {
     Router::new()
         .route("/api/v1/players", post(create_player))
         .route("/api/v1/scenarios", get(list_cases))
+        .route("/api/v1/scenarios/{scenario_id}/games", post(start_game))
+        .route("/api/v1/games/{game_id}", get(get_game))
         .fallback(async || ApiErrorResponse::not_found())
         .layer(CompressionLayer::new())
         .with_state(state)

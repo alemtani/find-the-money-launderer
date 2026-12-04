@@ -4,6 +4,7 @@
 use axum::Json;
 use axum::http::StatusCode;
 use axum::response::{IntoResponse, Response};
+use game::GameId;
 
 use crate::api::{ApiError, ErrorCode};
 use crate::db::DbError;
@@ -37,6 +38,17 @@ impl ApiErrorResponse {
         Self::new(StatusCode::NOT_FOUND, ErrorCode::NotFound, "not found")
     }
 
+    /// `409`: the player already has `game_id` on this scenario.
+    pub fn game_exists(game_id: GameId) -> Self {
+        let mut error = Self::new(
+            StatusCode::CONFLICT,
+            ErrorCode::GameExists,
+            "you already have a game on this case",
+        );
+        error.1.game_id = Some(game_id);
+        error
+    }
+
     /// `500`, with no details for the client. The cause goes to the server's log.
     pub fn internal() -> Self {
         Self::new(
@@ -57,5 +69,11 @@ impl From<DbError> for ApiErrorResponse {
     fn from(error: DbError) -> Self {
         eprintln!("database error: {error}");
         ApiErrorResponse::internal()
+    }
+}
+
+impl From<rusqlite::Error> for ApiErrorResponse {
+    fn from(error: rusqlite::Error) -> Self {
+        DbError::from(error).into()
     }
 }
