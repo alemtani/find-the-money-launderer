@@ -294,3 +294,60 @@ pub fn insert_game(conn: &mut Connection, game: &NewGame) -> rusqlite::Result<In
     tx.commit()?;
     Ok(inserted)
 }
+
+/// The `200` an action was answered with: the game's version after it, and the body as sent.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct StoredResponse {
+    pub seq: u32,
+    pub body: String,
+}
+
+/// The response stored for idempotency key `key` on `game`, if the key has been seen.
+pub fn stored_response(
+    conn: &Connection,
+    game: &OwnedGame,
+    key: &str,
+) -> rusqlite::Result<Option<StoredResponse>> {
+    conn.query_row(
+        "SELECT seq, response FROM actions WHERE game_id = ?1 AND idempotency_key = ?2",
+        params![game.id.0, key],
+        |r| {
+            Ok(StoredResponse {
+                seq: r.get(0)?,
+                body: r.get(1)?,
+            })
+        },
+    )
+    .optional()
+}
+
+/// An applied action to store: its key, its API JSON and the response it was answered with.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct NewAction<'a> {
+    pub key: &'a str,
+    pub action: &'a str,
+    pub response: &'a StoredResponse,
+    pub now: i64,
+}
+
+/// Store `new` as `game`'s action number `new.response.seq`, and record the time of the game's
+/// last action. The (game, seq) primary key refuses a second action on the same version.
+pub fn insert_action(conn: &Connection, game: &OwnedGame, new: &NewAction) -> rusqlite::Result<()> {
+    conn.execute(
+        "INSERT INTO actions (game_id, seq, idempotency_key, action, response, created_at)
+         VALUES (?1, ?2, ?3, ?4, ?5, ?6)",
+        params![
+            game.id.0,
+            new.response.seq,
+            new.key,
+            new.action,
+            new.response.body,
+            new.now
+        ],
+    )?;
+    conn.execute(
+        "UPDATE games SET last_action_at = ?1 WHERE id = ?2",
+        params![new.now, game.id.0],
+    )?;
+    Ok(())
+}
