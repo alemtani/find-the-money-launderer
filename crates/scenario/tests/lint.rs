@@ -258,44 +258,6 @@ fn amounts_must_not_be_negative() {
     );
 }
 
-#[test]
-fn account_open_dates_must_be_iso_dates() {
-    // Each bad date breaks exactly one part of the shape.
-    let bad_dates = [
-        "2014-3-11",  // too short
-        "2014/03-11", // wrong first separator
-        "2014-03/11", // wrong second separator
-        "20a4-03-11", // year not digits
-        "2014-+3-11", // month not digits (though "+3" parses as a number)
-        "2014-03-+1", // day not digits
-        "2014-13-01", // month too large
-        "2014-00-10", // month zero
-        "2014-03-32", // day too large
-        "2014-03-00", // day zero
-        "2014-04-31", // past the end of a 30-day month
-        "2014-02-29", // February 29 in a common year
-        "1900-02-29", // February 29 in a century year not divisible by 400
-    ];
-    for bad in bad_dates {
-        refused(
-            |v| v["accounts"][0]["holder"]["opened"] = json!(bad),
-            Problem::BadOpenDate {
-                account: AccountId::new("acc_a1"),
-                date: bad.into(),
-            },
-        );
-    }
-    for good in [
-        "2009-01-01",
-        "2021-12-31",
-        "2012-02-29",
-        "2000-02-29",
-        "2014-04-30",
-    ] {
-        clean(|v| v["accounts"][0]["holder"]["opened"] = json!(good));
-    }
-}
-
 // ── USD rates ───────────────────────────────────────────────────────────────────────────────
 
 #[test]
@@ -492,7 +454,7 @@ fn a_scenario_has_exactly_six_clients() {
         v["clients"].as_array_mut().unwrap().push(extra_client("G"));
         v["accounts"].as_array_mut().unwrap().push(json!({
             "id": "acc_g1", "bank": "bk_ours", "number": "10-00-01 41000008",
-            "holder": { "kind": "client", "client": "G", "opened": "2015-06-01" }
+            "holder": { "kind": "client", "client": "G" }
         }));
     });
     assert_eq!(seven, vec![Problem::ClientCount(7)]);

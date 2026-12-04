@@ -110,3 +110,14 @@ fn an_unknown_field_is_a_parse_error() {
     let err = load_edited(|v| txn(v, "t01")["is_laundering"] = json!(false)).unwrap_err();
     assert!(matches!(err, LoadError::Parse(_)), "{err:?}");
 }
+
+#[test]
+fn a_client_account_with_an_open_date_is_a_parse_error() {
+    // Profiles carry no open date (PRD §3.3), so a file that still has one is refused.
+    let err =
+        load_edited(|v| v["accounts"][0]["holder"]["opened"] = json!("2014-03-11")).unwrap_err();
+    assert!(
+        matches!(&err, LoadError::Parse(m) if m.contains("unknown field `opened`")),
+        "{err:?}"
+    );
+}
