@@ -128,3 +128,20 @@ async fn without_dev_mode_there_is_no_delete_route() {
     assert_eq!(rows(&s), (1, 1));
     assert_eq!(get_status(&s, &token, "/api/v1/games/g-1").await, 200);
 }
+
+#[tokio::test]
+async fn a_database_failure_while_deleting_is_a_server_error() {
+    let s = dev_server().await;
+    let token = s.player_with_seeded_game(&[]).await;
+    s.db()
+        .execute_batch(
+            "CREATE TRIGGER no_delete BEFORE DELETE ON games BEGIN SELECT RAISE(ABORT, 'no'); END",
+        )
+        .unwrap();
+    let response = delete(&s, &token, "g-1").await;
+    assert_eq!(
+        status_and_json(response).await,
+        (500, error_body("internal", "internal error"))
+    );
+    assert_eq!(rows(&s), (1, 0));
+}
