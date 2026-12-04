@@ -4,9 +4,9 @@
 
 mod common;
 
-use common::{Options, SeedGame, TestServer, header, seq_uuid};
+use common::{Options, TestServer, error_body, header, seq_uuid, status_and_json};
 use reqwest::Response;
-use serde_json::{Value, json};
+use serde_json::Value;
 
 const END_DAY: &str = r#"{"type":"end_day"}"#;
 const GIVE_UP: &str = r#"{"type":"give_up"}"#;
@@ -19,13 +19,6 @@ async fn dev_server() -> TestServer {
     .await
 }
 
-/// A player (UUID 1) with game `g-1` seeded with `actions`; the player's token.
-async fn player_with(s: &TestServer, actions: &[&str]) -> String {
-    let token = s.new_player().await;
-    s.seed_game(&SeedGame::on_fixture("g-1", &seq_uuid(1), actions));
-    token
-}
-
 async fn delete(s: &TestServer, token: &str, id: &str) -> Response {
     s.delete(&format!("/api/v1/games/{id}"))
         .bearer_auth(token)
@@ -34,15 +27,8 @@ async fn delete(s: &TestServer, token: &str, id: &str) -> Response {
         .unwrap()
 }
 
-async fn status_and_body(response: Response) -> (u16, Value) {
-    let status = response.status().as_u16();
-    (status, response.json().await.unwrap())
-}
-
 fn not_found() -> (u16, Value) {
-    let body = json!({ "code": "not_found", "message": "not found", "game_id": null,
-                       "current_view": null });
-    (404, body)
+    (404, error_body("not_found", "not found"))
 }
 
 /// (games, actions) rows in the database.
@@ -67,7 +53,7 @@ async fn get_status(s: &TestServer, token: &str, path: &str) -> u16 {
 #[tokio::test]
 async fn a_playing_game_is_deleted_with_its_actions() {
     let s = dev_server().await;
-    let token = player_with(&s, &[END_DAY]).await;
+    let token = s.player_with_seeded_game(&[END_DAY]).await;
     assert_eq!(rows(&s), (1, 1));
     let response = delete(&s, &token, "g-1").await;
     assert_eq!(response.status(), 204);
@@ -83,7 +69,7 @@ async fn a_playing_game_is_deleted_with_its_actions() {
 #[tokio::test]
 async fn an_ended_game_is_deleted_and_the_case_can_be_started_again() {
     let s = dev_server().await;
-    let token = player_with(&s, &[END_DAY, GIVE_UP]).await;
+    let token = s.player_with_seeded_game(&[END_DAY, GIVE_UP]).await;
     assert_eq!(delete(&s, &token, "g-1").await.status(), 204);
     assert_eq!(rows(&s), (0, 0));
     let started = s
@@ -101,10 +87,10 @@ async fn an_ended_game_is_deleted_and_the_case_can_be_started_again() {
 #[tokio::test]
 async fn deleting_twice_is_404_the_second_time() {
     let s = dev_server().await;
-    let token = player_with(&s, &[]).await;
+    let token = s.player_with_seeded_game(&[]).await;
     assert_eq!(delete(&s, &token, "g-1").await.status(), 204);
     assert_eq!(
-        status_and_body(delete(&s, &token, "g-1").await).await,
+        status_and_json(delete(&s, &token, "g-1").await).await,
         not_found()
     );
 }
@@ -112,10 +98,10 @@ async fn deleting_twice_is_404_the_second_time() {
 #[tokio::test]
 async fn someone_elses_game_is_404_and_stays() {
     let s = dev_server().await;
-    let owner = player_with(&s, &[END_DAY]).await;
+    let owner = s.player_with_seeded_game(&[END_DAY]).await;
     let other = s.new_player().await;
     assert_eq!(
-        status_and_body(delete(&s, &other, "g-1").await).await,
+        status_and_json(delete(&s, &other, "g-1").await).await,
         not_found()
     );
     assert_eq!(rows(&s), (1, 1));
@@ -125,7 +111,7 @@ async fn someone_elses_game_is_404_and_stays() {
 #[tokio::test]
 async fn deleting_needs_a_player_token() {
     let s = dev_server().await;
-    player_with(&s, &[]).await;
+    s.player_with_seeded_game(&[]).await;
     let response = s.delete("/api/v1/games/g-1").send().await.unwrap();
     assert_eq!(response.status(), 401);
     assert_eq!(rows(&s), (1, 0));
@@ -134,9 +120,9 @@ async fn deleting_needs_a_player_token() {
 #[tokio::test]
 async fn without_dev_mode_there_is_no_delete_route() {
     let s = TestServer::start().await;
-    let token = player_with(&s, &[END_DAY]).await;
+    let token = s.player_with_seeded_game(&[END_DAY]).await;
     assert_eq!(
-        status_and_body(delete(&s, &token, "g-1").await).await,
+        status_and_json(delete(&s, &token, "g-1").await).await,
         not_found()
     );
     assert_eq!(rows(&s), (1, 1));

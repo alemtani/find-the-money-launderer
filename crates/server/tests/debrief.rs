@@ -6,7 +6,7 @@
 
 mod common;
 
-use common::{SeedGame, TestServer, seq_uuid};
+use common::{TestServer, error_body, status_and_json};
 use reqwest::Response;
 use serde_json::{Value, json};
 
@@ -16,27 +16,11 @@ const SAR_C: &str = r#"{"type":"file_sar","client":"C","reason":"strangers pay i
 const SAR_D: &str = r#"{"type":"file_sar","client":"D","reason":"burst of new senders"}"#;
 const SAR_A: &str = r#"{"type":"file_sar","client":"A"}"#;
 
-/// A player (UUID 1) with game `g-1` seeded with `actions`; the player's token.
-async fn player_with(s: &TestServer, actions: &[&str]) -> String {
-    let token = s.new_player().await;
-    s.seed_game(&SeedGame::on_fixture("g-1", &seq_uuid(1), actions));
-    token
-}
-
 async fn debrief(s: &TestServer, token: &str, id: &str) -> Response {
     s.get_as(&format!("/api/v1/games/{id}/debrief"), token)
         .send()
         .await
         .unwrap()
-}
-
-async fn status_and_body(response: Response) -> (u16, Value) {
-    let status = response.status().as_u16();
-    (status, response.json().await.unwrap())
-}
-
-fn error(code: &str, message: &str) -> Value {
-    json!({ "code": code, "message": message, "game_id": null, "current_view": null })
 }
 
 fn sar(index: u8, day: u8, client: &str, result: &str, reason: Option<&str>) -> Value {
@@ -57,8 +41,8 @@ fn stub(outcome: &str, last_day: u8, verdict: &str, sars: Value) -> Value {
 
 async fn assert_debrief(actions: &[&str], expected: Value) {
     let s = TestServer::start().await;
-    let token = player_with(&s, actions).await;
-    let got = status_and_body(debrief(&s, &token, "g-1").await).await;
+    let token = s.player_with_seeded_game(actions).await;
+    let got = status_and_json(debrief(&s, &token, "g-1").await).await;
     assert_eq!(got, (200, expected));
 }
 
@@ -66,16 +50,16 @@ async fn assert_debrief(actions: &[&str], expected: Value) {
 async fn a_game_still_playing_has_no_debrief_yet() {
     let in_progress = (
         409,
-        error(
+        error_body(
             "game_in_progress",
             "the debrief opens once the game has ended",
         ),
     );
     for actions in [&[][..], &[END_DAY, SAR_D][..]] {
         let s = TestServer::start().await;
-        let token = player_with(&s, actions).await;
+        let token = s.player_with_seeded_game(actions).await;
         assert_eq!(
-            status_and_body(debrief(&s, &token, "g-1").await).await,
+            status_and_json(debrief(&s, &token, "g-1").await).await,
             in_progress
         );
     }
@@ -128,7 +112,7 @@ async fn gave_up_on_day_2() {
 #[tokio::test]
 async fn the_debrief_needs_a_player_token() {
     let s = TestServer::start().await;
-    player_with(&s, &[GIVE_UP]).await;
+    s.player_with_seeded_game(&[GIVE_UP]).await;
     let response = s.get("/api/v1/games/g-1/debrief").send().await.unwrap();
     assert_eq!(response.status(), 401);
 }
@@ -136,15 +120,15 @@ async fn the_debrief_needs_a_player_token() {
 #[tokio::test]
 async fn someone_elses_debrief_looks_the_same_as_a_missing_one() {
     let s = TestServer::start().await;
-    player_with(&s, &[GIVE_UP]).await;
+    s.player_with_seeded_game(&[GIVE_UP]).await;
     let other = s.new_player().await;
-    let not_found = (404, error("not_found", "not found"));
+    let not_found = (404, error_body("not_found", "not found"));
     assert_eq!(
-        status_and_body(debrief(&s, &other, "g-1").await).await,
+        status_and_json(debrief(&s, &other, "g-1").await).await,
         not_found
     );
     assert_eq!(
-        status_and_body(debrief(&s, &other, "g-2").await).await,
+        status_and_json(debrief(&s, &other, "g-2").await).await,
         not_found
     );
 }

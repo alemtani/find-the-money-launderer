@@ -33,6 +33,17 @@ pub fn header(response: &reqwest::Response, name: &str) -> Option<String> {
         .map(|v| v.to_str().unwrap().to_owned())
 }
 
+/// An error response's body (`server::api::ApiError`) with no game ID or view.
+pub fn error_body(code: &str, message: &str) -> serde_json::Value {
+    serde_json::json!({ "code": code, "message": message, "game_id": null, "current_view": null })
+}
+
+/// A response's status and JSON body.
+pub async fn status_and_json(response: reqwest::Response) -> (u16, serde_json::Value) {
+    let status = response.status().as_u16();
+    (status, response.json().await.unwrap())
+}
+
 /// `t01` to `t<n>`.
 pub fn txns_through(n: usize) -> Vec<String> {
     (1..=n).map(|i| format!("t{i:02}")).collect()
@@ -194,6 +205,14 @@ impl TestServer {
 
     pub fn remove_scenario(&self, path: &str) {
         std::fs::remove_file(self.scenarios_dir().join(path)).unwrap();
+    }
+
+    /// A new player (UUID 1 in a fresh server) with game `g-1` on the fixture, seeded with
+    /// `actions`; the player's token.
+    pub async fn player_with_seeded_game(&self, actions: &[&str]) -> String {
+        let token = self.new_player().await;
+        self.seed_game(&SeedGame::on_fixture("g-1", &seq_uuid(1), actions));
+        token
     }
 
     /// Store a game straight into the database, with its actions as API JSON, for tests that
