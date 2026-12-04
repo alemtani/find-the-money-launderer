@@ -36,4 +36,16 @@ pub enum ExtractError {
     CashOutTooLate(u32),
     #[error("no USD rate can be worked out for {0:?}")]
     NoUsdRate(Currency),
+    #[error("bank {0} is in a selected transaction but not in the accounts file")]
+    BankNotListed(String),
+    #[error("bank {0:?}: no known country has that name")]
+    UnknownBankCountry(String),
+    #[error("bank names: {country} has {banks} banks to name but {names} names")]
+    TooFewBankNames {
+        country: String,
+        banks: usize,
+        names: usize,
+    },
+    #[error("bank names: {0:?} is given twice")]
+    BankNameTwice(String),
 }

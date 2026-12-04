@@ -1,0 +1,268 @@
+//! Bank countries, bank names and account numbers (DESIGN.md §5.3).
+//!
+//! A bank's country comes from its dataset name. Names come from the scenario's authored
+//! per-country lists (content, never code); number styles are each country's published format.
+
+use std::collections::{BTreeMap, BTreeSet};
+
+use rand::seq::SliceRandom;
+use rand::{Rng, RngExt};
+
+use crate::{DatasetAccount, ExtractError};
+
+/// A scenario's authored bank names (content, DECISIONS.md "Profiles and decoys").
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct BankNames {
+    /// The scenario's own bank.
+    pub ours: String,
+    /// Names for every other bank, by country ([`bank_country`]). A list may hold spares.
+    pub by_country: BTreeMap<String, Vec<String>>,
+}
+
+/// How a country writes an account number. In the templates `#` is a digit, `@` an uppercase
+/// letter and `*` a bech32 character; anything else is written as it is.
+pub(crate) struct Country {
+    /// The country as HI-Small names it in "*Country* Bank #N".
+    prefix: &'static str,
+    name: &'static str,
+    /// An IBAN's country code; `None` for a domestic style.
+    iban: Option<&'static str>,
+    /// The part every account at one bank shares (sort code, bank code), if the style has one.
+    bank: Option<&'static str>,
+    /// Between the bank part and the account part, in a domestic style.
+    sep: &'static str,
+    account: &'static str,
+}
+
+const fn iban(
+    prefix: &'static str,
+    code: &'static str,
+    bank: &'static str,
+    account: &'static str,
+) -> Country {
+    Country {
+        prefix,
+        name: prefix,
+        iban: Some(code),
+        bank: Some(bank),
+        sep: "",
+        account,
+    }
+}
+
+const fn domestic(
+    prefix: &'static str,
+    name: &'static str,
+    bank: &'static str,
+    account: &'static str,
+) -> Country {
+    Country {
+        prefix,
+        name,
+        iban: None,
+        bank: Some(bank),
+        sep: " ",
+        account,
+    }
+}
+
+/// Banks named any other way ("First Bank of Miami", "Oasis Thrift") are American.
+const UNITED_STATES: Country = domestic("", "United States", "ABA #########", "##########");
+
+/// Every "*Country* Bank #N" country in HI-Small. IBAN layouts (bank part, then account part)
+/// follow the IBAN registry; "Crytpo" is the dataset's spelling.
+const COUNTRIES: [Country; 33] = [
+    domestic("Australia", "Australia", "BSB ###-###", "########"),
+    iban("Austria", "AT", "#####", "###########"),
+    iban("Belgium", "BE", "###", "#########"),
+    domestic("Brazil", "Brazil", "Ag. ####", "C/C #####-#"),
+    domestic("Canada", "Canada", "#####-###", "#######"),
+    Country {
+        prefix: "China",
+        name: "China",
+        iban: None,
+        bank: Some("62####"),
+        sep: "",
+        account: "#############",
+    },
+    iban("Croatia", "HR", "#######", "##########"),
+    Country {
+        prefix: "Crytpo",
+        name: "Crypto",
+        iban: None,
+        bank: None,
+        sep: "",
+        account: "bc1q**************************************",
+    },
+    iban("Cyprus", "CY", "########", "################"),
+    iban("Estonia", "EE", "##", "##############"),
+    iban("Finland", "FI", "###", "###########"),
+    iban("France", "FR", "##########", "#############"),
+    iban("Germany", "DE", "########", "##########"),
+    iban("Greece", "GR", "#######", "################"),
+    domestic("India", "India", "IFSC @@@@0######", "A/C ###########"),
+    iban("Ireland", "IE", "@@@@######", "########"),
+    iban("Israel", "IL", "######", "#############"),
+    iban("Italy", "IT", "@##########", "############"),
+    domestic("Japan", "Japan", "####-###", "#######"),
+    iban("Latvia", "LV", "@@@@", "#############"),
+    iban("Lithuania", "LT", "#####", "###########"),
+    iban("Luxembourg", "LU", "###", "#############"),
+    iban("Malta", "MT", "@@@@#####", "##################"),
+    domestic("Mexico", "Mexico", "### ###", "########### #"),
+    iban("Netherlands", "NL", "@@@@", "##########"),
+    iban("Portugal", "PT", "########", "#############"),
+    domestic("Russia", "Russia", "BIK 04#######", "####################"),
+    iban("Saudi Arabia", "SA", "##", "##################"),
+    iban("Slovakia", "SK", "####", "################"),
+    iban("Slovenia", "SI", "#####", "##########"),
+    iban("Spain", "ES", "########", "############"),
+    iban("Switzerland", "CH", "#####", "############"),
+    domestic("UK", "United Kingdom", "##-##-##", "########"),
+];
+
+const BECH32: &[u8; 32] = b"qpzry9x8gf2tvdw0s3jn54khce6mua7l";
+
+impl Country {
+    pub(crate) fn name(&self) -> &'static str {
+        self.name
+    }
+}
+
+fn country_of(dataset_name: &str) -> Option<&'static Country> {
+    match dataset_name.rsplit_once(" Bank #") {
+        Some((prefix, _)) => COUNTRIES.iter().find(|c| c.prefix == prefix),
+        None => Some(&UNITED_STATES),
+    }
+}
+
+/// The country of a bank with this HI-Small name: "UK Bank #29" is the United Kingdom,
+/// "Crytpo Bank #5" is Crypto, and a name without "Bank #N" is the United States. `None` for a
+/// "*X* Bank #N" whose *X* isn't one of the dataset's countries.
+pub fn bank_country(dataset_name: &str) -> Option<&'static str> {
+    country_of(dataset_name).map(|c| c.name)
+}
+
+/// The country of every bank in `banks`, from its dataset name.
+pub(crate) fn countries(
+    dataset_names: &BTreeMap<String, String>,
+    banks: &BTreeSet<&String>,
+) -> Result<BTreeMap<String, &'static Country>, ExtractError> {
+    banks
+        .iter()
+        .map(|bank| {
+            let name = &dataset_names[*bank];
+            let country =
+                country_of(name).ok_or_else(|| ExtractError::UnknownBankCountry(name.clone()))?;
+            Ok(((*bank).clone(), country))
+        })
+        .collect()
+}
+
+/// Every bank's name: ours as given, every other from its country's list, shuffled. Only the
+/// seed and which banks are in which country decide it, never what their accounts do.
+pub(crate) fn bank_names(
+    countries: &BTreeMap<String, &Country>,
+    ours: &str,
+    names: &BankNames,
+    rng: &mut impl Rng,
+) -> Result<BTreeMap<String, String>, ExtractError> {
+    let mut seen = BTreeSet::new();
+    for name in std::iter::once(&names.ours).chain(names.by_country.values().flatten()) {
+        if !seen.insert(name) {
+            return Err(ExtractError::BankNameTwice(name.clone()));
+        }
+    }
+    let mut by_country: BTreeMap<&str, Vec<&String>> = BTreeMap::new();
+    for (bank, country) in countries.iter().filter(|(b, _)| *b != ours) {
+        by_country.entry(country.name).or_default().push(bank);
+    }
+    let mut out = BTreeMap::from([(ours.to_string(), names.ours.clone())]);
+    for (country, banks) in by_country {
+        let mut list = names.by_country.get(country).cloned().unwrap_or_default();
+        if list.len() < banks.len() {
+            return Err(ExtractError::TooFewBankNames {
+                country: country.to_string(),
+                banks: banks.len(),
+                names: list.len(),
+            });
+        }
+        list.shuffle(rng);
+        out.extend(banks.into_iter().cloned().zip(list));
+    }
+    Ok(out)
+}
+
+/// A number for every account in its bank's country's style. Accounts at one bank share its
+/// bank part; banks never share one; no two accounts share a number.
+pub(crate) fn account_numbers(
+    countries: &BTreeMap<String, &Country>,
+    accounts: &BTreeSet<&DatasetAccount>,
+    rng: &mut impl Rng,
+) -> BTreeMap<DatasetAccount, String> {
+    let mut used = BTreeSet::new();
+    let bank_parts: BTreeMap<&String, String> = countries
+        .iter()
+        .map(|(bank, c)| {
+            let part = match c.bank {
+                Some(template) => fresh(&mut used, || expand(template, rng)),
+                None => String::new(),
+            };
+            (bank, part)
+        })
+        .collect();
+    accounts
+        .iter()
+        .map(|a| {
+            let c = countries[&a.bank];
+            let part = &bank_parts[&a.bank];
+            ((*a).clone(), fresh(&mut used, || number(c, part, rng)))
+        })
+        .collect()
+}
+
+/// The first value `draw` gives that isn't in `used`, added to it.
+fn fresh(used: &mut BTreeSet<String>, mut draw: impl FnMut() -> String) -> String {
+    loop {
+        let value = draw();
+        if used.insert(value.clone()) {
+            return value;
+        }
+    }
+}
+
+fn expand(template: &str, rng: &mut impl Rng) -> String {
+    template
+        .chars()
+        .map(|c| match c {
+            '#' => char::from(b'0' + rng.random_range(0..10u8)),
+            '@' => char::from(b'A' + rng.random_range(0..26u8)),
+            '*' => char::from(BECH32[rng.random_range(0..BECH32.len())]),
+            other => other,
+        })
+        .collect()
+}
+
+fn number(c: &Country, bank_part: &str, rng: &mut impl Rng) -> String {
+    let account = expand(c.account, rng);
+    let Some(code) = c.iban else {
+        return format!("{bank_part}{}{account}", c.sep);
+    };
+    let bban = format!("{bank_part}{account}");
+    let check = 98 - mod97(&format!("{bban}{code}00"));
+    let compact: Vec<char> = format!("{code}{check:02}{bban}").chars().collect();
+    let groups: Vec<String> = compact.chunks(4).map(String::from_iter).collect();
+    groups.join(" ")
+}
+
+/// The ISO 7064 remainder an IBAN check uses: letters count as 10 to 35.
+fn mod97(text: &str) -> u32 {
+    text.chars().fold(0, |r, c| {
+        let v = c.to_digit(36).expect("an IBAN is letters and digits");
+        if v < 10 {
+            (r * 10 + v) % 97
+        } else {
+            (r * 100 + v) % 97
+        }
+    })
+}
