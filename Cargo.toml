@@ -16,6 +16,10 @@ ts-rs = { version = "12", features = ["serde-compat", "no-serde-warnings"] }
 proptest = "1"
 csv = "1"
 toml = "0.9"
+# The disguise generator (DESIGN.md §5.3): pinned exactly, so a seed gives the same scenario
+# file on every machine. Bumping either is a deliberate change that re-disguises every scenario.
+rand = { version = "=0.10.4", default-features = false }
+chacha20 = { version = "=0.10.2", default-features = false, features = ["rng"] }
 
 [workspace.lints.rust]
 unsafe_code = "forbid"

@@ -6,12 +6,14 @@
 //! after it, and only they decide what reaches a scenario file.
 
 mod config;
+mod disguise;
 mod error;
 pub mod hi_small;
 mod read;
 mod select;
 
 pub use config::{Config, parse_config, read_config};
+pub use disguise::{Disguise, TimeWarp, disguise, seeded_rng};
 pub use error::ExtractError;
 pub use select::{
     DataFiles, DatasetAccount, DatasetDay, MAX_CASH_OUT_DAY, RawTxn, Selection, select,

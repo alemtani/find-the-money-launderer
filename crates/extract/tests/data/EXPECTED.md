@@ -101,6 +101,23 @@ As the spike works them out (`spike/aml_data.py`, `usd_rates`): for each currenc
 - Row 20 gives CHF a rate (0.92 per USD), but no visible row or hidden hop uses CHF, so CHF isn't in the selection's rates.
 - Rows 2, 6, 9 don't touch a client: rates come from the whole file.
 
+## Disguise
+
+The disguise covers the 14 visible rows and the 3 hidden hops: rows 0, 1, 3, 4, 7, 8, 10, 11, 13, 14, 15, 17, 18, 19, 21, 23 and 24 each get a transaction ID.
+
+Transaction IDs are handed out in the dataset's time order, (day, minute, row), so sorted by ID the rows run:
+
+| Day | 1 | | | 2 | | | 3 | | 4 | | | 5 | | | | 6 | 12 |
+|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|
+| Row | 1 | 3 | 4 | 0 | 7 | 8 | 10 | 11 | 13 | 14 | 15 | 19 | 17 | 18 | 21 | 23 | 24 |
+| Minute | 555 | 690 | 720 | 480 | 630 | 840 | 540 | 660 | 510 | 600 | 960 | 540 | 870 | 870 | 1439 | 540 | 720 |
+
+Rows 17 and 18 tie at minute 870; the earlier row comes first.
+
+**Accounts** (14), from the visible rows and the hops: the seven client accounts at bank 10 (`10000000A`, `10000000B`, `1000000B2`, `10000000C`, `10000000D`, `10000000E`, `10000000F`), the non-client `100000010` at bank 10 (row 23, a hop), `100000020` and `100000021` at 220, `100000030` and `100000031` at 3301, `100000040` at 7 and `100000099` at 99. D's `1000000D2` at bank 220 is in no selected row, so it gets none.
+
+**Banks** (5): 10, 220, 3301, 7 and 99, as in "Banks" above.
+
 ## Other configs
 
 Each is `config.toml` with one change:
