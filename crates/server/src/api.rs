@@ -86,4 +86,6 @@ pub enum ErrorCode {
     FeedbackNotFailed,
     /// `409`: no feedback retries left.
     RetryLimit,
+    /// `500`: something went wrong on the server. The message gives no details.
+    Internal,
 }

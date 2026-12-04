@@ -1,0 +1,120 @@
+//! Startup and the router.
+
+use std::sync::Arc;
+
+use axum::Router;
+use axum::routing::{get, post};
+use scenario::ScenarioId;
+use thiserror::Error;
+use tokio::net::TcpListener;
+use tower_http::compression::CompressionLayer;
+
+use crate::cases::list_cases;
+use crate::config::Config;
+use crate::db::{self, Db, DbError};
+use crate::deps::Deps;
+use crate::error::ApiErrorResponse;
+use crate::players::create_player;
+use crate::store::{ScenarioStore, StoreError};
+
+#[derive(Clone)]
+pub struct AppState {
+    pub db: Db,
+    pub scenarios: Arc<ScenarioStore>,
+    pub deps: Deps,
+    pub dev_mode: bool,
+}
+
+#[derive(Debug, Error)]
+pub enum StartupError {
+    #[error(transparent)]
+    Store(#[from] StoreError),
+    #[error(transparent)]
+    Db(#[from] DbError),
+    #[error("scenario {id} version {version} changed since it was first deployed")]
+    ChangedVersion { id: ScenarioId, version: u32 },
+    #[error("a game is pinned to scenario {id} version {version}, which isn't deployed")]
+    MissingVersion { id: ScenarioId, version: u32 },
+}
+
+/// Load the scenarios, open and migrate the database, record every scenario version, check
+/// that every game's version is deployed, and build the router.
+pub fn startup(config: &Config, deps: Deps) -> Result<Router, StartupError> {
+    let scenarios = ScenarioStore::load_dir(&config.scenarios_dir)?;
+    let db = Db::open(&config.database_path)?;
+    record_versions(&db, &scenarios, deps.clock.now_ms())?;
+    check_pinned_versions(&db, &scenarios)?;
+    Ok(router(AppState {
+        db,
+        scenarios: Arc::new(scenarios),
+        deps,
+        dev_mode: config.dev_mode,
+    }))
+}
+
+/// Record each loaded version the first time it's seen. A version already recorded must have
+/// the same content hash: a frozen version is never edited in place (DESIGN.md §6.6).
+fn record_versions(db: &Db, store: &ScenarioStore, now: i64) -> Result<(), StartupError> {
+    db.call_now(|conn| {
+        let tx = conn.transaction()?;
+        for loaded in store.all() {
+            let (id, version) = (loaded.id(), loaded.version());
+            match db::recorded_hash(&tx, id, version)? {
+                None => db::record_version(&tx, id, version, &loaded.content_hash, now)?,
+                Some(hash) if hash == loaded.content_hash => {}
+                Some(_) => return Err(StartupError::changed(id, version)),
+            }
+        }
+        Ok(tx.commit()?)
+    })
+}
+
+/// Every version a game is pinned to must be loaded, so a game never fails mid-play for want
+/// of its scenario (DESIGN.md §6.9).
+fn check_pinned_versions(db: &Db, store: &ScenarioStore) -> Result<(), StartupError> {
+    let pinned = db.call_now(|conn| db::pinned_versions(conn))?;
+    match pinned
+        .into_iter()
+        .find(|(id, v)| store.get(id, *v).is_none())
+    {
+        Some((id, version)) => Err(StartupError::MissingVersion { id, version }),
+        None => Ok(()),
+    }
+}
+
+impl From<rusqlite::Error> for StartupError {
+    fn from(error: rusqlite::Error) -> Self {
+        StartupError::Db(error.into())
+    }
+}
+
+impl StartupError {
+    fn changed(id: &ScenarioId, version: u32) -> Self {
+        StartupError::ChangedVersion {
+            id: id.clone(),
+            version,
+        }
+    }
+}
+
+/// The API's routes, under `/api/v1`, with compressed responses (gzip or brotli, as the client
+/// asks).
+pub fn router(state: AppState) -> Router {
+    Router::new()
+        .route("/api/v1/players", post(create_player))
+        .route("/api/v1/scenarios", get(list_cases))
+        .fallback(async || ApiErrorResponse::not_found())
+        .layer(CompressionLayer::new())
+        .with_state(state)
+}
+
+/// Serve `app` on `listener` until `shutdown` completes, then finish the requests in flight.
+pub async fn serve(
+    listener: TcpListener,
+    app: Router,
+    shutdown: impl Future<Output = ()> + Send + 'static,
+) -> std::io::Result<()> {
+    axum::serve(listener, app)
+        .with_graceful_shutdown(shutdown)
+        .await
+}

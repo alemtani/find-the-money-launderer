@@ -1,4 +1,21 @@
-//! The axum JSON API (DESIGN.md §6.2–6.4). M0 holds only the wire types; the server itself,
-//! SQLite storage and authorization are built in M1.
+//! The axum JSON API (DESIGN.md §6.2–6.4): configuration, the scenario store, SQLite storage,
+//! players and authorization.
+//!
+//! Everything that depends only on the scenarios (loading, hashing, preparing the views'
+//! scenario parts) happens once in [`startup`]; requests only read the store.
 
 pub mod api;
+pub mod app;
+pub mod auth;
+mod cases;
+pub mod config;
+pub mod db;
+pub mod deps;
+pub mod error;
+mod players;
+pub mod store;
+
+pub use app::{AppState, StartupError, router, serve, startup};
+pub use config::{Config, ConfigError};
+pub use deps::{Clock, Deps, IdSource};
+pub use store::{ContentHash, LoadedScenario, ScenarioStore, StoreError};
