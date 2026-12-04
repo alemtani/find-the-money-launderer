@@ -8,7 +8,8 @@ use rand::seq::SliceRandom;
 use rand::{Rng, RngExt, SeedableRng};
 use scenario::{AccountId, BankId, Minute, TxnId};
 
-use crate::{DatasetAccount, RawTxn, Selection};
+use crate::banks::{BankNames, account_numbers, bank_names, countries};
+use crate::{DatasetAccount, ExtractError, RawTxn, Selection};
 
 /// Minutes between the warp's knots: 00:00, 06:00, 12:00, 18:00 and 24:00.
 const KNOT_SPACING: Minute = 360;
@@ -89,10 +90,17 @@ pub struct Disguise {
     /// Every bank of those accounts, by dataset bank ID. Assigned in random order.
     pub banks: BTreeMap<String, BankId>,
     pub warp: TimeWarp,
+    pub bank_countries: BTreeMap<String, String>,
+    pub bank_names: BTreeMap<String, String>,
+    pub account_numbers: BTreeMap<DatasetAccount, String>,
 }
 
 /// The disguise of `selection` for a scenario's seed. The same seed gives the same disguise.
-pub fn disguise(selection: &Selection, seed: u64) -> Disguise {
+pub fn disguise(
+    selection: &Selection,
+    seed: u64,
+    names: &BankNames,
+) -> Result<Disguise, ExtractError> {
     let mut rng = seeded_rng(seed);
     let warp = TimeWarp::random(&mut rng);
     let mut txns: Vec<&RawTxn> = selection
@@ -112,12 +120,21 @@ pub fn disguise(selection: &Selection, seed: u64) -> Disguise {
     account_ids.shuffle(&mut rng);
     txns.sort_by_key(|t| (t.day, t.minute, t.row));
     let txn_ids = ids(&mut rng, "txn_", txns.len());
-    Disguise {
+    let countries = countries(&selection.bank_names, &banks)?;
+    let bank_names = bank_names(&countries, &selection.bank, names, &mut rng)?;
+    let account_numbers = account_numbers(&countries, &accounts, &mut rng);
+    Ok(Disguise {
         txns: assign(txns.iter().map(|t| &t.row), txn_ids, TxnId),
         accounts: assign(accounts, account_ids, AccountId),
         banks: assign(banks, bank_ids, BankId),
         warp,
-    }
+        bank_countries: countries
+            .iter()
+            .map(|(b, c)| (b.clone(), c.name().to_string()))
+            .collect(),
+        bank_names,
+        account_numbers,
+    })
 }
 
 /// `n` distinct random IDs, in sorted order. Each pass adds at most one, so `!=` stops at `n`.

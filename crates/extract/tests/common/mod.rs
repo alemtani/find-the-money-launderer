@@ -5,7 +5,11 @@
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicU32, Ordering};
 
-use extract::{DataFiles, ExtractError, Selection, parse_config, select};
+use std::collections::BTreeMap;
+
+use extract::{
+    BankNames, DataFiles, Disguise, ExtractError, Selection, disguise, parse_config, select,
+};
 
 pub fn data_dir() -> PathBuf {
     Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/data")
@@ -53,4 +57,25 @@ pub fn replace_once(text: &str, from: &str, to: &str) -> String {
 /// Selects from the dataset in `dir` with the given config text.
 pub fn select_in(dir: &Path, config_text: &str) -> Result<Selection, ExtractError> {
     select(&DataFiles::in_dir(dir), &parse_config(config_text).unwrap())
+}
+
+/// Made-up bank-name content with one name per country (EXPECTED.md, "Bank names and account
+/// numbers").
+pub fn bank_names() -> BankNames {
+    let list = |country: &str, name: &str| (country.to_string(), vec![name.to_string()]);
+    BankNames {
+        ours: "Ashgrove Bank".into(),
+        by_country: BTreeMap::from([
+            list("United Kingdom", "Kestrel Bank"),
+            list("Germany", "Rheinwald Bank"),
+            list("Japan", "Sakuragi Bank"),
+            list("United States", "Prairie Savings"),
+            list("Crypto", "Coinvault"),
+        ]),
+    }
+}
+
+/// `disguise` with [`bank_names`], for a selection whose banks it names.
+pub fn disguised(selection: &Selection, seed: u64) -> Disguise {
+    disguise(selection, seed, &bank_names()).unwrap()
 }

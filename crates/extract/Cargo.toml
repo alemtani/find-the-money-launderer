@@ -16,6 +16,8 @@ chacha20.workspace = true
 
 [dev-dependencies]
 proptest.workspace = true
+iban_validate.workspace = true
+regex.workspace = true
 
 [lints]
 workspace = true

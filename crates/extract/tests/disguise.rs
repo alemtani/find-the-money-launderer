@@ -5,8 +5,8 @@ mod common;
 
 use std::collections::{BTreeMap, BTreeSet};
 
-use common::{config_text, data_dir, select_in};
-use extract::{DatasetAccount, Disguise, RawTxn, Selection, TimeWarp, disguise, seeded_rng};
+use common::{config_text, data_dir, disguised, select_in};
+use extract::{DatasetAccount, Disguise, RawTxn, Selection, TimeWarp, seeded_rng};
 use proptest::prelude::*;
 use scenario::{Currency, PaymentFormat};
 
@@ -106,7 +106,7 @@ fn a_knot_moved_more_than_90_minutes_is_refused() {
 
 #[test]
 fn every_selected_transaction_and_hidden_hop_gets_an_id() {
-    let d = disguise(&selection(), 42);
+    let d = disguised(&selection(), 42);
     let rows: Vec<u64> = d.txns.keys().copied().collect();
     let expected = [0, 1, 3, 4, 7, 8, 10, 11, 13, 14, 15, 17, 18, 19, 21, 23, 24];
     assert_eq!(rows, expected);
@@ -114,7 +114,7 @@ fn every_selected_transaction_and_hidden_hop_gets_an_id() {
 
 #[test]
 fn transaction_ids_sort_in_the_datasets_time_order() {
-    let d = disguise(&selection(), 42);
+    let d = disguised(&selection(), 42);
     let by_id: BTreeMap<_, _> = d.txns.iter().map(|(row, id)| (id.clone(), *row)).collect();
     let rows: Vec<u64> = by_id.into_values().collect();
     let expected = [1, 3, 4, 0, 7, 8, 10, 11, 13, 14, 15, 19, 17, 18, 21, 23, 24];
@@ -123,7 +123,7 @@ fn transaction_ids_sort_in_the_datasets_time_order() {
 
 #[test]
 fn every_account_in_a_transaction_or_hop_gets_an_id() {
-    let d = disguise(&selection(), 42);
+    let d = disguised(&selection(), 42);
     let expected: BTreeSet<DatasetAccount> = [
         acct("10", "10000000A"),
         acct("10", "10000000B"),
@@ -155,19 +155,19 @@ fn a_client_account_with_no_transaction_still_gets_an_id() {
         .get_mut(&scenario::ClientId::new("F"))
         .unwrap()
         .push(idle.clone());
-    assert!(disguise(&s, 42).accounts.contains_key(&idle));
+    assert!(disguised(&s, 42).accounts.contains_key(&idle));
 }
 
 #[test]
 fn every_bank_gets_an_id() {
-    let d = disguise(&selection(), 42);
+    let d = disguised(&selection(), 42);
     let banks: Vec<&str> = d.banks.keys().map(String::as_str).collect();
     assert_eq!(banks, ["10", "220", "3301", "7", "99"]);
 }
 
 #[test]
 fn ids_are_opaque_tokens() {
-    let d = disguise(&selection(), 42);
+    let d = disguised(&selection(), 42);
     assert!(d.txns.values().all(|id| is_opaque(id.as_str(), "txn_")));
     assert!(d.accounts.values().all(|id| is_opaque(id.as_str(), "acc_")));
     assert!(d.banks.values().all(|id| is_opaque(id.as_str(), "bk_")));
@@ -250,7 +250,7 @@ proptest! {
 
     #[test]
     fn the_id_maps_are_one_to_one_and_cover_the_selection(s in selections(), seed: u64) {
-        let d = disguise(&s, seed);
+        let d = disguised(&s, seed);
         prop_assert!(one_to_one(&d.txns) && one_to_one(&d.accounts) && one_to_one(&d.banks));
         let rows: BTreeSet<u64> = all_txns(&s).map(|t| t.row).collect();
         prop_assert_eq!(d.txns.keys().copied().collect::<BTreeSet<_>>(), rows);
@@ -267,7 +267,7 @@ proptest! {
     /// is still the dataset's (day, minute, row) order, even where the warp merged two minutes.
     #[test]
     fn disguised_order_is_the_datasets_order(s in selections(), seed: u64) {
-        let d = disguise(&s, seed);
+        let d = disguised(&s, seed);
         let mut dataset: Vec<&RawTxn> = all_txns(&s).collect();
         dataset.sort_by_key(|t| (t.day, t.minute, t.row));
         let mut disguised = dataset.clone();
@@ -280,21 +280,21 @@ proptest! {
     /// account order with odds 1 in 14!, so this holds for every seed unless IDs leak it.
     #[test]
     fn account_ids_carry_no_dataset_order(seed: u64) {
-        let d = disguise(&selection(), seed);
+        let d = disguised(&selection(), seed);
         let ids: Vec<_> = d.accounts.values().collect();
         prop_assert!(!ids.is_sorted(), "account IDs follow dataset account order");
     }
 
     #[test]
     fn the_same_seed_gives_the_same_disguise(s in selections(), seed: u64) {
-        prop_assert_eq!(disguise(&s, seed), disguise(&s, seed));
+        prop_assert_eq!(disguised(&s, seed), disguised(&s, seed));
     }
 
     #[test]
     fn a_different_seed_gives_a_different_disguise(a: u64, b: u64) {
         prop_assume!(a != b);
         let s = selection();
-        let (da, db): (Disguise, Disguise) = (disguise(&s, a), disguise(&s, b));
+        let (da, db): (Disguise, Disguise) = (disguised(&s, a), disguised(&s, b));
         prop_assert_ne!(&da.txns, &db.txns);
         prop_assert_ne!(&da.accounts, &db.accounts);
         prop_assert_ne!(&da.banks, &db.banks);
