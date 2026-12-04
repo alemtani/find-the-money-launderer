@@ -415,7 +415,10 @@ dependencies = [
 name = "extract"
 version = "0.1.0"
 dependencies = [
+ "chacha20",
  "csv",
+ "proptest",
+ "rand",
  "scenario",
  "serde",
  "thiserror",
