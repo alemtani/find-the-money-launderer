@@ -199,7 +199,7 @@ fn references(s: &Scenario, all_accounts: &[&Account]) -> Vec<Ref> {
     for a in all_accounts {
         let by = format!("account {}", a.id);
         refs.push(r(&by, Id::Bank(a.bank.clone())));
-        if let Holder::Client { client, .. } = &a.holder {
+        if let Holder::Client { client } = &a.holder {
             refs.push(r(&by, Id::Client(client.clone())));
         }
     }
@@ -246,20 +246,20 @@ fn references_resolve(ctx: &Ctx) -> Vec<Problem> {
 }
 
 fn client_accounts(ctx: &Ctx) -> Vec<Problem> {
-    let mut p = Vec::new();
-    let mut with_accounts = BTreeSet::new();
-    for a in &ctx.all_accounts {
-        if let Holder::Client { client } = &a.holder {
-            with_accounts.insert(client);
-        }
-    }
-    let without = ctx
-        .s
+    let with_accounts: BTreeSet<&ClientId> = ctx
+        .all_accounts
+        .iter()
+        .filter_map(|a| match &a.holder {
+            Holder::Client { client } => Some(client),
+            Holder::External { .. } => None,
+        })
+        .collect();
+    ctx.s
         .clients
         .iter()
-        .filter(|c| !with_accounts.contains(&c.id));
-    p.extend(without.map(|c| Problem::ClientWithoutAccount(c.id.clone())));
-    p
+        .filter(|c| !with_accounts.contains(&c.id))
+        .map(|c| Problem::ClientWithoutAccount(c.id.clone()))
+        .collect()
 }
 
 // ── Money movements: transactions and hidden hops ───────────────────────────────────────────
@@ -410,7 +410,7 @@ fn cash_out(ctx: &Ctx) -> Vec<Problem> {
     }
     let launderers = |account: &AccountId| {
         ctx.s.account(account).is_some_and(
-            |a| matches!(&a.holder, Holder::Client { client, .. } if client == &answer.launderer),
+            |a| matches!(&a.holder, Holder::Client { client } if client == &answer.launderer),
         )
     };
     if !(launderers(&cash_out.from) || launderers(&cash_out.to)) {
