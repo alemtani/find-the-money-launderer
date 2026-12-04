@@ -130,3 +130,29 @@ async fn sigterm_shuts_it_down_cleanly() {
     let status = server.0.wait().unwrap();
     assert_eq!(status.code(), Some(0), "{status}");
 }
+
+#[tokio::test]
+async fn a_clean_shutdown_closes_the_database() {
+    let dir = with_fixture();
+    let mut server = serving(dir.path()).await;
+    // While serving, the database is in WAL mode: SQLite keeps `-wal` and `-shm` files next to
+    // it, and deletes them only when the last connection closes cleanly.
+    assert!(dir.path().join("db.sqlite-wal").exists());
+    let pid = server.0.id().to_string();
+    assert!(
+        Command::new("kill")
+            .args(["-TERM", &pid])
+            .status()
+            .unwrap()
+            .success()
+    );
+    server.0.wait().unwrap();
+    assert!(!dir.path().join("db.sqlite-wal").exists());
+    assert!(!dir.path().join("db.sqlite-shm").exists());
+    // The player created while serving was written back into the database file.
+    let players: i64 = rusqlite::Connection::open(dir.path().join("db.sqlite"))
+        .unwrap()
+        .query_row("SELECT count(*) FROM players", [], |r| r.get(0))
+        .unwrap();
+    assert_eq!(players, 1);
+}

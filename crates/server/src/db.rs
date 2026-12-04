@@ -27,6 +27,9 @@ pub enum DbError {
     Task(String),
 }
 
+/// The server's one connection. It's closed when the last clone is dropped: after a graceful
+/// shutdown, when `serve` returns and the router holding the app state goes with it. SQLite then
+/// checkpoints the write-ahead log into the database file and removes the `-wal` and `-shm` files.
 #[derive(Clone)]
 pub struct Db(Arc<Mutex<Connection>>);
 
