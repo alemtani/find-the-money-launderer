@@ -11,44 +11,11 @@ use thiserror::Error;
 use crate::auth::PlayerId;
 use crate::store::ContentHash;
 
-/// The schema, one migration per entry, applied in order. `PRAGMA user_version` counts the
-/// ones applied. Never edit an entry once it has shipped; add a new one.
-const MIGRATIONS: &[&str] = &[
-    // 1: players, scenario versions, games and their actions.
-    "CREATE TABLE players (
-        id            TEXT PRIMARY KEY,
-        token_hash    BLOB NOT NULL UNIQUE,
-        created_at    INTEGER NOT NULL,
-        last_seen_at  INTEGER NOT NULL
-    ) STRICT;
-    CREATE TABLE scenario_versions (
-        scenario_id   TEXT NOT NULL,
-        version       INTEGER NOT NULL,
-        content_hash  BLOB NOT NULL,
-        loaded_at     INTEGER NOT NULL,
-        PRIMARY KEY (scenario_id, version)
-    ) STRICT;
-    CREATE TABLE games (
-        id                TEXT PRIMARY KEY,
-        player_id         TEXT NOT NULL REFERENCES players(id) ON DELETE CASCADE,
-        scenario_id       TEXT NOT NULL,
-        scenario_version  INTEGER NOT NULL,
-        created_at        INTEGER NOT NULL,
-        last_action_at    INTEGER NOT NULL,
-        UNIQUE (player_id, scenario_id),
-        FOREIGN KEY (scenario_id, scenario_version) REFERENCES scenario_versions
-    ) STRICT;
-    CREATE TABLE actions (
-        game_id          TEXT NOT NULL REFERENCES games(id) ON DELETE CASCADE,
-        seq              INTEGER NOT NULL,
-        idempotency_key  TEXT NOT NULL,
-        action           TEXT NOT NULL,
-        response         TEXT NOT NULL,
-        created_at       INTEGER NOT NULL,
-        PRIMARY KEY (game_id, seq),
-        UNIQUE (game_id, idempotency_key)
-    ) STRICT;",
-];
+/// The schema's migrations, one file each in `crates/server/migrations/`, applied in order.
+/// `PRAGMA user_version` counts the ones applied. They're compiled into the binary, so a
+/// deployed server never depends on finding files at run time. Never edit one once it has
+/// shipped; add the next numbered file and list it here.
+const MIGRATIONS: &[&str] = &[include_str!("../migrations/0001_init.sql")];
 
 #[derive(Debug, Error)]
 pub enum DbError {
