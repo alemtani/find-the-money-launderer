@@ -233,7 +233,7 @@ fn japanese_accounts_share_their_bank_and_branch() {
 #[test]
 fn an_american_account_has_a_routing_and_account_number() {
     let d = disguised(&selection(), 42);
-    assert_shape(numbers_at(&d, "7")[0], r"ABA \d{9} \d{10}");
+    assert_shape(numbers_at(&d, "7")[0], r"ABA 0\d{8} \d{10}");
 }
 
 #[test]
@@ -499,6 +499,19 @@ proptest! {
             disguise(&s, seed, &names).unwrap().bank_names,
             disguise(&other, seed, &names).unwrap().bank_names
         );
+    }
+
+    /// Scenario lint refuses any word of nine hex digits starting "80", the dataset's account
+    /// ID style (DESIGN.md §5.3), so no generated number may contain one.
+    #[test]
+    fn no_number_looks_like_a_dataset_account_id(seed: u64) {
+        let d = disguise(&one_bank_per_country(), seed, &every_country_names()).unwrap();
+        for number in d.account_numbers.values() {
+            let dataset_like = number.split(|c: char| !c.is_ascii_alphanumeric()).any(|w| {
+                w.len() == 9 && w.starts_with("80") && w.chars().all(|c| c.is_ascii_hexdigit())
+            });
+            prop_assert!(!dataset_like, "{number:?}");
+        }
     }
 
     #[test]

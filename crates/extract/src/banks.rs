@@ -60,8 +60,10 @@ macro_rules! domestic {
     };
 }
 
-/// Banks named any other way ("First Bank of Miami", "Oasis Thrift") are American.
-const UNITED_STATES: Country = domestic!("", "United States", "ABA ######### ", "##########");
+/// Banks named any other way ("First Bank of Miami", "Oasis Thrift") are American. Routing
+/// numbers start with 0 (real ones start 00 to 12): nine digits starting "80" would read as a
+/// dataset account ID to scenario lint.
+const UNITED_STATES: Country = domestic!("", "United States", "ABA 0######## ", "##########");
 
 /// Every "*Country* Bank #N" country in HI-Small. IBAN layouts (bank part, then account part)
 /// follow the IBAN registry; "Crytpo" is the dataset's spelling.
