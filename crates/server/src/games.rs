@@ -6,7 +6,7 @@ use std::sync::Arc;
 
 use axum::Json;
 use axum::extract::{Path, State};
-use axum::http::header::{ETAG, LOCATION};
+use axum::http::header::{ETAG, IF_NONE_MATCH, LOCATION};
 use axum::http::{HeaderMap, HeaderValue, StatusCode};
 use axum::response::{IntoResponse, Response};
 use game::view::GameView;
@@ -115,7 +115,8 @@ pub async fn start_game(
 }
 
 /// Read a game: its view with its `ETag`, or `304` with no body if `If-None-Match` names the
-/// game's version, without building the view.
+/// game's version. That check reads only the stored version: the game isn't loaded, replayed
+/// or built into a view.
 pub async fn get_game(
     State(state): State<AppState>,
     player: Player,
@@ -123,13 +124,38 @@ pub async fn get_game(
     headers: HeaderMap,
 ) -> Result<Response, ApiErrorResponse> {
     let store = Arc::clone(&state.scenarios);
-    let loaded = state
+    let read = state
         .db
-        .try_call(move |conn| load_game(conn, &store, &player.id, &id))
+        .try_call(move |conn| read_game(conn, &store, &player.id, &id, &headers))
         .await?;
-    let version = loaded.game.version();
-    if none_match(&headers, version) {
-        return Ok((StatusCode::NOT_MODIFIED, [(ETAG, etag(version))]).into_response());
+    Ok(match read {
+        Read::NotModified(version) => {
+            (StatusCode::NOT_MODIFIED, [(ETAG, etag(version))]).into_response()
+        }
+        Read::Changed(loaded) => view_response(StatusCode::OK, &loaded.view()),
+    })
+}
+
+enum Read {
+    NotModified(u32),
+    Changed(Box<LoadedGame>),
+}
+
+/// With `If-None-Match`, first compare the stored version (the last action's sequence number);
+/// load and replay the game only if it doesn't match.
+fn read_game(
+    conn: &Connection,
+    store: &ScenarioStore,
+    player: &PlayerId,
+    id: &GameId,
+    headers: &HeaderMap,
+) -> Result<Read, ApiErrorResponse> {
+    if headers.contains_key(IF_NONE_MATCH) {
+        let version =
+            db::game_version(conn, player, id)?.ok_or_else(ApiErrorResponse::not_found)?;
+        if none_match(headers, version) {
+            return Ok(Read::NotModified(version));
+        }
     }
-    Ok(view_response(StatusCode::OK, &loaded.view()))
+    Ok(Read::Changed(Box::new(load_game(conn, store, player, id)?)))
 }

@@ -210,6 +210,22 @@ pub fn find_game(
     .transpose()
 }
 
+/// The version of `player`'s game `id`: the sequence number of its last action, 0 with none.
+/// Someone else's game is `None`, like a missing one. Reads only the primary keys.
+pub fn game_version(
+    conn: &Connection,
+    player: &PlayerId,
+    id: &GameId,
+) -> rusqlite::Result<Option<u32>> {
+    conn.query_row(
+        "SELECT (SELECT COALESCE(MAX(seq), 0) FROM actions WHERE game_id = games.id)
+         FROM games WHERE id = ?1 AND player_id = ?2",
+        params![id.0, player.0],
+        |r| r.get(0),
+    )
+    .optional()
+}
+
 /// A game to store: new, with no actions.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct NewGame {

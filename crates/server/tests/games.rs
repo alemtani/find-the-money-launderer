@@ -403,3 +403,46 @@ async fn a_database_failure_while_reading_a_game_is_a_server_error() {
         json!({ "code": "internal", "message": "internal error", "game_id": null, "current_view": null })
     );
 }
+
+/// A matching `If-None-Match` is answered from the stored version alone: the game isn't loaded
+/// or replayed. The probe is a stored game that doesn't replay (a hand edit), which is a `500`
+/// whenever it's replayed: two actions, so version 2.
+#[tokio::test]
+async fn a_matching_if_none_match_is_answered_without_replaying_the_game() {
+    let s = TestServer::start().await;
+    let token = s.new_player().await;
+    let actions = [r#"{"type":"give_up"}"#, r#"{"type":"give_up"}"#];
+    s.seed_game(&SeedGame::on_fixture("g-1", &seq_uuid(1), &actions));
+    let read = |tag: &'static str| {
+        s.get_as(&game_path("g-1"), &token)
+            .header("if-none-match", tag)
+            .send()
+    };
+    let unchanged = read("\"v2\"").await.unwrap();
+    assert_eq!(unchanged.status(), 304);
+    assert_eq!(header(&unchanged, "etag").as_deref(), Some("\"v2\""));
+    // A tag that doesn't match falls through to the full read, which replays.
+    assert_eq!(read("\"v1\"").await.unwrap().status(), 500);
+}
+
+/// The cheap `If-None-Match` check still checks ownership: `*` matches any version, but not a
+/// game that isn't yours.
+#[tokio::test]
+async fn if_none_match_on_someone_elses_game_is_404() {
+    let s = TestServer::start().await;
+    let owner = s.new_player().await;
+    let other = s.new_player().await;
+    start(&s, &owner).await; // the game is UUID 3: players are UUIDs 1 and 2
+    for id in [seq_uuid(3), seq_uuid(99)] {
+        for tag in ["*", "\"v0\""] {
+            let response = s
+                .get_as(&game_path(&id), &other)
+                .header("if-none-match", tag)
+                .send()
+                .await
+                .unwrap();
+            assert_eq!(response.status(), 404, "{id} {tag}");
+            assert_eq!(response.json::<Value>().await.unwrap(), not_found());
+        }
+    }
+}
