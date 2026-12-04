@@ -33,49 +33,46 @@ pub(crate) struct Country {
     account: &'static str,
 }
 
-const fn iban(
-    prefix: &'static str,
-    code: &'static str,
-    bank: &'static str,
-    account: &'static str,
-) -> Country {
-    Country {
-        prefix,
-        name: prefix,
-        iban: Some(code),
-        bank: Some(bank),
-        account,
-    }
+/// A country whose numbers are IBANs: bank part, then account part, as the IBAN registry
+/// lays out its BBAN.
+macro_rules! iban {
+    ($prefix:literal, $code:literal, $bank:literal, $account:literal) => {
+        Country {
+            prefix: $prefix,
+            name: $prefix,
+            iban: Some($code),
+            bank: Some($bank),
+            account: $account,
+        }
+    };
 }
 
-const fn domestic(
-    prefix: &'static str,
-    name: &'static str,
-    bank: &'static str,
-    account: &'static str,
-) -> Country {
-    Country {
-        prefix,
-        name,
-        iban: None,
-        bank: Some(bank),
-        account,
-    }
+/// A country with its own domestic style: bank part, then account part.
+macro_rules! domestic {
+    ($prefix:literal, $name:literal, $bank:literal, $account:literal) => {
+        Country {
+            prefix: $prefix,
+            name: $name,
+            iban: None,
+            bank: Some($bank),
+            account: $account,
+        }
+    };
 }
 
 /// Banks named any other way ("First Bank of Miami", "Oasis Thrift") are American.
-const UNITED_STATES: Country = domestic("", "United States", "ABA ######### ", "##########");
+const UNITED_STATES: Country = domestic!("", "United States", "ABA ######### ", "##########");
 
 /// Every "*Country* Bank #N" country in HI-Small. IBAN layouts (bank part, then account part)
 /// follow the IBAN registry; "Crytpo" is the dataset's spelling.
 const COUNTRIES: [Country; 33] = [
-    domestic("Australia", "Australia", "BSB ###-### ", "########"),
-    iban("Austria", "AT", "#####", "###########"),
-    iban("Belgium", "BE", "###", "#########"),
-    domestic("Brazil", "Brazil", "Ag. #### ", "C/C #####-#"),
-    domestic("Canada", "Canada", "#####-### ", "#######"),
-    domestic("China", "China", "62####", "#############"),
-    iban("Croatia", "HR", "#######", "##########"),
+    domestic!("Australia", "Australia", "BSB ###-### ", "########"),
+    iban!("Austria", "AT", "#####", "###########"),
+    iban!("Belgium", "BE", "###", "#########"),
+    domestic!("Brazil", "Brazil", "Ag. #### ", "C/C #####-#"),
+    domestic!("Canada", "Canada", "#####-### ", "#######"),
+    domestic!("China", "China", "62####", "#############"),
+    iban!("Croatia", "HR", "#######", "##########"),
     Country {
         prefix: "Crytpo",
         name: "Crypto",
@@ -83,32 +80,35 @@ const COUNTRIES: [Country; 33] = [
         bank: None,
         account: "bc1q**************************************",
     },
-    iban("Cyprus", "CY", "########", "################"),
-    iban("Estonia", "EE", "##", "##############"),
-    iban("Finland", "FI", "###", "###########"),
-    iban("France", "FR", "##########", "#############"),
-    iban("Germany", "DE", "########", "##########"),
-    iban("Greece", "GR", "#######", "################"),
-    domestic("India", "India", "IFSC @@@@0###### ", "A/C ###########"),
-    iban("Ireland", "IE", "@@@@######", "########"),
-    iban("Israel", "IL", "######", "#############"),
-    iban("Italy", "IT", "@##########", "############"),
-    domestic("Japan", "Japan", "####-### ", "#######"),
-    iban("Latvia", "LV", "@@@@", "#############"),
-    iban("Lithuania", "LT", "#####", "###########"),
-    iban("Luxembourg", "LU", "###", "#############"),
-    iban("Malta", "MT", "@@@@#####", "##################"),
-    domestic("Mexico", "Mexico", "### ### ", "########### #"),
-    iban("Netherlands", "NL", "@@@@", "##########"),
-    iban("Portugal", "PT", "########", "#############"),
-    domestic("Russia", "Russia", "BIK 04####### ", "####################"),
-    iban("Saudi Arabia", "SA", "##", "##################"),
-    iban("Slovakia", "SK", "####", "################"),
-    iban("Slovenia", "SI", "#####", "##########"),
-    iban("Spain", "ES", "########", "############"),
-    iban("Switzerland", "CH", "#####", "############"),
-    domestic("UK", "United Kingdom", "##-##-## ", "########"),
+    iban!("Cyprus", "CY", "########", "################"),
+    iban!("Estonia", "EE", "##", "##############"),
+    iban!("Finland", "FI", "###", "###########"),
+    iban!("France", "FR", "##########", "#############"),
+    iban!("Germany", "DE", "########", "##########"),
+    iban!("Greece", "GR", "#######", "################"),
+    domestic!("India", "India", "IFSC @@@@0###### ", "A/C ###########"),
+    iban!("Ireland", "IE", "@@@@######", "########"),
+    iban!("Israel", "IL", "######", "#############"),
+    iban!("Italy", "IT", "@##########", "############"),
+    domestic!("Japan", "Japan", "####-### ", "#######"),
+    iban!("Latvia", "LV", "@@@@", "#############"),
+    iban!("Lithuania", "LT", "#####", "###########"),
+    iban!("Luxembourg", "LU", "###", "#############"),
+    iban!("Malta", "MT", "@@@@#####", "##################"),
+    domestic!("Mexico", "Mexico", "### ### ", "########### #"),
+    iban!("Netherlands", "NL", "@@@@", "##########"),
+    iban!("Portugal", "PT", "########", "#############"),
+    domestic!("Russia", "Russia", "BIK 04####### ", "####################"),
+    iban!("Saudi Arabia", "SA", "##", "##################"),
+    iban!("Slovakia", "SK", "####", "################"),
+    iban!("Slovenia", "SI", "#####", "##########"),
+    iban!("Spain", "ES", "########", "############"),
+    iban!("Switzerland", "CH", "#####", "############"),
+    domestic!("UK", "United Kingdom", "##-##-## ", "########"),
 ];
+
+/// Draws [`fresh`] makes before it gives up.
+const MAX_DRAWS: usize = 1000;
 
 const BECH32: &[u8; 32] = b"qpzry9x8gf2tvdw0s3jn54khce6mua7l";
 
@@ -210,14 +210,13 @@ pub(crate) fn account_numbers(
         .collect()
 }
 
-/// The first value `draw` gives that isn't in `used`, added to it.
-fn fresh(used: &mut BTreeSet<String>, mut draw: impl FnMut() -> String) -> String {
-    loop {
-        let value = draw();
-        if used.insert(value.clone()) {
-            return value;
-        }
-    }
+/// The first value `draw` gives that isn't in `used`, added to it. Every template has room for
+/// far more values than a scenario has banks or accounts, so running out means a broken one.
+fn fresh(used: &mut BTreeSet<String>, draw: impl FnMut() -> String) -> String {
+    std::iter::repeat_with(draw)
+        .take(MAX_DRAWS)
+        .find(|value| used.insert(value.clone()))
+        .expect("a template with room for every bank and account")
 }
 
 fn expand(template: &str, rng: &mut impl Rng) -> String {
@@ -248,10 +247,6 @@ fn number(c: &Country, bank_part: &str, rng: &mut impl Rng) -> String {
 fn mod97(text: &str) -> u32 {
     text.chars().fold(0, |r, c| {
         let v = c.to_digit(36).expect("an IBAN is letters and digits");
-        if v < 10 {
-            (r * 10 + v) % 97
-        } else {
-            (r * 100 + v) % 97
-        }
+        (r * if v < 10 { 10 } else { 100 } + v) % 97
     })
 }
