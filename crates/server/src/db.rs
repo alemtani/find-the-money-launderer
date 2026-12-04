@@ -4,7 +4,7 @@
 use std::path::Path;
 use std::sync::{Arc, Mutex, PoisonError};
 
-use rusqlite::{Connection, OptionalExtension, params};
+use rusqlite::{Connection, OptionalExtension, named_params, params};
 use scenario::ScenarioId;
 use thiserror::Error;
 
@@ -156,74 +156,101 @@ pub fn pinned_versions(conn: &Connection) -> rusqlite::Result<Vec<(ScenarioId, u
         .collect()
 }
 
-/// A stored game with its actions, as stored (API JSON), in order.
+/// A game that belongs to the player who asked. Only the queries below that filter by player
+/// make one (its fields are private), and every query on one game takes one, so no per-game
+/// query can skip the ownership check (DESIGN.md §6.3).
 #[derive(Debug, Clone, PartialEq, Eq)]
-pub struct StoredGame {
-    pub id: String,
-    pub scenario_id: ScenarioId,
-    pub version: u32,
-    pub actions: Vec<String>,
+pub struct OwnedGame {
+    id: GameId,
+    scenario_id: ScenarioId,
+    scenario_version: u32,
 }
 
-const GAME_COLUMNS: &str = "SELECT id, scenario_id, scenario_version FROM games";
+impl OwnedGame {
+    pub fn id(&self) -> &GameId {
+        &self.id
+    }
 
-/// A [`GAME_COLUMNS`] row, before its actions are read.
-fn game_row(r: &rusqlite::Row<'_>) -> rusqlite::Result<StoredGame> {
-    Ok(StoredGame {
-        id: r.get(0)?,
+    pub fn scenario_id(&self) -> &ScenarioId {
+        &self.scenario_id
+    }
+
+    /// The scenario version the game is pinned to.
+    pub fn scenario_version(&self) -> u32 {
+        self.scenario_version
+    }
+}
+
+/// The one ownership filter: the games of player `:player`.
+const OWNED: &str = "SELECT id, scenario_id, scenario_version FROM games WHERE player_id = :player";
+
+fn owned_row(r: &rusqlite::Row<'_>) -> rusqlite::Result<OwnedGame> {
+    Ok(OwnedGame {
+        id: GameId(r.get(0)?),
         scenario_id: ScenarioId(r.get(1)?),
-        version: r.get(2)?,
-        actions: Vec::new(),
+        scenario_version: r.get(2)?,
     })
 }
 
-/// Read `game`'s actions, in order.
-fn with_actions(conn: &Connection, mut game: StoredGame) -> rusqlite::Result<StoredGame> {
-    game.actions = conn
-        .prepare_cached("SELECT action FROM actions WHERE game_id = ?1 ORDER BY seq")?
-        .query_map([&game.id], |r| r.get(0))?
-        .collect::<rusqlite::Result<_>>()?;
-    Ok(game)
-}
-
-/// Every game of `player`, with its actions.
-pub fn player_games(conn: &Connection, player: &PlayerId) -> rusqlite::Result<Vec<StoredGame>> {
-    conn.prepare(&format!("{GAME_COLUMNS} WHERE player_id = ?1"))?
-        .query_map([&player.0], game_row)?
-        .map(|game| with_actions(conn, game?))
+/// Every game of `player`.
+pub fn owned_games(conn: &Connection, player: &PlayerId) -> rusqlite::Result<Vec<OwnedGame>> {
+    conn.prepare(OWNED)?
+        .query_map(named_params! { ":player": player.0 }, owned_row)?
         .collect()
 }
 
-/// `player`'s game `id`, with its actions. Someone else's game is `None`, like a missing one.
-pub fn find_game(
+/// `player`'s game `id`. Someone else's game is `None`, like a missing one.
+pub fn owned_game(
     conn: &Connection,
     player: &PlayerId,
     id: &GameId,
-) -> rusqlite::Result<Option<StoredGame>> {
+) -> rusqlite::Result<Option<OwnedGame>> {
     conn.query_row(
-        &format!("{GAME_COLUMNS} WHERE id = ?1 AND player_id = ?2"),
-        params![id.0, player.0],
-        game_row,
-    )
-    .optional()?
-    .map(|game| with_actions(conn, game))
-    .transpose()
-}
-
-/// The version of `player`'s game `id`: the sequence number of its last action, 0 with none.
-/// Someone else's game is `None`, like a missing one. Reads only the primary keys.
-pub fn game_version(
-    conn: &Connection,
-    player: &PlayerId,
-    id: &GameId,
-) -> rusqlite::Result<Option<u32>> {
-    conn.query_row(
-        "SELECT (SELECT COALESCE(MAX(seq), 0) FROM actions WHERE game_id = games.id)
-         FROM games WHERE id = ?1 AND player_id = ?2",
-        params![id.0, player.0],
-        |r| r.get(0),
+        &format!("{OWNED} AND id = :id"),
+        named_params! { ":player": player.0, ":id": id.0 },
+        owned_row,
     )
     .optional()
+}
+
+/// `player`'s game on `scenario`, if they have one.
+fn owned_game_on(
+    conn: &Connection,
+    player: &PlayerId,
+    scenario: &ScenarioId,
+) -> rusqlite::Result<Option<OwnedGame>> {
+    conn.query_row(
+        &format!("{OWNED} AND scenario_id = :scenario"),
+        named_params! { ":player": player.0, ":scenario": scenario.as_str() },
+        owned_row,
+    )
+    .optional()
+}
+
+/// The game's version: the sequence number of its last action, 0 with none. Reads only the
+/// primary key.
+pub fn version(conn: &Connection, game: &OwnedGame) -> rusqlite::Result<u32> {
+    conn.query_row(
+        "SELECT COALESCE(MAX(seq), 0) FROM actions WHERE game_id = ?1",
+        [&game.id.0],
+        |r| r.get(0),
+    )
+}
+
+/// A game with its actions, as stored (API JSON), in order.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct StoredGame {
+    pub game: OwnedGame,
+    pub actions: Vec<String>,
+}
+
+/// Read `game`'s actions.
+pub fn with_actions(conn: &Connection, game: OwnedGame) -> rusqlite::Result<StoredGame> {
+    let actions = conn
+        .prepare_cached("SELECT action FROM actions WHERE game_id = ?1 ORDER BY seq")?
+        .query_map([&game.id.0], |r| r.get(0))?
+        .collect::<rusqlite::Result<_>>()?;
+    Ok(StoredGame { game, actions })
 }
 
 /// A game to store: new, with no actions.
@@ -259,11 +286,10 @@ pub fn insert_game(conn: &mut Connection, game: &NewGame) -> rusqlite::Result<In
         .optional()?;
     let inserted = match created {
         Some(()) => Inserted::Created,
-        None => Inserted::Exists(tx.query_row(
-            "SELECT id FROM games WHERE player_id = ?1 AND scenario_id = ?2",
-            params![game.player.0, game.scenario_id.as_str()],
-            |r| r.get(0).map(GameId),
-        )?),
+        // The insert conflicted on (player, scenario), so that game exists.
+        None => owned_game_on(&tx, &game.player, &game.scenario_id)?
+            .map(|existing| Inserted::Exists(existing.id))
+            .ok_or(rusqlite::Error::QueryReturnedNoRows)?,
     };
     tx.commit()?;
     Ok(inserted)

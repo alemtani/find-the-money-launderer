@@ -3,7 +3,7 @@
 
 use axum::Json;
 use axum::extract::State;
-use game::{Game, GameId};
+use game::Game;
 
 use crate::api::{CaseList, CaseListItem, CaseStatus};
 use crate::app::AppState;
@@ -19,7 +19,12 @@ pub async fn list_cases(
 ) -> Result<Json<CaseList>, ApiErrorResponse> {
     let games = state
         .db
-        .call(move |conn| db::player_games(conn, &player.id))
+        .call(move |conn| {
+            db::owned_games(conn, &player.id)?
+                .into_iter()
+                .map(|game| db::with_actions(conn, game))
+                .collect::<rusqlite::Result<Vec<_>>>()
+        })
         .await?;
     let cases = state
         .scenarios
@@ -35,14 +40,14 @@ fn case_item(
     games: &[StoredGame],
 ) -> Result<CaseListItem, ApiErrorResponse> {
     let header = loaded.prepared.header();
-    let game = games.iter().find(|g| &g.scenario_id == loaded.id());
+    let game = games.iter().find(|g| g.game.scenario_id() == loaded.id());
     Ok(CaseListItem {
         scenario_id: header.scenario_id.clone(),
         title: header.title.clone(),
         bank_name: header.bank_name.clone(),
         country: header.country.clone(),
         status: game.map_or(Ok(CaseStatus::NotStarted), |g| status(store, g))?,
-        game_id: game.map(|g| GameId::new(&g.id)),
+        game_id: game.map(|g| g.game.id().clone()),
     })
 }
 

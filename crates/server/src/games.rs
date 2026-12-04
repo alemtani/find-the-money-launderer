@@ -17,14 +17,14 @@ use scenario::ScenarioId;
 use crate::api::StartGameResponse;
 use crate::app::AppState;
 use crate::auth::{Player, PlayerId};
-use crate::db::{self, Inserted, NewGame, StoredGame};
+use crate::db::{self, Inserted, NewGame, OwnedGame, StoredGame};
 use crate::error::ApiErrorResponse;
 use crate::etag::{etag, none_match};
 use crate::store::ScenarioStore;
 
 /// A stored game, replayed on the scenario version it's pinned to.
 pub(crate) struct LoadedGame {
-    pub id: GameId,
+    pub owned: OwnedGame,
     pub prepared: Arc<Prepared>,
     pub game: Game,
 }
@@ -34,13 +34,15 @@ impl LoadedGame {
     /// action was legal when stored, so a failure means the database was changed by hand: it's
     /// logged and answered with `500`.
     pub fn replay(store: &ScenarioStore, stored: &StoredGame) -> Result<Self, ApiErrorResponse> {
+        let owned = &stored.game;
         let corrupt = |what: String| {
-            eprintln!("game {}: {what}", stored.id);
+            eprintln!("game {}: {what}", owned.id().0);
             ApiErrorResponse::internal()
         };
+        let version = owned.scenario_version();
         let loaded = store
-            .get(&stored.scenario_id, stored.version)
-            .ok_or_else(|| corrupt(format!("version {} isn't loaded", stored.version)))?;
+            .get(owned.scenario_id(), version)
+            .ok_or_else(|| corrupt(format!("version {version} isn't loaded")))?;
         let actions = stored
             .actions
             .iter()
@@ -50,27 +52,34 @@ impl LoadedGame {
         let game = replay(loaded.prepared.scenario(), &actions)
             .map_err(|rejected| corrupt(format!("doesn't replay: {rejected:?}")))?;
         Ok(LoadedGame {
-            id: GameId::new(&stored.id),
+            owned: owned.clone(),
             prepared: Arc::clone(&loaded.prepared),
             game,
         })
     }
 
+    /// Read `owned`'s actions and replay them.
+    pub fn load(
+        conn: &Connection,
+        store: &ScenarioStore,
+        owned: OwnedGame,
+    ) -> Result<Self, ApiErrorResponse> {
+        Self::replay(store, &db::with_actions(conn, owned)?)
+    }
+
     pub fn view(&self) -> GameView {
-        build_view(&self.prepared, &self.id, &self.game)
+        build_view(&self.prepared, self.owned.id(), &self.game)
     }
 }
 
-/// `player`'s game `id`, replayed. Someone else's game is `404`, the same as a missing one
-/// (DESIGN.md §6.3). Takes a connection so an action can load inside its transaction.
-pub(crate) fn load_game(
+/// `player`'s game `id`. Someone else's game is `404`, the same as a missing one
+/// (DESIGN.md §6.3). Takes a connection so an action can check inside its transaction.
+pub(crate) fn owned_or_404(
     conn: &Connection,
-    store: &ScenarioStore,
     player: &PlayerId,
     id: &GameId,
-) -> Result<LoadedGame, ApiErrorResponse> {
-    let stored = db::find_game(conn, player, id)?.ok_or_else(ApiErrorResponse::not_found)?;
-    LoadedGame::replay(store, &stored)
+) -> Result<OwnedGame, ApiErrorResponse> {
+    db::owned_game(conn, player, id)?.ok_or_else(ApiErrorResponse::not_found)
 }
 
 /// A view response: `status`, the view as JSON, and its `ETag`.
@@ -150,12 +159,14 @@ fn read_game(
     id: &GameId,
     headers: &HeaderMap,
 ) -> Result<Read, ApiErrorResponse> {
+    let owned = owned_or_404(conn, player, id)?;
     if headers.contains_key(IF_NONE_MATCH) {
-        let version =
-            db::game_version(conn, player, id)?.ok_or_else(ApiErrorResponse::not_found)?;
+        let version = db::version(conn, &owned)?;
         if none_match(headers, version) {
             return Ok(Read::NotModified(version));
         }
     }
-    Ok(Read::Changed(Box::new(load_game(conn, store, player, id)?)))
+    Ok(Read::Changed(Box::new(LoadedGame::load(
+        conn, store, owned,
+    )?)))
 }
