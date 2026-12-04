@@ -24,12 +24,10 @@ use crate::store::ScenarioStore;
 
 /// One player intent, made by the app and reused on every retry of it.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub(crate) struct IdempotencyKey(Uuid);
+struct IdempotencyKey(Uuid);
 
 /// `Idempotency-Key`: `None` if missing, `400` unless it's a UUID.
-pub(crate) fn idempotency_key(
-    headers: &HeaderMap,
-) -> Result<Option<IdempotencyKey>, ApiErrorResponse> {
+fn idempotency_key(headers: &HeaderMap) -> Result<Option<IdempotencyKey>, ApiErrorResponse> {
     let Some(value) = headers.get("idempotency-key") else {
         return Ok(None);
     };
@@ -43,7 +41,7 @@ pub(crate) fn idempotency_key(
 
 impl IdempotencyKey {
     /// Lowercase and hyphenated, so the same UUID in another case is the same key.
-    pub(crate) fn stored(&self) -> String {
+    fn stored(&self) -> String {
         self.0.hyphenated().to_string()
     }
 }
@@ -90,7 +88,8 @@ pub async fn post_action(
     Ok(stored_response(stored))
 }
 
-/// The ownership check, then DESIGN.md §6.4's three steps.
+/// The ownership check, then DESIGN.md §6.4's three steps: a seen key gets its stored response,
+/// a stale `If-Match` gets `412` with the current view, and anything else is applied and stored.
 fn act(
     conn: &Connection,
     store: &ScenarioStore,
@@ -109,8 +108,18 @@ fn act(
     if !pre.if_match.matches(loaded.game.version()) {
         return Err(ApiErrorResponse::version_mismatch(loaded.view()));
     }
-    let scenario = loaded.prepared.scenario();
-    let game = apply(&loaded.game, action.clone(), scenario)
+    apply_and_store(conn, &loaded, action, &key, now)
+}
+
+/// Apply `action`, or `422` if the rules refuse it, and store it with its key and the response.
+fn apply_and_store(
+    conn: &Connection,
+    loaded: &LoadedGame,
+    action: Action,
+    key: &str,
+    now: i64,
+) -> Result<StoredResponse, ApiErrorResponse> {
+    let game = apply(&loaded.game, action.clone(), loaded.prepared.scenario())
         .map_err(|rejected| ApiErrorResponse::illegal_action(&rejected))?;
     let view = build_view(&loaded.prepared, loaded.owned.id(), &game);
     let response = StoredResponse {
@@ -118,7 +127,7 @@ fn act(
         body: serde_json::to_string(&view).expect("a view serializes"),
     };
     let new = NewAction {
-        key: &key,
+        key,
         action: &serde_json::to_string(&action).expect("an action serializes"),
         response: &response,
         now,
@@ -138,8 +147,6 @@ fn stored_response(stored: StoredResponse) -> Response {
 
 #[cfg(test)]
 mod tests {
-    use axum::http::HeaderValue;
-
     use super::*;
 
     fn key(value: &str) -> Result<Option<IdempotencyKey>, ApiErrorResponse> {

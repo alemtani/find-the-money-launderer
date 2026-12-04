@@ -5,7 +5,7 @@
 
 mod common;
 
-use common::{START_MS, TestServer, seq_uuid};
+use common::{START_MS, TestServer, header, seq_uuid, txns_through};
 use reqwest::Response;
 use serde_json::{Value, json};
 
@@ -61,13 +61,6 @@ async fn get_game(s: &TestServer, token: &str, id: &str) -> Value {
     response.json().await.unwrap()
 }
 
-fn header(response: &Response, name: &str) -> Option<String> {
-    response
-        .headers()
-        .get(name)
-        .map(|v| v.to_str().unwrap().to_owned())
-}
-
 /// Status, `ETag` and body text.
 async fn parts(response: Response) -> (u16, Option<String>, String) {
     let status = response.status().as_u16();
@@ -95,11 +88,6 @@ fn precondition_required() -> Value {
         "precondition_required",
         "an action needs If-Match and Idempotency-Key headers",
     )
-}
-
-/// `t01` to `t<n>`.
-fn txns_through(n: usize) -> Vec<String> {
-    (1..=n).map(|i| format!("t{i:02}")).collect()
 }
 
 fn txn_ids(view: &Value) -> Vec<String> {

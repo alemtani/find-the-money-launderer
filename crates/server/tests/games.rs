@@ -4,7 +4,9 @@
 
 mod common;
 
-use common::{FIXTURE, Options, START_MS, SeedGame, TestServer, fixture_with, seq_uuid};
+use common::{
+    FIXTURE, Options, START_MS, SeedGame, TestServer, fixture_with, header, seq_uuid, txns_through,
+};
 use reqwest::Response;
 use serde_json::{Value, json};
 
@@ -22,13 +24,6 @@ async fn get_game(s: &TestServer, token: &str, id: &str) -> Response {
     s.get_as(&game_path(id), token).send().await.unwrap()
 }
 
-fn header(response: &Response, name: &str) -> Option<String> {
-    response
-        .headers()
-        .get(name)
-        .map(|v| v.to_str().unwrap().to_owned())
-}
-
 fn ids(items: &Value, key: &str) -> Vec<String> {
     items
         .as_array()
@@ -36,11 +31,6 @@ fn ids(items: &Value, key: &str) -> Vec<String> {
         .iter()
         .map(|item| item[key].as_str().unwrap().to_owned())
         .collect()
-}
-
-/// `t01` to `t<n>`.
-fn txns_through(n: usize) -> Vec<String> {
-    (1..=n).map(|i| format!("t{i:02}")).collect()
 }
 
 fn not_found() -> Value {
