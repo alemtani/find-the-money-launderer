@@ -2,5 +2,5 @@
   "_comment": "Line coverage floors per crate, in percent. CI fails below a floor. Floors only ever go up (DECISIONS.md, Verification). crates/game must stay at or above 90.",
   "scenario": 100,
   "game": 90,
-  "server": 95
+  "server": 98
 }
