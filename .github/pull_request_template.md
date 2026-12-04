@@ -1,3 +1,7 @@
+## Review guide
+
+<!-- The few decisions or risky spots worth reading, with file and line, and what can be skipped (helpers, test plumbing, refactors). Size: lines of non-test code / lines of diff in all, excluding generated files and test data (budget about 400 / 800, DECISIONS.md, Verification); if over, why it couldn't be split. -->
+
 ## What and why
 
 <!-- One or two sentences. Link the PRD / DESIGN.md / DECISIONS.md sections this implements. -->
