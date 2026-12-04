@@ -389,3 +389,17 @@ async fn a_stored_game_that_no_longer_replays_is_a_server_error() {
         json!({ "code": "internal", "message": "internal error", "game_id": null, "current_view": null })
     );
 }
+
+#[tokio::test]
+async fn a_database_failure_while_reading_a_game_is_a_server_error() {
+    let s = TestServer::start().await;
+    let token = s.new_player().await;
+    start(&s, &token).await;
+    s.db().execute("DROP TABLE actions", []).unwrap();
+    let response = get_game(&s, &token, &seq_uuid(2)).await;
+    assert_eq!(response.status(), 500);
+    assert_eq!(
+        response.json::<Value>().await.unwrap(),
+        json!({ "code": "internal", "message": "internal error", "game_id": null, "current_view": null })
+    );
+}
