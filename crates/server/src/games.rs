@@ -170,3 +170,21 @@ fn read_game(
         conn, store, owned,
     )?)))
 }
+
+/// The dev reset (DESIGN.md §6.4): discard the player's game and its actions. Routed only in
+/// dev mode. Someone else's game is `404`, the same as a missing one, and stays.
+pub async fn delete_game(
+    State(state): State<AppState>,
+    player: Player,
+    Path(id): Path<GameId>,
+) -> Result<StatusCode, ApiErrorResponse> {
+    let deleted = state
+        .db
+        .call(move |conn| db::delete_owned_game(conn, &player.id, &id))
+        .await?;
+    if deleted {
+        Ok(StatusCode::NO_CONTENT)
+    } else {
+        Err(ApiErrorResponse::not_found())
+    }
+}

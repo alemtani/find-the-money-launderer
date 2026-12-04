@@ -213,6 +213,20 @@ pub fn owned_game(
     .optional()
 }
 
+/// Delete `player`'s game `id` with its actions (`ON DELETE CASCADE`). `false` if the player
+/// has no such game: someone else's game is left alone, like a missing one.
+pub fn delete_owned_game(
+    conn: &Connection,
+    player: &PlayerId,
+    id: &GameId,
+) -> rusqlite::Result<bool> {
+    let deleted = conn.execute(
+        "DELETE FROM games WHERE id = ?1 AND player_id = ?2",
+        [&id.0, &player.0],
+    )?;
+    Ok(deleted == 1)
+}
+
 /// `player`'s game on `scenario`, if they have one.
 fn owned_game_on(
     conn: &Connection,
