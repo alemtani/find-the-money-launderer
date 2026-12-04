@@ -4,6 +4,7 @@
 //! Everything that depends only on the scenarios (loading, hashing, preparing the views'
 //! scenario parts) happens once in [`startup`]; requests only read the store.
 
+mod actions;
 pub mod api;
 pub mod app;
 pub mod auth;

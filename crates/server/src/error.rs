@@ -4,7 +4,8 @@
 use axum::Json;
 use axum::http::StatusCode;
 use axum::response::{IntoResponse, Response};
-use game::GameId;
+use game::view::GameView;
+use game::{GameId, Rejected};
 
 use crate::api::{ApiError, ErrorCode};
 use crate::db::DbError;
@@ -47,6 +48,40 @@ impl ApiErrorResponse {
         );
         error.1.game_id = Some(game_id);
         error
+    }
+
+    /// `400`: a malformed request.
+    pub fn bad_request(message: impl Into<String>) -> Self {
+        Self::new(StatusCode::BAD_REQUEST, ErrorCode::BadRequest, message)
+    }
+
+    /// `428`: an action without `If-Match` or `Idempotency-Key`.
+    pub fn precondition_required() -> Self {
+        Self::new(
+            StatusCode::PRECONDITION_REQUIRED,
+            ErrorCode::PreconditionRequired,
+            "an action needs If-Match and Idempotency-Key headers",
+        )
+    }
+
+    /// `412`: `If-Match` isn't the game's version. Carries the game as it is now.
+    pub fn version_mismatch(current_view: GameView) -> Self {
+        let mut error = Self::new(
+            StatusCode::PRECONDITION_FAILED,
+            ErrorCode::VersionMismatch,
+            "this game has moved on",
+        );
+        error.1.current_view = Some(current_view);
+        error
+    }
+
+    /// `422`: the rules refuse the action. The message says why.
+    pub fn illegal_action(rejected: &Rejected) -> Self {
+        Self::new(
+            StatusCode::UNPROCESSABLE_ENTITY,
+            ErrorCode::IllegalAction,
+            rejected.to_string(),
+        )
     }
 
     /// `500`, with no details for the client. The cause goes to the server's log.
