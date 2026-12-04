@@ -120,10 +120,10 @@ pub fn disguise(selection: &Selection, seed: u64) -> Disguise {
     }
 }
 
-/// `n` distinct random IDs, in sorted order.
+/// `n` distinct random IDs, in sorted order. Each pass adds at most one, so `!=` stops at `n`.
 fn ids(rng: &mut impl Rng, prefix: &str, n: usize) -> Vec<String> {
     let mut ids = BTreeSet::new();
-    while ids.len() < n {
+    while ids.len() != n {
         let tail =
             (0..ID_LEN).map(|_| char::from(ID_ALPHABET[rng.random_range(0..ID_ALPHABET.len())]));
         ids.insert(prefix.chars().chain(tail).collect::<String>());
