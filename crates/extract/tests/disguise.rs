@@ -215,6 +215,14 @@ fn selections() -> impl Strategy<Value = Selection> {
     })
 }
 
+/// Fails unless `w` never decreases and keeps every minute of the day on the day.
+fn keeps_order_and_day(w: &TimeWarp) -> Result<(), TestCaseError> {
+    let warped: Vec<u16> = (0..1440).map(|m| w.apply(m)).collect();
+    prop_assert!(warped.windows(2).all(|p| p[0] <= p[1]), "{w:?} decreases");
+    prop_assert!(warped.iter().all(|m| *m < 1440), "{w:?} leaves the day");
+    Ok(())
+}
+
 fn one_to_one<K, V: Ord>(map: &BTreeMap<K, V>) -> bool {
     map.values().collect::<BTreeSet<_>>().len() == map.len()
 }
@@ -222,10 +230,7 @@ fn one_to_one<K, V: Ord>(map: &BTreeMap<K, V>) -> bool {
 proptest! {
     #[test]
     fn the_warp_never_reorders_and_keeps_every_minute_on_its_day(seed: u64) {
-        let w = TimeWarp::random(&mut seeded_rng(seed));
-        let warped: Vec<u16> = (0..1440).map(|m| w.apply(m)).collect();
-        prop_assert!(warped.windows(2).all(|p| p[0] <= p[1]), "{w:?} decreases");
-        prop_assert!(warped.iter().all(|m| *m < 1440), "{w:?} leaves the day");
+        keeps_order_and_day(&TimeWarp::random(&mut seeded_rng(seed)))?;
     }
 
     #[test]
@@ -240,10 +245,7 @@ proptest! {
     fn any_allowed_shifts_give_a_warp_that_keeps_order_and_day(
         shifts in [-90i16..=90, -90i16..=90, -90i16..=90],
     ) {
-        let w = warp(shifts);
-        let warped: Vec<u16> = (0..1440).map(|m| w.apply(m)).collect();
-        prop_assert!(warped.windows(2).all(|p| p[0] <= p[1]));
-        prop_assert!(warped.iter().all(|m| *m < 1440));
+        keeps_order_and_day(&warp(shifts))?;
     }
 
     #[test]

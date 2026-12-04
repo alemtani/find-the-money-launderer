@@ -1,9 +1,11 @@
 //! Scenario extraction from the AMLworld HI-Small dataset (DESIGN.md §5.3, §6.9).
 //!
-//! This crate reads the dataset and a scenario's private `config.toml`, and selects what the
-//! scenario is built from. Everything it returns still carries dataset keys (bank IDs, account
-//! IDs, transaction rows, labels): disguise (A3) and the content join and file output (A4) come
-//! after it, and only they decide what reaches a scenario file.
+//! This crate reads the dataset and a scenario's private `config.toml`, selects what the
+//! scenario is built from ([`select`]), and draws its disguise from the config's seed
+//! ([`disguise`]): opaque IDs keyed by the selection's dataset keys, and the time-of-day warp.
+//! A [`Selection`] still carries dataset keys (bank IDs, account IDs, transaction rows, labels);
+//! the content join and file output (A4) come after, and only they decide what reaches a
+//! scenario file.
 
 mod config;
 mod disguise;

@@ -106,8 +106,10 @@ pub fn disguise(selection: &Selection, seed: u64) -> Disguise {
         .chain(selection.client_accounts.values().flatten())
         .collect();
     let banks: BTreeSet<&String> = accounts.iter().map(|a| &a.bank).collect();
-    let bank_ids = shuffled(ids(&mut rng, "bk_", banks.len()), &mut rng);
-    let account_ids = shuffled(ids(&mut rng, "acc_", accounts.len()), &mut rng);
+    let mut bank_ids = ids(&mut rng, "bk_", banks.len());
+    bank_ids.shuffle(&mut rng);
+    let mut account_ids = ids(&mut rng, "acc_", accounts.len());
+    account_ids.shuffle(&mut rng);
     txns.sort_by_key(|t| (t.day, t.minute, t.row));
     let txn_ids = ids(&mut rng, "txn_", txns.len());
     Disguise {
@@ -122,15 +124,11 @@ pub fn disguise(selection: &Selection, seed: u64) -> Disguise {
 fn ids(rng: &mut impl Rng, prefix: &str, n: usize) -> Vec<String> {
     let mut ids = BTreeSet::new();
     while ids.len() < n {
-        let tail = (0..ID_LEN).map(|_| char::from(ID_ALPHABET[rng.random_range(0..32)]));
+        let tail =
+            (0..ID_LEN).map(|_| char::from(ID_ALPHABET[rng.random_range(0..ID_ALPHABET.len())]));
         ids.insert(prefix.chars().chain(tail).collect::<String>());
     }
     ids.into_iter().collect()
-}
-
-fn shuffled(mut ids: Vec<String>, rng: &mut impl Rng) -> Vec<String> {
-    ids.shuffle(rng);
-    ids
 }
 
 /// Pairs each key with the ID at its position.
