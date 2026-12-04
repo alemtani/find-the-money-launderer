@@ -205,6 +205,9 @@ These are defaults assumed where the PRD was silent or ambiguous, plus rulings m
 - **Ruled.** SQLite through `rusqlite`, one connection behind a mutex, called with `spawn_blocking`. Writes are tiny and DESIGN.md §6.4's single transaction stays simple.
   - **Alternative, not chosen:** `sqlx`. Pros: natively async, compile-time checked queries. Cons: those checks need a database or offline query data at build time, extra CI work this scale doesn't need.
 - **Ruled.** M1's debrief endpoint returns a `DebriefStub` (outcome, last day, verdict line, launderer, SARs): what track C's hardcoded debrief shows. M2 replaces it with `DebriefView`, which needs the flow graph and feedback, so filling it in M1 would mean placeholder values that look real.
+- **Ruled.** The `DebriefStub` has no feedback status. Always sending `not_needed` would be a placeholder that looks real, and the real status needs the `debriefs` table (migration 2, M2), so it comes with `DebriefView`. The debrief carries no `ETag`: DESIGN.md §6.4 gives it none, and M2's feedback polling decides what one would mean.
+- **Ruled.** Without dev mode, `DELETE /api/v1/games/{id}` is `404 not_found`, like an unknown route: a method a path doesn't have gets the router's `404` (axum's method-not-allowed fallback), not `405`. DESIGN.md §6.4 says the route exists only in dev mode, and a `405` with `Allow` would show a production server's routes.
+  - **Alternative, not chosen:** axum's default `405 Method Not Allowed` with an `Allow` header and no body. Pros: accurate HTTP, no extra router setting. Cons: the only error that isn't an `ApiError` body, and it answers differently for paths that exist.
 - **Open.** The host for deployment (M1 track D).
 
 
