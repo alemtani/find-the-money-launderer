@@ -247,47 +247,49 @@ fn a_crypto_account_is_a_wallet_address() {
 
 // ---- Account numbers in every country -------------------------------------------------------
 
+/// Every "*Country* Bank #N" prefix in HI-Small and the country it stands for.
+const DATASET_COUNTRIES: [(&str, &str); 33] = [
+    ("Australia", "Australia"),
+    ("Austria", "Austria"),
+    ("Belgium", "Belgium"),
+    ("Brazil", "Brazil"),
+    ("Canada", "Canada"),
+    ("China", "China"),
+    ("Croatia", "Croatia"),
+    ("Crytpo", "Crypto"),
+    ("Cyprus", "Cyprus"),
+    ("Estonia", "Estonia"),
+    ("Finland", "Finland"),
+    ("France", "France"),
+    ("Germany", "Germany"),
+    ("Greece", "Greece"),
+    ("India", "India"),
+    ("Ireland", "Ireland"),
+    ("Israel", "Israel"),
+    ("Italy", "Italy"),
+    ("Japan", "Japan"),
+    ("Latvia", "Latvia"),
+    ("Lithuania", "Lithuania"),
+    ("Luxembourg", "Luxembourg"),
+    ("Malta", "Malta"),
+    ("Mexico", "Mexico"),
+    ("Netherlands", "Netherlands"),
+    ("Portugal", "Portugal"),
+    ("Russia", "Russia"),
+    ("Saudi Arabia", "Saudi Arabia"),
+    ("Slovakia", "Slovakia"),
+    ("Slovenia", "Slovenia"),
+    ("Spain", "Spain"),
+    ("Switzerland", "Switzerland"),
+    ("UK", "United Kingdom"),
+];
+
 /// The synthetic selection with one extra account per dataset country, each at its own bank,
 /// all paying one of C's accounts.
 fn one_bank_per_country() -> Selection {
     let mut s = selection();
     let c = acct("10", "10000000C");
-    let prefixes = [
-        "Australia",
-        "Austria",
-        "Belgium",
-        "Brazil",
-        "Canada",
-        "China",
-        "Croatia",
-        "Crytpo",
-        "Cyprus",
-        "Estonia",
-        "Finland",
-        "France",
-        "Germany",
-        "Greece",
-        "India",
-        "Ireland",
-        "Israel",
-        "Italy",
-        "Japan",
-        "Latvia",
-        "Lithuania",
-        "Luxembourg",
-        "Malta",
-        "Mexico",
-        "Netherlands",
-        "Portugal",
-        "Russia",
-        "Saudi Arabia",
-        "Slovakia",
-        "Slovenia",
-        "Spain",
-        "Switzerland",
-        "UK",
-    ];
-    for (i, prefix) in prefixes.iter().enumerate() {
+    for (i, (prefix, _)) in DATASET_COUNTRIES.iter().enumerate() {
         let bank = format!("{}", 500 + i);
         s.bank_names
             .insert(bank.clone(), format!("{prefix} Bank #{bank}"));
@@ -297,45 +299,12 @@ fn one_bank_per_country() -> Selection {
     s
 }
 
+/// Two spare names for every dataset country.
 fn every_country_names() -> BankNames {
     names_with(|n| {
-        for c in [
-            "Australia",
-            "Austria",
-            "Belgium",
-            "Brazil",
-            "Canada",
-            "China",
-            "Croatia",
-            "Crypto",
-            "Cyprus",
-            "Estonia",
-            "Finland",
-            "France",
-            "Germany",
-            "Greece",
-            "India",
-            "Ireland",
-            "Israel",
-            "Italy",
-            "Japan",
-            "Latvia",
-            "Lithuania",
-            "Luxembourg",
-            "Malta",
-            "Mexico",
-            "Netherlands",
-            "Portugal",
-            "Russia",
-            "Saudi Arabia",
-            "Slovakia",
-            "Slovenia",
-            "Spain",
-            "Switzerland",
-            "United Kingdom",
-        ] {
-            let list = n.by_country.entry(c.into()).or_default();
-            list.extend((0..2).map(|k| format!("{c} Test Bank {k}")));
+        for (_, country) in DATASET_COUNTRIES {
+            let list = n.by_country.entry(country.into()).or_default();
+            list.extend((0..2).map(|k| format!("{country} Test Bank {k}")));
         }
     })
 }

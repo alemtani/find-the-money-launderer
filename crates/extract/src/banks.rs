@@ -27,10 +27,9 @@ pub(crate) struct Country {
     name: &'static str,
     /// An IBAN's country code; `None` for a domestic style.
     iban: Option<&'static str>,
-    /// The part every account at one bank shares (sort code, bank code), if the style has one.
+    /// The part every account at one bank shares (sort code, bank code), if the style has one;
+    /// a domestic one ends with what separates it from the account part.
     bank: Option<&'static str>,
-    /// Between the bank part and the account part, in a domestic style.
-    sep: &'static str,
     account: &'static str,
 }
 
@@ -45,7 +44,6 @@ const fn iban(
         name: prefix,
         iban: Some(code),
         bank: Some(bank),
-        sep: "",
         account,
     }
 }
@@ -61,37 +59,28 @@ const fn domestic(
         name,
         iban: None,
         bank: Some(bank),
-        sep: " ",
         account,
     }
 }
 
 /// Banks named any other way ("First Bank of Miami", "Oasis Thrift") are American.
-const UNITED_STATES: Country = domestic("", "United States", "ABA #########", "##########");
+const UNITED_STATES: Country = domestic("", "United States", "ABA ######### ", "##########");
 
 /// Every "*Country* Bank #N" country in HI-Small. IBAN layouts (bank part, then account part)
 /// follow the IBAN registry; "Crytpo" is the dataset's spelling.
 const COUNTRIES: [Country; 33] = [
-    domestic("Australia", "Australia", "BSB ###-###", "########"),
+    domestic("Australia", "Australia", "BSB ###-### ", "########"),
     iban("Austria", "AT", "#####", "###########"),
     iban("Belgium", "BE", "###", "#########"),
-    domestic("Brazil", "Brazil", "Ag. ####", "C/C #####-#"),
-    domestic("Canada", "Canada", "#####-###", "#######"),
-    Country {
-        prefix: "China",
-        name: "China",
-        iban: None,
-        bank: Some("62####"),
-        sep: "",
-        account: "#############",
-    },
+    domestic("Brazil", "Brazil", "Ag. #### ", "C/C #####-#"),
+    domestic("Canada", "Canada", "#####-### ", "#######"),
+    domestic("China", "China", "62####", "#############"),
     iban("Croatia", "HR", "#######", "##########"),
     Country {
         prefix: "Crytpo",
         name: "Crypto",
         iban: None,
         bank: None,
-        sep: "",
         account: "bc1q**************************************",
     },
     iban("Cyprus", "CY", "########", "################"),
@@ -100,25 +89,25 @@ const COUNTRIES: [Country; 33] = [
     iban("France", "FR", "##########", "#############"),
     iban("Germany", "DE", "########", "##########"),
     iban("Greece", "GR", "#######", "################"),
-    domestic("India", "India", "IFSC @@@@0######", "A/C ###########"),
+    domestic("India", "India", "IFSC @@@@0###### ", "A/C ###########"),
     iban("Ireland", "IE", "@@@@######", "########"),
     iban("Israel", "IL", "######", "#############"),
     iban("Italy", "IT", "@##########", "############"),
-    domestic("Japan", "Japan", "####-###", "#######"),
+    domestic("Japan", "Japan", "####-### ", "#######"),
     iban("Latvia", "LV", "@@@@", "#############"),
     iban("Lithuania", "LT", "#####", "###########"),
     iban("Luxembourg", "LU", "###", "#############"),
     iban("Malta", "MT", "@@@@#####", "##################"),
-    domestic("Mexico", "Mexico", "### ###", "########### #"),
+    domestic("Mexico", "Mexico", "### ### ", "########### #"),
     iban("Netherlands", "NL", "@@@@", "##########"),
     iban("Portugal", "PT", "########", "#############"),
-    domestic("Russia", "Russia", "BIK 04#######", "####################"),
+    domestic("Russia", "Russia", "BIK 04####### ", "####################"),
     iban("Saudi Arabia", "SA", "##", "##################"),
     iban("Slovakia", "SK", "####", "################"),
     iban("Slovenia", "SI", "#####", "##########"),
     iban("Spain", "ES", "########", "############"),
     iban("Switzerland", "CH", "#####", "############"),
-    domestic("UK", "United Kingdom", "##-##-##", "########"),
+    domestic("UK", "United Kingdom", "##-##-## ", "########"),
 ];
 
 const BECH32: &[u8; 32] = b"qpzry9x8gf2tvdw0s3jn54khce6mua7l";
@@ -246,7 +235,7 @@ fn expand(template: &str, rng: &mut impl Rng) -> String {
 fn number(c: &Country, bank_part: &str, rng: &mut impl Rng) -> String {
     let account = expand(c.account, rng);
     let Some(code) = c.iban else {
-        return format!("{bank_part}{}{account}", c.sep);
+        return format!("{bank_part}{account}");
     };
     let bban = format!("{bank_part}{account}");
     let check = 98 - mod97(&format!("{bban}{code}00"));
