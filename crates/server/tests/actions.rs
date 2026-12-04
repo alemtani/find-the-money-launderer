@@ -454,3 +454,51 @@ async fn a_stored_response_survives_a_restart() {
     assert_eq!(retry, first);
     assert_eq!(action_count(&s), 1);
 }
+
+fn file_sar(client: &str, reason: Option<&str>) -> Value {
+    json!({ "type": "file_sar", "client": client, "reason": reason })
+}
+
+fn give_up() -> Value {
+    json!({ "type": "give_up" })
+}
+
+/// The `n`th key of a [`play`]: `0000000n-aaaa-4aaa-8aaa-aaaaaaaaaaaa`.
+fn key(n: u32) -> String {
+    format!("{n:08}-aaaa-4aaa-8aaa-aaaaaaaaaaaa")
+}
+
+/// Apply `steps` in order from version 0, step *n* with [`key`]`(n)` and `If-Match: "v<n-1>"`.
+/// Every step but the last must be `200`; the last one's response is returned.
+async fn play(s: &TestServer, token: &str, id: &str, steps: &[Value]) -> Response {
+    let (last, before) = steps.split_last().unwrap();
+    for (n, step) in (1..).zip(before) {
+        let tag = format!("\"v{}\"", n - 1);
+        let response = act(s, token, id, &tag, &key(n), step).await;
+        assert_eq!(response.status(), 200, "step {n}: {step}");
+    }
+    let n = u32::try_from(steps.len()).unwrap();
+    act(s, token, id, &format!("\"v{}\"", n - 1), &key(n), last).await
+}
+
+#[tokio::test]
+async fn a_sar_reason_is_at_most_500_characters() {
+    let s = TestServer::start().await;
+    let (token, id) = player_with_game(&s).await;
+    assert_eq!(play(&s, &token, &id, &[end_day()]).await.status(), 200);
+    // Characters, not bytes: "é" is two bytes in UTF-8.
+    for too_long in ["é".repeat(501), "a".repeat(501)] {
+        let response = act(&s, &token, &id, "\"v1\"", K2, &file_sar("C", Some(&too_long))).await;
+        assert_eq!(response.status(), 400);
+        assert_eq!(
+            response.json::<Value>().await.unwrap(),
+            error("bad_request", "a SAR reason is at most 500 characters")
+        );
+    }
+    assert_eq!(action_count(&s), 1);
+    let longest = "é".repeat(500);
+    let response = act(&s, &token, &id, "\"v1\"", K2, &file_sar("C", Some(&longest))).await;
+    assert_eq!(response.status(), 200);
+    let view: Value = response.json().await.unwrap();
+    assert_eq!(view["sars"][0]["reason"], json!(longest));
+}
