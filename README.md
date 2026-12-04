@@ -4,7 +4,7 @@ Six clients. One of them is laundering money. Catch them before the money disapp
 
 Find the Money Launderer is a browser game of AML investigation. Day by day you review real-looking transactions with only the view a real bank has, then decide who to report. You get two Suspicious Activity Reports. Each case builds your eye for genuine red flags and for the patterns that only look suspicious. Cases come from realistic synthetic bank data with known ground truth. After every game, a debrief shows the whole scheme, including the hops your bank never saw.
 
-**Status:** Phase 1 (single player) in progress, step 4 of 5: implementation, starting with scenario 28 end to end. The design is agreed (`docs/DESIGN.md`); the implementation plan is in `docs/DECISIONS.md`. Milestone M0 (the contract: scenario format, fixture, API types) is done; M1 (core flow end to end on the fixture) is in progress: the game core (`crates/game`) is done and the server is next; scenario lint now checks content (six clients, decoys, no blank text, no dataset IDs). Scenario drafts are in the private admin repository; tech spike findings in `spike/FINDINGS.md`.
+**Status:** Phase 1 (single player) in progress, step 4 of 5: implementation, starting with scenario 28 end to end. The design is agreed (`docs/DESIGN.md`); the implementation plan is in `docs/DECISIONS.md`. Milestone M0 (the contract: scenario format, fixture, API types) is done; M1 (core flow end to end on the fixture) is in progress: the game core (`crates/game`) is done, and the server (`crates/server`) has its skeleton: players, the case list and storage; games and actions are next. Scenario lint now checks content (six clients, decoys, no blank text, no dataset IDs). Scenario drafts are in the private admin repository; tech spike findings in `spike/FINDINGS.md`.
 
 ## Setup
 
@@ -38,6 +38,15 @@ uv run jupyter lab
 cargo test --workspace
 ```
 
+The API server runs on the fixture with:
+
+```bash
+mkdir -p /tmp/ftml/scenarios/fixture && cp fixtures/scenarios/fixture/v1.json /tmp/ftml/scenarios/fixture/
+SCENARIOS_DIR=/tmp/ftml/scenarios DATABASE_PATH=/tmp/ftml/db.sqlite cargo run -p server
+```
+
+`PORT` (default 8080) and `DEV_MODE=1` (dev-only routes) are optional.
+
 ## Layout
 
 ```
@@ -45,8 +54,8 @@ docs/PRD.md        full product design (source of truth)
 docs/DECISIONS.md  defaults and rulings that refine the PRD
 docs/DESIGN.md     single-player design (agreed)
 crates/scenario    scenario file format: types, loading, validation
-crates/game        game state machine and player view (view types so far)
-crates/server      axum JSON API (API types so far)
+crates/game        game state machine, visibility and the player view
+crates/server      axum JSON API, SQLite storage, players
 fixtures/          hand-written fixture scenario for tests and CI
 web/               browser app (generated API types so far)
 spike/             throwaway Python analysis and notebooks (not part of the product)
