@@ -15,7 +15,7 @@ fn stub_with(content: &str) -> String {
 const FULL: &str = r#"# Still without text: merge into content.toml and fill in each "".
 
 [counterparties.10]  # UK Bank #10
-# row 23, day 6 09:00: 3301/100000031 → 10/100000010, 580.00 USD, Ach (hidden hop)
+# row 23, day 4 09:00: 3301/100000031 → 10/100000010, 580.00 USD, Ach (hidden hop)
 100000010 = ""
 
 [counterparties.220]  # Germany Bank #220
@@ -34,18 +34,16 @@ const FULL: &str = r#"# Still without text: merge into content.toml and fill in 
 # row 14, day 4 10:00: 3301/100000030 → C, 800.00 GBP, Ach
 100000030 = ""
 # row 19, day 5 09:00: C → 3301/100000031, 600.00 USD, Ach
-# row 23, day 6 09:00: 3301/100000031 → 10/100000010, 580.00 USD, Ach (hidden hop)
+# row 23, day 4 09:00: 3301/100000031 → 10/100000010, 580.00 USD, Ach (hidden hop)
 100000031 = ""
 
 [counterparties.7]  # Savings Bank of Nowhere
 # row 7, day 2 10:30: 7/100000040 → 220/100000020, 900.00 USD, Ach (hidden hop)
 # row 17, day 5 14:30: C → 7/100000040, 700.00 USD, Ach
-# row 24, day 12 12:00: 7/100000040 → 99/100000099, 690.00 USD, Ach (hidden hop)
 100000040 = ""
 
 [counterparties.99]  # Crytpo Bank #99
 # row 8, day 2 14:00: 99/100000099 → C, 3000.00 USD, Cash
-# row 24, day 12 12:00: 7/100000040 → 99/100000099, 690.00 USD, Ach (hidden hop)
 100000099 = ""
 
 [references]

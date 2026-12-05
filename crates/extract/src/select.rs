@@ -13,8 +13,8 @@ use crate::{Config, ExtractError};
 /// transactions are laundering (DECISIONS.md, Time).
 pub const MAX_CASH_OUT_DAY: Day = 10;
 
-/// A day counted from the dataset's first day, which is day 1. Hidden hops can fall after the
-/// game window, so this isn't capped like a scenario [`Day`].
+/// A day counted from the dataset's first day, which is day 1. Rows read from the dataset can
+/// fall after the game window, so this isn't capped like a scenario [`Day`].
 pub type DatasetDay = u32;
 
 /// The three HI-Small files.
@@ -83,13 +83,24 @@ pub struct Selection {
     /// The row of the launderer's last transaction in the pattern: the latest on day *k*, the
     /// later row on a tie.
     pub cash_out_row: u64,
-    /// The pattern's transactions with no client's account on either side, in row order.
+    /// The pattern's transactions on days 1 to *k* with no client's account on either side, in
+    /// row order. Hops after *k* are left out: the debrief's graph ends at the cash-out.
     pub hidden_hops: Vec<RawTxn>,
     /// The accounts file's name for every bank in `transactions` and `hidden_hops`.
     pub bank_names: BTreeMap<String, String>,
     /// USD per unit of every currency in `transactions` and `hidden_hops`, from the dataset's
     /// own cross-currency rows as in the spike.
     pub usd_rates: BTreeMap<Currency, f64>,
+}
+
+impl Selection {
+    /// The client of each client account at the scenario's bank.
+    pub(crate) fn clients_by_account(&self) -> BTreeMap<&DatasetAccount, &ClientId> {
+        let accounts = self.client_accounts.iter();
+        accounts
+            .flat_map(|(client, accounts)| accounts.iter().map(move |a| (a, client)))
+            .collect()
+    }
 }
 
 /// Reads the dataset and selects what the scenario for `config` is built from.
@@ -107,18 +118,15 @@ pub fn select(files: &DataFiles, config: &Config) -> Result<Selection, ExtractEr
     let first = scan.first.expect("a pattern row was read");
     let raw = |(row, r): &(u64, Row)| RawTxn::new(*row, r, &first);
     // Every pattern row with a client is the launderer's: `launderer` checked there is one.
-    let (hidden_hops, launderers): (Vec<RawTxn>, Vec<RawTxn>) = scan
+    let (mut hidden_hops, launderers): (Vec<RawTxn>, Vec<RawTxn>) = scan
         .pattern_rows
         .iter()
         .map(raw)
         .partition(|t| cast.clients_on(&t.from, &t.to).next().is_none());
     let (cash_out_day, cash_out_row) = cash_out(&launderers)?;
-    let transactions: Vec<RawTxn> = scan
-        .client_rows
-        .iter()
-        .map(raw)
-        .filter(|t| t.day <= DatasetDay::from(cash_out_day))
-        .collect();
+    let in_play = |t: &RawTxn| t.day <= DatasetDay::from(cash_out_day);
+    hidden_hops.retain(in_play);
+    let transactions: Vec<RawTxn> = scan.client_rows.iter().map(raw).filter(in_play).collect();
     let selected = || transactions.iter().chain(&hidden_hops);
     Ok(Selection {
         typology: pattern.typology,
