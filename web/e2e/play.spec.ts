@@ -83,3 +83,31 @@ test("resumes the game after a reload", async ({ page }, testInfo) => {
   await page.getByRole("button", { name: "Resume" }).click();
   await expect(page.getByRole("heading", { level: 2 })).toHaveText("Day 2 · Friday");
 });
+
+test("Try again resubmits the same End day after the connection drops", async ({ page }) => {
+  await startTheCase(page);
+  await page.getByRole("button", { name: "Start day 1" }).click();
+  await expect(rows(page)).toHaveCount(9);
+
+  // Every attempt fails in the network (the client's own retries included) until we let one
+  // through. Each carries the same Idempotency-Key: it's one intent.
+  const keys: string[] = [];
+  let online = false;
+  await page.route("**/api/v1/games/*/actions", (route) => {
+    keys.push(route.request().headers()["idempotency-key"] ?? "");
+    return online ? route.continue() : route.abort("internetdisconnected");
+  });
+
+  await page.getByRole("button", { name: "End day" }).click();
+  const tryAgain = page.getByRole("button", { name: "Try again" });
+  await expect(tryAgain).toBeVisible({ timeout: 10_000 });
+  await expect(page.getByRole("heading", { level: 2 })).toHaveText("Day 1 · Thursday");
+
+  online = true;
+  await tryAgain.click();
+  await expect(page.getByRole("heading", { level: 2 })).toHaveText("Day 2 · Friday");
+  await expect(rows(page)).toHaveCount(22);
+  await expect(tryAgain).toHaveCount(0);
+  expect(keys).toHaveLength(4); // three attempts, then the Try again
+  expect(new Set(keys).size).toBe(1);
+});
