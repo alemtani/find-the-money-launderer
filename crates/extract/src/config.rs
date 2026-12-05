@@ -7,6 +7,7 @@ use scenario::ClientId;
 use serde::Deserialize;
 
 use crate::ExtractError;
+use crate::read::read_text;
 
 /// The dataset picks for one scenario and its disguise seed.
 ///
@@ -39,9 +40,6 @@ pub fn parse_config(text: &str) -> Result<Config, ExtractError> {
 
 /// Reads and parses a `config.toml`.
 pub fn read_config(path: &Path) -> Result<Config, ExtractError> {
-    let text = std::fs::read_to_string(path).map_err(|source| ExtractError::Io {
-        path: path.to_path_buf(),
-        source,
-    })?;
+    let text = read_text(path)?;
     parse_config(&text)
 }

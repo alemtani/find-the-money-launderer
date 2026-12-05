@@ -92,6 +92,16 @@ pub struct Selection {
     pub usd_rates: BTreeMap<Currency, f64>,
 }
 
+impl Selection {
+    /// The client of each client account at the scenario's bank.
+    pub(crate) fn clients_by_account(&self) -> BTreeMap<&DatasetAccount, &ClientId> {
+        let accounts = self.client_accounts.iter();
+        accounts
+            .flat_map(|(client, accounts)| accounts.iter().map(move |a| (a, client)))
+            .collect()
+    }
+}
+
 /// Reads the dataset and selects what the scenario for `config` is built from.
 pub fn select(files: &DataFiles, config: &Config) -> Result<Selection, ExtractError> {
     let cast = Cast::new(config, &read_accounts(&files.accounts)?)?;

@@ -106,6 +106,14 @@ fn open(path: &Path) -> Result<File, ExtractError> {
     })
 }
 
+/// The whole text of a file.
+pub(crate) fn read_text(path: &Path) -> Result<String, ExtractError> {
+    std::fs::read_to_string(path).map_err(|source| ExtractError::Io {
+        path: path.to_path_buf(),
+        source,
+    })
+}
+
 fn bad_row(path: &Path, line: u64, reason: impl Into<String>) -> ExtractError {
     ExtractError::BadRow {
         file: path.to_path_buf(),
@@ -198,10 +206,7 @@ const END: &str = "END LAUNDERING ATTEMPT";
 
 /// Every pattern in the file, in order: pattern *n* is the *n*th `BEGIN` line, from 0.
 pub(crate) fn read_patterns(path: &Path) -> Result<Vec<Pattern>, ExtractError> {
-    let text = std::io::read_to_string(open(path)?).map_err(|source| ExtractError::Io {
-        path: path.to_path_buf(),
-        source,
-    })?;
+    let text = read_text(path)?;
     let mut patterns: Vec<Pattern> = Vec::new();
     for (n, line) in (1..).zip(text.lines()) {
         let line = line.trim();

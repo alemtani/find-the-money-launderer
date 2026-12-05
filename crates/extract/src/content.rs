@@ -11,6 +11,7 @@ use scenario::{
 };
 use serde::Deserialize;
 
+use crate::read::read_text;
 use crate::{BankNames, DatasetAccount, Disguise, ExtractError, RawTxn, Selection, home_currency};
 
 /// The scenario format this writes.
@@ -94,10 +95,7 @@ pub fn parse_content(text: &str) -> Result<Content, ExtractError> {
 
 /// Reads and parses a `content.toml`.
 pub fn read_content(path: &Path) -> Result<Content, ExtractError> {
-    let text = std::fs::read_to_string(path).map_err(|source| ExtractError::Io {
-        path: path.to_path_buf(),
-        source,
-    })?;
+    let text = read_text(path)?;
     parse_content(&text)
 }
 
@@ -154,10 +152,10 @@ pub fn join(
 /// account in a visible row or hidden hop that isn't a client's at the bank) and references
 /// for the visible rows. Blank text is an entry; lint refuses it.
 fn check_entries(selection: &Selection, content: &Content) -> Result<(), ExtractError> {
-    let at_bank: BTreeSet<&DatasetAccount> = selection.client_accounts.values().flatten().collect();
+    let clients = selection.clients_by_account();
     let counterparties = touched(&selection.transactions)
         .chain(touched(&selection.hidden_hops))
-        .filter(|a| !at_bank.contains(a))
+        .filter(|a| !clients.contains_key(a))
         .map(|a| ContentKey::Counterparty(a.clone()));
     let needed: BTreeSet<ContentKey> = selection
         .client_accounts
@@ -254,11 +252,8 @@ struct Holders<'a> {
 
 impl<'a> Holders<'a> {
     fn new(selection: &'a Selection, content: &'a Content) -> Self {
-        let accounts = selection.client_accounts.iter();
         Self {
-            clients: accounts
-                .flat_map(|(client, accounts)| accounts.iter().map(move |a| (a, client)))
-                .collect(),
+            clients: selection.clients_by_account(),
             names: &content.counterparties,
         }
     }
