@@ -1,0 +1,37 @@
+// Display formatting. Nothing here decides anything: the values all come from the view.
+import type { AccountId } from "./api/generated/AccountId";
+import type { Currency } from "./api/generated/Currency";
+import type { GameView } from "./api/generated/GameView";
+import type { PaymentFormat } from "./api/generated/PaymentFormat";
+
+/** A minute of the day (0–1439) as `HH:MM`. */
+export function formatTime(minute: number): string {
+  const pad = (n: number) => String(n).padStart(2, "0");
+  return `${pad(Math.floor(minute / 60))}:${pad(minute % 60)}`;
+}
+
+/** An amount in its own currency, in British style to match the fixture's UK bank. */
+export function formatAmount(amount: number, currency: Currency): string {
+  return new Intl.NumberFormat("en-GB", { style: "currency", currency }).format(amount);
+}
+
+const PAYMENT: Record<PaymentFormat, string> = {
+  ach: "ACH",
+  bitcoin: "Bitcoin",
+  cash: "Cash",
+  cheque: "Cheque",
+  credit_card: "Credit card",
+  reinvestment: "Reinvestment",
+  wire: "Wire",
+};
+
+export function formatPayment(format: PaymentFormat): string {
+  return PAYMENT[format];
+}
+
+/** The client holding the account, else the counterparty's name, else the bare ID. */
+export function accountName(view: GameView, account: AccountId): string {
+  const client = view.clients.find((c) => c.accounts.some((a) => a.id === account));
+  if (client) return client.name;
+  return view.counterparties.find((c) => c.account === account)?.name ?? account;
+}

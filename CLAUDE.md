@@ -12,7 +12,7 @@ A browser game for practicing anti-money-laundering (AML) detection. In single p
 4. Implementation: one scenario end to end, then the other two. ← **CURRENT STEP**. Plan in DECISIONS.md, "Implementation plan (step 4)": M0 contract (scenario types, fixture, `ts-rs` view types, private admin repo) → M1 core flow end to end on the fixture (tracks: data, Rust core, web, deploy) → M2 features in parallel → M3 content, freeze 28, then 183 and 211.
    **Track B progress** (seven phases, strictly in order; scope of each, and its split into PRs, in DECISIONS.md, "Implementation plan (step 4)"): B1 state machine · B2 visibility and facts · B3 view · B4 server skeleton · B5 games (B5a, B5b) · B6 actions (B6a, B6b) · B7 dev reset, debrief stub, leak test (B7a, B7b). **Track B is done: M1 track B complete.** Each PR runs in a fresh session: read this marker, branch from `main`, do that PR's scope, open the PR, and move the marker in that PR.
    **Track A progress** (six phases, in order, alongside track B; scope and split in the same section): A1 content rules in lint · A2 extract reading · A3 disguise (A3a, A3b) · A4 content and output (A4a, A4b, A4c ← **next**) · A5 baselines (A5a, A5b) · A6 scenario 28 in the admin repository. Same routine as track B.
-   **Track C progress** (three phases, in order, after track B's endpoints; scope in the same section): C1 scaffold and API client ← **next** · C2 playing a day · C3 SARs and the end. Same routine as track B.
+   **Track C progress** (four phases, in order, after track B's endpoints; scope in the same section): C1 scaffold and API client · C2 playing a day · C2b client tabs ← **next** · C3 SARs and the end. Same routine as track B.
 5. Testing: unit tests, scenario lint, heuristic baselines, AI agent eval, and phone playtests.
 
 Phase 2 (multiplayer) is context only. Don't build it.
@@ -51,5 +51,5 @@ Rules in `docs/DECISIONS.md`, "Verification". In short:
 - Rust (toolchain pinned in `rust-toolchain.toml`): `cargo test --workspace` (also regenerates the `ts-rs` types in `web/src/api/generated/`; commit them), `cargo fmt --all --check`, `cargo clippy --workspace --all-targets -- -D warnings`.
 - Mutants: `git diff origin/main -- '*.rs' > target/pr.diff && cargo mutants --workspace --in-diff target/pr.diff`. Coverage: `cargo llvm-cov --workspace --json --summary-only --output-path target/cov.json && scripts/check-coverage.sh target/cov.json` (floors in `coverage-floors.json`).
 - Server on the fixture: `SCENARIOS_DIR=<dir holding fixture/v1.json> DATABASE_PATH=<file> cargo run -p server` (`PORT`, default 8080; `DEV_MODE=1`). Integration tests use the harness in `crates/server/tests/common/`.
-- Web: `cd web && npm ci && npm run typecheck`.
+- Web: `cd web && npm ci && npm run typecheck && npm test` (Vitest). Dev: run the server, then `API_PORT=<its port> npm run dev` (Vite proxies `/api`). E2E: `npm run e2e` (Playwright starts the server on the fixture and Vite itself; in CI, `npx playwright install --with-deps chromium` first).
 - Fixture: `fixtures/scenarios/fixture/v1.json`, with hand-worked expected values in `EXPECTED.md` next to it.
