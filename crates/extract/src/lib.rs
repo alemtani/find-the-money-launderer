@@ -10,6 +10,7 @@
 
 mod banks;
 mod config;
+mod content;
 mod disguise;
 mod error;
 pub mod hi_small;
@@ -17,8 +18,11 @@ mod read;
 mod select;
 mod stub;
 
-pub use banks::{BankNames, bank_country};
+pub use banks::{BankNames, bank_country, home_currency};
 pub use config::{Config, parse_config, read_config};
+pub use content::{
+    CaseText, Content, ContentKey, DebriefText, join, parse_content, read_content,
+};
 pub use disguise::{Disguise, TimeWarp, disguise, seeded_rng};
 pub use error::ExtractError;
 pub use select::{

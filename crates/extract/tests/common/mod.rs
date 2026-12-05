@@ -8,7 +8,8 @@ use std::sync::atomic::{AtomicU32, Ordering};
 use std::collections::BTreeMap;
 
 use extract::{
-    BankNames, DataFiles, Disguise, ExtractError, Selection, disguise, parse_config, select,
+    BankNames, Content, DataFiles, Disguise, ExtractError, Selection, disguise, parse_config,
+    parse_content, select,
 };
 
 pub fn data_dir() -> PathBuf {
@@ -17,6 +18,15 @@ pub fn data_dir() -> PathBuf {
 
 pub fn config_path() -> PathBuf {
     data_dir().join("config.toml")
+}
+
+pub fn content_path() -> PathBuf {
+    data_dir().join("content.toml")
+}
+
+/// The hand-written `content.toml` for the synthetic dataset (EXPECTED.md, "Join").
+pub fn content() -> Content {
+    parse_content(&std::fs::read_to_string(content_path()).unwrap()).unwrap()
 }
 
 pub fn config_text() -> String {

@@ -8,6 +8,7 @@ use std::collections::{BTreeMap, BTreeSet};
 use common::{bank_names, config_text, data_dir, disguised, select_in};
 use extract::{
     BankNames, DatasetAccount, Disguise, ExtractError, RawTxn, Selection, bank_country, disguise,
+    home_currency,
 };
 use iban::{Iban, IbanLike};
 use proptest::prelude::*;
@@ -83,6 +84,58 @@ fn a_name_without_bank_and_a_number_is_american() {
 #[test]
 fn an_unknown_country_has_none() {
     assert_eq!(bank_country("Atlantis Bank #4"), None);
+}
+
+/// Each dataset country's currency: the euro for the euro area (Croatia since 2023), Bitcoin
+/// for Crypto, every other its own; all are among HI-Small's 15.
+const HOME_CURRENCIES: [(&str, Currency); 33] = [
+    ("Australia", Currency::AUD),
+    ("Austria", Currency::EUR),
+    ("Belgium", Currency::EUR),
+    ("Brazil", Currency::BRL),
+    ("Canada", Currency::CAD),
+    ("China", Currency::CNY),
+    ("Croatia", Currency::EUR),
+    ("Crytpo", Currency::BTC),
+    ("Cyprus", Currency::EUR),
+    ("Estonia", Currency::EUR),
+    ("Finland", Currency::EUR),
+    ("France", Currency::EUR),
+    ("Germany", Currency::EUR),
+    ("Greece", Currency::EUR),
+    ("India", Currency::INR),
+    ("Ireland", Currency::EUR),
+    ("Israel", Currency::ILS),
+    ("Italy", Currency::EUR),
+    ("Japan", Currency::JPY),
+    ("Latvia", Currency::EUR),
+    ("Lithuania", Currency::EUR),
+    ("Luxembourg", Currency::EUR),
+    ("Malta", Currency::EUR),
+    ("Mexico", Currency::MXN),
+    ("Netherlands", Currency::EUR),
+    ("Portugal", Currency::EUR),
+    ("Russia", Currency::RUB),
+    ("Saudi Arabia", Currency::SAR),
+    ("Slovakia", Currency::EUR),
+    ("Slovenia", Currency::EUR),
+    ("Spain", Currency::EUR),
+    ("Switzerland", Currency::CHF),
+    ("UK", Currency::GBP),
+];
+
+#[test]
+fn every_dataset_country_has_its_home_currency() {
+    for (prefix, currency) in HOME_CURRENCIES {
+        let name = format!("{prefix} Bank #12");
+        assert_eq!(home_currency(&name), Some(currency), "{name}");
+    }
+}
+
+#[test]
+fn an_american_bank_uses_dollars_and_an_unknown_country_has_no_currency() {
+    assert_eq!(home_currency("Savings Bank of Nowhere"), Some(Currency::USD));
+    assert_eq!(home_currency("Atlantis Bank #4"), None);
 }
 
 #[test]

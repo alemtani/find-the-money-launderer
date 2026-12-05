@@ -2,6 +2,8 @@ use std::path::PathBuf;
 
 use scenario::{ClientId, Currency};
 
+use crate::ContentKey;
+
 /// Why a config or the dataset can't give a scenario. Each variant names what to fix.
 #[derive(Debug, thiserror::Error)]
 pub enum ExtractError {
@@ -50,4 +52,13 @@ pub enum ExtractError {
     },
     #[error("bank names: {0:?} is given twice")]
     BankNameTwice(String),
+    #[error("content: {}", mismatch(missing, unmatched))]
+    ContentMismatch {
+        missing: Vec<ContentKey>,
+        unmatched: Vec<ContentKey>,
+    },
+}
+
+fn mismatch(missing: &[ContentKey], unmatched: &[ContentKey]) -> String {
+    todo!()
 }

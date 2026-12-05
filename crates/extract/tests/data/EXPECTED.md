@@ -175,6 +175,62 @@ Each row is described as day, time, from → to (a client by its letter, anyone 
 
 With content that already names `100000020` at 220 and both 3301 accounts, gives `100000021` at 220 only spaces and `100000010` an empty name, and references rows 0 and 1 but leaves rows 3 and 17 blank, the stub still lists 4 counterparties (`100000010`, `100000021`, `100000040`, `100000099`) and 12 references (every visible row but 0 and 1). Blank text counts as missing, so the stub's own empty entries are listed again.
 
+## Join
+
+`content.toml` here is made-up authored content for this dataset: one entry for each of the 7 counterparties and 14 references in "Stub", the six clients A to F, and the bank names of "Bank names and account numbers". The join puts it together with the selection and its disguise (seed 42). Opaque IDs, account numbers and warped minutes come from the disguise, so the values below are given in dataset terms and mapped through it.
+
+**Case:** title "Six on Synthetic Street"; the bank is bank 10's ID, in the **United Kingdom**, so the home currency is **GBP**; day 1 is a **Sunday** ("Days"). Rules: first SAR day 2, 2 SARs. `id` `synthetic`, version 1, from the content; format version 1.
+
+**Banks** (5), each with its country and name as in "Bank names and account numbers": Ashgrove Bank (10, United Kingdom), Rheinwald Bank (220, Germany), Sakuragi Bank (3301, Japan), Prairie Savings (7, United States), Coinvault (99, Crypto). Every bank is listed, the bank of a hidden account included.
+
+**Public accounts** (13) are those in the visible rows plus every client account:
+
+| Account | Bank | Holder |
+|---|---|---|
+| `10000000A` | 10 | client A |
+| `10000000B`, `1000000B2` | 10 | client B |
+| `10000000C` to `10000000F` | 10 | clients C to F |
+| `100000020` | 220 | Rheinwald Paper (rows 0, 1, 10, 21) |
+| `100000021` | 220 | Hafen Logistik (rows 13, 18) |
+| `100000030` | 3301 | Sakura Tea Co (rows 4, 14) |
+| `100000031` | 3301 | Minato Trading (row 19) |
+| `100000040` | 7 | Nowhere Freight (row 17) |
+| `100000099` | 99 | Coinvault Wallet (row 8) |
+
+**Hidden accounts** (1): `100000010` at bank 10, Ledgerline Ltd. It's only in row 23, a hop, so it's hidden even though it's at our bank. `100000020`, `100000040` and `100000099` are in hops too, but also in visible rows, so they're public.
+
+**Transactions** (14): the visible rows, each with its content reference, in ID order, which is the "Disguise" table's order without the hops: rows 1, 3, 4, 0, 8, 10, 11, 13, 14, 15, 19, 17, 18, 21. Minutes are the dataset minutes through the warp; days stay as they are.
+
+**Answer key:** launderer C; cash-out day 5, cash-out transaction row 18; laundering transactions rows 8, 10, 13, 14, 17, 18 and 19, the visible labelled rows (the labelled hops 7, 23, 24 have no transaction ID in `transactions`, so they aren't listed); typology gather-scatter. Hidden hops in row order, each with its warped minute:
+
+| Row | Day | Minute (dataset) | From → to | Paid |
+|---|---|---|---|---|
+| 7 | 2 | 630 | `100000040` (7) → `100000020` (220) | 900.00 USD, ACH |
+| 23 | 6 | 540 | `100000031` (3301) → `100000010` (10) | 580.00 USD, ACH |
+| 24 | 12 | 720 | `100000040` (7) → `100000099` (99) | 690.00 USD, ACH |
+
+Rows 23 and 24 fall after *k* = 5 and are kept: lint lets a hidden hop fall after the cash-out day.
+
+**USD rates:** EUR 2.5, GBP 1.25, USD 1, as in "USD rates".
+
+### The join's refusals
+
+Each is `content.toml` with one change; the join lists every missing entry and every entry that matches nothing, each list in order (clients, then counterparties, then references):
+
+| Change | Missing | Matches nothing |
+|---|---|---|
+| client F removed | client F | |
+| a client G added | | client G |
+| `[counterparties.10]` removed | counterparty 10/`100000010` (hop only) | |
+| `1000000D2` named at 220 (row 5, not selected) | | counterparty 220/`1000000D2` |
+| `10000000A` named at 10 (a client account) | | counterparty 10/`10000000A` |
+| `[counterparties.7]` written `[counterparties.007]` | counterparty 7/`100000040` | counterparty 007/`100000040` |
+| reference for row 21 removed | reference for row 21 | |
+| references for rows 7 (a hop) and 22 (after *k*) added | | references for rows 7 and 22 |
+| client B, `[counterparties.99]` and row 3's reference removed, row 7's added | client B, counterparty 99/`100000099`, reference for row 3 | reference for row 7 |
+
+Blank text isn't refused here: an empty reference or a blank name is kept, for lint to refuse.
+
 ## Other configs
 
 Each is `config.toml` with one change:

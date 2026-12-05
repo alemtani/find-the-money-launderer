@@ -7,11 +7,14 @@ use std::collections::{BTreeMap, BTreeSet};
 
 use rand::seq::SliceRandom;
 use rand::{Rng, RngExt};
+use scenario::Currency;
+use serde::Deserialize;
 
 use crate::{DatasetAccount, ExtractError};
 
 /// A scenario's authored bank names (content, DECISIONS.md "Profiles and decoys").
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq, Eq, Deserialize)]
+#[serde(deny_unknown_fields)]
 pub struct BankNames {
     /// The scenario's own bank.
     pub ours: String,
@@ -132,6 +135,12 @@ fn country_of(dataset_name: &str) -> Option<&'static Country> {
 /// "*X* Bank #N" whose *X* isn't one of the dataset's countries.
 pub fn bank_country(dataset_name: &str) -> Option<&'static str> {
     country_of(dataset_name).map(|c| c.name)
+}
+
+/// The home currency of a bank with this HI-Small name, from its country ([`bank_country`]):
+/// "UK Bank #29" is GBP, "Crytpo Bank #5" BTC. `None` where `bank_country` has none.
+pub fn home_currency(dataset_name: &str) -> Option<Currency> {
+    todo!()
 }
 
 /// The country of every bank in `banks`, from its dataset name.

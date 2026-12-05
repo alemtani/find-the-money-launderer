@@ -1,0 +1,137 @@
+# Made-up authored content for the synthetic dataset beside it (EXPECTED.md, "Join").
+id = "synthetic"
+version = 1
+
+[case]
+title = "Six on Synthetic Street"
+briefing = "One of your six clients is moving money for someone else. Find them first."
+
+[bank_names]
+ours = "Ashgrove Bank"
+
+[bank_names.by_country]
+"United Kingdom" = ["Kestrel Bank"]
+Germany = ["Rheinwald Bank"]
+Japan = ["Sakuragi Bank"]
+"United States" = ["Prairie Savings"]
+Crypto = ["Coinvault"]
+
+[[clients]]
+id = "A"
+name = "Ada Quill"
+kind = "individual"
+description = "Freelance illustrator, paid by cheque."
+word_on_street = "Lends money to friends and never asks for it back."
+
+[[clients]]
+id = "B"
+name = "Bramble Holdings"
+kind = "business"
+category = "property lettings"
+description = "Lets out flats above the high street."
+word_on_street = "Its tenants never seem to stay long."
+
+[[clients]]
+id = "C"
+name = "Cobb's Cards"
+kind = "business"
+category = "trading card shop"
+description = "A small shop that sells collectible cards."
+word_on_street = "Always seems busier after closing time."
+
+[[clients]]
+id = "D"
+name = "Dunmore and Pike"
+kind = "business"
+category = "accountants"
+description = "Two partners who keep the books for local shops."
+word_on_street = "One of the partners drives a very new car."
+
+[[clients]]
+id = "E"
+name = "Eastgate Imports"
+kind = "business"
+category = "tea importer"
+description = "Imports loose-leaf tea from Japan."
+word_on_street = "Pays its suppliers abroad in a hurry."
+
+[[clients]]
+id = "F"
+name = "Fenwick Bakery"
+kind = "business"
+category = "bakery"
+description = "Bakes bread for the street's cafes."
+word_on_street = "Was fined once for cash it couldn't explain."
+
+[counterparties.10]
+100000010 = "Ledgerline Ltd"
+
+[counterparties.220]
+100000020 = "Rheinwald Paper"
+100000021 = "Hafen Logistik"
+
+[counterparties.3301]
+100000030 = "Sakura Tea Co"
+100000031 = "Minato Trading"
+
+[counterparties.7]
+100000040 = "Nowhere Freight"
+
+[counterparties.99]
+100000099 = "Coinvault Wallet"
+
+[references]
+0 = "Paper order 12"
+1 = "Paper order 11"
+3 = "Move to savings"
+4 = "Tea, first shipment"
+8 = "Cash deposit"
+10 = "Card stock"
+11 = "Bread for the studio"
+13 = "Card stock, rare"
+14 = "Card stock, boxed"
+15 = "Shop rent share"
+17 = "Freight"
+18 = "Stock return"
+19 = "Consignment"
+21 = "Software"
+
+[debrief]
+typology_text = "Gather-scatter: money gathered from several senders, then scattered."
+
+[debrief.launderer_text]
+normal = "Small card sales."
+changed = ["Large payments in from abroad", "Paid straight back out the same day"]
+why = "The shop was a pass-through."
+when_visible = "From day 3."
+
+[[debrief.walkthrough]]
+day = 3
+text = "A large payment arrives from a German account."
+
+[[debrief.walkthrough]]
+day = 4
+text = "Two more large payments arrive."
+
+[[debrief.decoys]]
+client = "A"
+misconception = "Lends money freely."
+explanation = "Her payments are small and regular."
+
+[[debrief.decoys]]
+client = "E"
+misconception = "Pays abroad in a hurry."
+explanation = "One shipment, in line with the trade."
+
+[debrief.verdicts.caught]
+text = "Got them."
+
+[debrief.verdicts.out_of_sars]
+text = "Out of reports."
+
+[debrief.verdicts.money_gone]
+text = "The money's gone."
+
+[debrief.verdicts.gave_up]
+text = "Called it off."
+gloss = "You stopped the case."
