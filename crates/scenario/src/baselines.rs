@@ -98,11 +98,12 @@ pub fn rankings(s: &Scenario) -> Vec<Ranking> {
 }
 
 /// A client's transactions on days 1 to *d*: those with either side in one of its accounts,
-/// each once (what its tab shows), and the counterparty of each that has one.
+/// each once (what its tab shows), and the counterparty of each that has one, with its amount.
 struct Activity<'a> {
     txns: Vec<&'a Txn>,
-    /// The other account, when it isn't the client's own: another client's account counts.
-    counterparties: Vec<&'a AccountId>,
+    /// The other account, when it isn't the client's own (another client's account counts),
+    /// and the amount paid in cents.
+    counterparties: Vec<(&'a AccountId, i64)>,
 }
 
 impl<'a> Activity<'a> {
@@ -120,8 +121,8 @@ impl<'a> Activity<'a> {
         for t in s.transactions.iter().filter(|t| t.day <= day) {
             match (mine(&t.from), mine(&t.to)) {
                 (true, true) => {}
-                (true, false) => activity.counterparties.push(&t.to),
-                (false, true) => activity.counterparties.push(&t.from),
+                (true, false) => activity.counterparties.push((&t.to, cents(t))),
+                (false, true) => activity.counterparties.push((&t.from, cents(t))),
                 (false, false) => continue,
             }
             activity.txns.push(t);
@@ -134,16 +135,22 @@ impl<'a> Activity<'a> {
         match baseline {
             Baseline::HighestVolume => self.usd(s, |_| true),
             Baseline::MostCash => self.usd(s, |t| t.format == PaymentFormat::Cash),
-            Baseline::MostUniqueCounterparties => count(self.times_seen().len()),
+            Baseline::MostUniqueCounterparties => {
+                count(times_seen(self.counterparties.iter().map(|(a, _)| a)).len())
+            }
             Baseline::MostForeignCurrency => count(
                 self.txns
                     .iter()
                     .filter(|t| t.currency_paid != home || t.currency_received != home)
                     .count(),
             ),
-            Baseline::MostOneOffCounterparties => {
-                count(self.times_seen().values().filter(|&&n| n == 1).count())
-            }
+            // The spike's `oneoff_txn`: transactions whose (counterparty, amount) never repeats.
+            Baseline::MostOneOffCounterparties => count(
+                times_seen(self.counterparties.iter())
+                    .values()
+                    .filter(|&&n| n == 1)
+                    .count(),
+            ),
         }
     }
 
@@ -155,15 +162,20 @@ impl<'a> Activity<'a> {
             .map(|t| t.amount_paid * s.usd_rates[&t.currency_paid])
             .sum()
     }
+}
 
-    /// How many of the client's transactions each counterparty is in.
-    fn times_seen(&self) -> BTreeMap<&AccountId, usize> {
-        let mut seen = BTreeMap::new();
-        for a in &self.counterparties {
-            *seen.entry(*a).or_default() += 1;
-        }
-        seen
+/// How many times each key occurs.
+fn times_seen<K: Ord>(keys: impl Iterator<Item = K>) -> BTreeMap<K, usize> {
+    let mut seen = BTreeMap::new();
+    for k in keys {
+        *seen.entry(k).or_default() += 1;
     }
+    seen
+}
+
+/// The amount paid, rounded to the cent, as the spike compares amounts.
+fn cents(t: &Txn) -> i64 {
+    (t.amount_paid * 100.0).round() as i64
 }
 
 /// A count as a score.
