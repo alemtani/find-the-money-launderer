@@ -12,6 +12,9 @@ pub struct Config {
     pub database_path: PathBuf,
     /// `DEV_MODE`: `1` or `true` turns on dev-only routes (the reset). Off otherwise.
     pub dev_mode: bool,
+    /// `WEB_DIR`: the built web app (`web/dist`), served at `/` from the API's origin. Unset or
+    /// empty serves no files.
+    pub web_dir: Option<PathBuf>,
 }
 
 #[derive(Debug, Error, PartialEq, Eq)]
@@ -33,6 +36,7 @@ impl Config {
             scenarios_dir: path("SCENARIOS_DIR")?,
             database_path: path("DATABASE_PATH")?,
             dev_mode: matches!(get("DEV_MODE").as_deref(), Some("1" | "true")),
+            web_dir: None,
         })
     }
 
@@ -70,8 +74,23 @@ mod tests {
                 scenarios_dir: "/s".into(),
                 database_path: "/d.sqlite".into(),
                 dev_mode: true,
+                web_dir: None,
             })
         );
+    }
+
+    #[test]
+    fn web_dir_is_read_when_set_and_not_empty() {
+        for (value, expected) in [
+            (Some("/web"), Some(PathBuf::from("/web"))),
+            (Some(""), None),
+            (None, None),
+        ] {
+            let mut pairs = PATHS.to_vec();
+            pairs.extend(value.map(|v| ("WEB_DIR", v)));
+            let config = Config::from_vars(vars(&pairs)).unwrap();
+            assert_eq!(config.web_dir, expected, "{value:?}");
+        }
     }
 
     #[test]

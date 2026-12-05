@@ -90,6 +90,8 @@ pub struct Options {
     pub dev_mode: bool,
     /// Files in `SCENARIOS_DIR`, as (path relative to it, contents).
     pub scenarios: Vec<(String, String)>,
+    /// Files in `WEB_DIR`, as (path relative to it, contents); `None` leaves `WEB_DIR` unset.
+    pub web: Option<Vec<(String, String)>>,
 }
 
 impl Default for Options {
@@ -98,6 +100,7 @@ impl Default for Options {
         Options {
             dev_mode: false,
             scenarios: vec![("fixture/v1.json".into(), FIXTURE.into())],
+            web: None,
         }
     }
 }
@@ -111,6 +114,20 @@ impl Options {
                 .iter()
                 .map(|(path, contents)| ((*path).to_owned(), (*contents).to_owned()))
                 .collect(),
+            web: None,
+        }
+    }
+
+    /// Dev mode off, the fixture, and exactly these files in `WEB_DIR`.
+    pub fn with_web(files: &[(&str, &str)]) -> Options {
+        Options {
+            web: Some(
+                files
+                    .iter()
+                    .map(|(path, contents)| ((*path).to_owned(), (*contents).to_owned()))
+                    .collect(),
+            ),
+            ..Options::default()
         }
     }
 }
@@ -121,6 +138,7 @@ pub struct TestServer {
     client: reqwest::Client,
     dir: TempDir,
     dev_mode: bool,
+    web: bool,
     clock: Arc<FixedClock>,
     ids: Arc<SeqIds>,
     task: JoinHandle<()>,
@@ -142,8 +160,15 @@ impl TestServer {
         for (path, contents) in &opts.scenarios {
             write_file(&dir.path().join("scenarios").join(path), contents);
         }
+        if let Some(files) = &opts.web {
+            std::fs::create_dir(dir.path().join("web")).unwrap();
+            for (path, contents) in files {
+                write_file(&dir.path().join("web").join(path), contents);
+            }
+        }
         let clock = Arc::new(FixedClock(AtomicI64::new(START_MS)));
-        launch(dir, opts.dev_mode, clock, Arc::default()).await
+        let web = opts.web.is_some();
+        launch(dir, opts.dev_mode, web, clock, Arc::default()).await
     }
 
     /// Stop the server and start it again on the same database and scenario files, with the
@@ -155,7 +180,7 @@ impl TestServer {
     pub async fn try_restart(self) -> Result<TestServer, StartupError> {
         self.task.abort();
         let _ = self.task.await;
-        launch(self.dir, self.dev_mode, self.clock, self.ids).await
+        launch(self.dir, self.dev_mode, self.web, self.clock, self.ids).await
     }
 
     pub fn url(&self, path: &str) -> String {
@@ -268,6 +293,7 @@ impl<'a> SeedGame<'a> {
 async fn launch(
     dir: TempDir,
     dev_mode: bool,
+    web: bool,
     clock: Arc<FixedClock>,
     ids: Arc<SeqIds>,
 ) -> Result<TestServer, StartupError> {
@@ -275,6 +301,7 @@ async fn launch(
         scenarios_dir: dir.path().join("scenarios"),
         database_path: dir.path().join("db.sqlite"),
         dev_mode,
+        web_dir: web.then(|| dir.path().join("web")),
     };
     let deps = Deps {
         clock: clock.clone(),
@@ -293,6 +320,7 @@ async fn launch(
         client: reqwest::Client::new(),
         dir,
         dev_mode,
+        web,
         clock,
         ids,
         task,

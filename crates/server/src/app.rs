@@ -1,5 +1,6 @@
 //! Startup and the router.
 
+use std::path::PathBuf;
 use std::sync::Arc;
 
 use axum::Router;
@@ -38,6 +39,8 @@ pub enum StartupError {
     ChangedVersion { id: ScenarioId, version: u32 },
     #[error("a game is pinned to scenario {id} version {version}, which isn't deployed")]
     MissingVersion { id: ScenarioId, version: u32 },
+    #[error("WEB_DIR {} has no index.html", .0.display())]
+    MissingWebApp(PathBuf),
 }
 
 /// Load the scenarios, open and migrate the database, record every scenario version, check
