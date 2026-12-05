@@ -3,12 +3,13 @@
 use std::path::PathBuf;
 use std::sync::Arc;
 
-use axum::Router;
 use axum::routing::{get, post};
+use axum::{Json, Router};
 use scenario::ScenarioId;
 use thiserror::Error;
 use tokio::net::TcpListener;
 use tower_http::compression::CompressionLayer;
+use tower_http::services::ServeDir;
 
 use crate::actions::post_action;
 use crate::cases::list_cases;
@@ -27,6 +28,7 @@ pub struct AppState {
     pub scenarios: Arc<ScenarioStore>,
     pub deps: Deps,
     pub dev_mode: bool,
+    pub web_dir: Option<PathBuf>,
 }
 
 #[derive(Debug, Error)]
@@ -46,6 +48,11 @@ pub enum StartupError {
 /// Load the scenarios, open and migrate the database, record every scenario version, check
 /// that every game's version is deployed, and build the router.
 pub fn startup(config: &Config, deps: Deps) -> Result<Router, StartupError> {
+    if let Some(dir) = &config.web_dir
+        && !dir.join("index.html").is_file()
+    {
+        return Err(StartupError::MissingWebApp(dir.clone()));
+    }
     let scenarios = ScenarioStore::load_dir(&config.scenarios_dir)?;
     let db = Db::open(&config.database_path)?;
     record_versions(&db, &scenarios, deps.clock.now_ms())?;
@@ -55,6 +62,7 @@ pub fn startup(config: &Config, deps: Deps) -> Result<Router, StartupError> {
         scenarios: Arc::new(scenarios),
         deps,
         dev_mode: config.dev_mode,
+        web_dir: config.web_dir.clone(),
     }))
 }
 
@@ -107,22 +115,38 @@ impl StartupError {
 /// asks). The dev reset, `DELETE /api/v1/games/{game_id}`, is routed only in dev mode. A method
 /// a path doesn't have is `404`, like an unknown path, so a production server doesn't show that
 /// the dev route exists.
+///
+/// With a `web_dir`, every other path is a file of the built web app, on the API's origin so
+/// it needs no CORS. The app routes by hash (`web/src/route.ts`), so only `/` needs an index.
 pub fn router(state: AppState) -> Router {
     let mut game = get(get_game);
     if state.dev_mode {
         game = game.delete(delete_game);
     }
-    Router::new()
+    let not_found = async || ApiErrorResponse::not_found();
+    let mut router = Router::new()
         .route("/api/v1/players", post(create_player))
         .route("/api/v1/scenarios", get(list_cases))
         .route("/api/v1/scenarios/{scenario_id}/games", post(start_game))
         .route("/api/v1/games/{game_id}", game)
         .route("/api/v1/games/{game_id}/actions", post(post_action))
         .route("/api/v1/games/{game_id}/debrief", get(get_debrief))
-        .fallback(async || ApiErrorResponse::not_found())
-        .method_not_allowed_fallback(async || ApiErrorResponse::not_found())
-        .layer(CompressionLayer::new())
-        .with_state(state)
+        .route("/api/v1/health", get(health))
+        .fallback(not_found)
+        .method_not_allowed_fallback(not_found);
+    if let Some(dir) = &state.web_dir {
+        router = router.fallback_service(
+            ServeDir::new(dir)
+                .call_fallback_on_method_not_allowed(true)
+                .not_found_service(get(not_found).fallback(not_found).with_state(())),
+        );
+    }
+    router.layer(CompressionLayer::new()).with_state(state)
+}
+
+/// The host's health check: the process is up and serving.
+async fn health() -> Json<serde_json::Value> {
+    Json(serde_json::json!({ "status": "ok" }))
 }
 
 /// Serve `app` on `listener` until `shutdown` completes, then finish the requests in flight.

@@ -36,7 +36,9 @@ impl Config {
             scenarios_dir: path("SCENARIOS_DIR")?,
             database_path: path("DATABASE_PATH")?,
             dev_mode: matches!(get("DEV_MODE").as_deref(), Some("1" | "true")),
-            web_dir: None,
+            web_dir: get("WEB_DIR")
+                .filter(|value| !value.is_empty())
+                .map(PathBuf::from),
         })
     }
 

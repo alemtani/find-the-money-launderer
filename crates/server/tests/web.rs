@@ -46,7 +46,10 @@ async fn the_root_serves_the_apps_index() {
     let s = with_app().await;
     let response = s.get("/").send().await.unwrap();
     assert_eq!(response.status(), 200);
-    assert_eq!(header(&response, "content-type").as_deref(), Some("text/html"));
+    assert_eq!(
+        header(&response, "content-type").as_deref(),
+        Some("text/html")
+    );
     assert_eq!(response.text().await.unwrap(), INDEX);
 }
 
@@ -95,7 +98,10 @@ async fn a_web_dir_without_an_index_stops_startup() {
         StartupError::MissingWebApp(dir) => assert!(dir.ends_with("web"), "{dir:?}"),
         other => panic!("{other:?}"),
     }
-    assert!(error.to_string().ends_with("web has no index.html"), "{error}");
+    assert!(
+        error.to_string().ends_with("web has no index.html"),
+        "{error}"
+    );
 }
 
 #[tokio::test]
