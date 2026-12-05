@@ -12,16 +12,21 @@ use common::{config_path, config_text, content_path, data_dir, disguised, select
 use extract::DatasetAccount;
 use scenario::{Currency, ScenarioId, Typology, Weekday};
 
-fn build(out: &Path) -> Output {
+/// `extract build` on the synthetic dataset and config, with `content`, into `out`.
+fn build_with(content: &Path, out: &Path) -> Output {
     Command::new(env!("CARGO_BIN_EXE_extract"))
         .args([
             "build".as_ref(),
             data_dir().as_os_str(),
             config_path().as_os_str(),
         ])
-        .args([content_path().as_os_str(), out.as_os_str()])
+        .args([content.as_os_str(), out.as_os_str()])
         .output()
         .unwrap()
+}
+
+fn build(out: &Path) -> Output {
+    build_with(&content_path(), out)
 }
 
 fn text(bytes: &[u8]) -> String {
@@ -130,15 +135,7 @@ fn a_build_lint_refuses_exits_1_and_writes_nothing() {
     let content = temp_dir("build-content").join("content.toml");
     let text_in = std::fs::read_to_string(content_path()).unwrap();
     std::fs::write(&content, text_in.replace("21 = \"Software\"", "21 = \"\"")).unwrap();
-    let run = Command::new(env!("CARGO_BIN_EXE_extract"))
-        .args([
-            "build".as_ref(),
-            data_dir().as_os_str(),
-            config_path().as_os_str(),
-        ])
-        .args([content.as_os_str(), out.as_os_str()])
-        .output()
-        .unwrap();
+    let run = build_with(&content, &out);
     assert_eq!(run.status.code(), Some(1));
     assert!(
         text(&run.stderr).starts_with("error: lint: "),

@@ -16,11 +16,7 @@ pub fn write_scenario(out_dir: &Path, scenario: &Scenario) -> Result<PathBuf, Ex
         return Err(ExtractError::Lint(problems));
     }
     let id = scenario.id.as_str();
-    let folder_name = !id.is_empty()
-        && id
-            .chars()
-            .all(|c| c.is_ascii_alphanumeric() || c == '-' || c == '_');
-    if !folder_name {
+    if !is_folder_name(id) {
         return Err(ExtractError::BadScenarioId(id.to_string()));
     }
     // Pretty, in the model's field order (maps are sorted), with a trailing newline, so the same
@@ -30,10 +26,6 @@ pub fn write_scenario(out_dir: &Path, scenario: &Scenario) -> Result<PathBuf, Ex
 
     let folder = out_dir.join(id);
     let path = folder.join(format!("v{}.json", scenario.version));
-    let io = |path: &Path| {
-        let path = path.to_path_buf();
-        move |source| ExtractError::Io { path, source }
-    };
     std::fs::create_dir_all(&folder).map_err(io(&folder))?;
     // `create_new` checks and creates in one step, so an existing version is never touched.
     let mut file = match std::fs::File::create_new(&path) {
@@ -44,4 +36,19 @@ pub fn write_scenario(out_dir: &Path, scenario: &Scenario) -> Result<PathBuf, Ex
     };
     file.write_all(json.as_bytes()).map_err(io(&path))?;
     Ok(path)
+}
+
+/// Letters, digits, `-` and `_`, and not empty: never `..`, a separator or anything a file
+/// system might read differently.
+fn is_folder_name(id: &str) -> bool {
+    !id.is_empty()
+        && id
+            .chars()
+            .all(|c| c.is_ascii_alphanumeric() || c == '-' || c == '_')
+}
+
+/// An IO error at `path`.
+fn io(path: &Path) -> impl FnOnce(std::io::Error) -> ExtractError {
+    let path = path.to_path_buf();
+    move |source| ExtractError::Io { path, source }
 }
