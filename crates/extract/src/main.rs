@@ -1,20 +1,24 @@
 //! `extract select DATA_DIR CONFIG`: read HI-Small and print what the config selects.
 //! `extract stub DATA_DIR CONFIG [CONTENT]`: print every counterparty and transaction that
 //! `CONTENT` (the scenario's `content.toml`, if any yet) gives no text, for authoring.
+//! `extract build DATA_DIR CONFIG CONTENT OUT_DIR`: join the content to the selected, disguised
+//! data, lint it, and write `OUT_DIR/<id>/v<n>.json` (never over an existing one); print its path.
 //!
-//! Both print dataset keys, and the summary names the launderer and the cash-out, so run them
-//! only where the answer key may be seen: locally, on the admin repository's data. Exit codes:
+//! They read dataset keys, and the first two print them, so run them only where the answer key
+//! may be seen: locally, on the admin repository's data. Exit codes:
 //! 0 done, 1 the config, content or data can't give a scenario, 2 bad usage.
 
 use std::path::{Path, PathBuf};
 use std::process::ExitCode;
 
 use extract::{
-    DataFiles, ExtractError, Selection, Written, read_config, read_written, select, stub,
+    DataFiles, ExtractError, Selection, Written, disguise, join, read_config, read_content,
+    read_written, select, stub, write_scenario,
 };
 
-const USAGE: &str =
-    "usage: extract select DATA_DIR CONFIG\n       extract stub DATA_DIR CONFIG [CONTENT]";
+const USAGE: &str = "usage: extract select DATA_DIR CONFIG
+       extract stub DATA_DIR CONFIG [CONTENT]
+       extract build DATA_DIR CONFIG CONTENT OUT_DIR";
 
 fn main() -> ExitCode {
     let args: Vec<PathBuf> = std::env::args_os().skip(1).map(PathBuf::from).collect();
@@ -44,6 +48,9 @@ fn run(args: &[PathBuf]) -> Option<Result<String, ExtractError>> {
         ("stub", [data, config, content @ ..]) if content.len() <= 1 => {
             stub_text(data, config, content.first())
         }
+        ("build", [data, config, content, out]) => {
+            build(data, config, content, out).map(|path| format!("{}\n", path.display()))
+        }
         _ => return None,
     })
 }
@@ -65,6 +72,15 @@ fn stub_text(
     };
     let (_, selection) = selected(data, config)?;
     Ok(stub(&selection, &written))
+}
+
+fn build(data: &Path, config: &Path, content: &Path, out: &Path) -> Result<PathBuf, ExtractError> {
+    let config = read_config(config)?;
+    let content = read_content(content)?;
+    let selection = select(&DataFiles::in_dir(data), &config)?;
+    let disguise = disguise(&selection, config.seed, &content.bank_names)?;
+    let scenario = join(&selection, &disguise, &content)?;
+    write_scenario(out, &scenario)
 }
 
 fn summary(s: &Selection, pattern: u32) -> String {
