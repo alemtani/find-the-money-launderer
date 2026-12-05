@@ -67,8 +67,6 @@ export class NetworkFailure extends Error {}
 const TOKEN_KEY = "ftml.playerToken";
 const BASE = "/api/v1";
 
-type Send = (path: string, init?: RequestInit) => Promise<Response>;
-
 export function createApiClient(options: ClientOptions = {}): ApiClient {
   const doFetch = options.fetch ?? ((...args) => globalThis.fetch(...args));
   const storage = options.storage ?? globalThis.localStorage;
@@ -77,9 +75,9 @@ export function createApiClient(options: ClientOptions = {}): ApiClient {
   const retryDelayMs = options.retryDelayMs ?? ((attempt) => 500 * 2 ** attempt);
   let creating: Promise<string> | null = null;
 
-  async function token(): Promise<string> {
+  function token(): Promise<string> {
     const stored = storage.getItem(TOKEN_KEY);
-    if (stored !== null) return stored;
+    if (stored !== null) return Promise.resolve(stored);
     // Shared, so calls made before the first player exists create only one.
     creating ??= createPlayer().finally(() => (creating = null));
     return creating;
@@ -94,15 +92,15 @@ export function createApiClient(options: ClientOptions = {}): ApiClient {
   }
 
   /** An authorized request. A `401` means the stored token is unknown: forget it. */
-  const send: Send = async (path, init = {}) => {
+  async function send(path: string, init: RequestInit = {}): Promise<Response> {
     const headers = new Headers(init.headers);
     headers.set("Authorization", `Bearer ${await token()}`);
     const response = await doFetch(`${BASE}${path}`, { ...init, headers });
     if (response.status === 401) storage.removeItem(TOKEN_KEY);
     return response;
-  };
+  }
 
-  async function submitOnce(intent: Intent): Promise<Response> {
+  async function postWithRetries(intent: Intent): Promise<Response> {
     for (let attempt = 0; ; attempt++) {
       try {
         return await send(`/games/${intent.gameId}/actions`, {
@@ -129,11 +127,9 @@ export function createApiClient(options: ClientOptions = {}): ApiClient {
     async startGame(scenarioId) {
       const response = await send(`/scenarios/${scenarioId}/games`, { method: "POST" });
       if (response.status === 409) {
-        const error = (await response.json()) as ApiError;
-        if (error.code === "game_exists" && error.game_id !== null) {
-          return { kind: "exists", gameId: error.game_id };
-        }
-        throw new ApiFailure(409, error.code, error.message);
+        const error = await errorBody(response);
+        if (error.game_id !== null) return { kind: "exists", gameId: error.game_id };
+        throw failureFrom(response, error);
       }
       const { game_id, view } = (await ok(response)) as StartGameResponse;
       return { kind: "started", gameId: game_id, view };
@@ -153,14 +149,18 @@ export function createApiClient(options: ClientOptions = {}): ApiClient {
     },
 
     async submit(intent) {
-      const response = await submitOnce(intent);
-      if (response.status === 412 || response.status === 422) {
-        const error = (await response.json()) as ApiError;
-        if (response.status === 422) return { kind: "refused", reason: error.message };
-        if (error.current_view !== null) return { kind: "stale", view: error.current_view };
-        throw new ApiFailure(412, error.code, error.message);
+      const response = await postWithRetries(intent);
+      switch (response.status) {
+        case 412: {
+          const error = await errorBody(response);
+          if (error.current_view !== null) return { kind: "stale", view: error.current_view };
+          throw failureFrom(response, error);
+        }
+        case 422:
+          return { kind: "refused", reason: (await errorBody(response)).message };
+        default:
+          return { kind: "applied", view: (await ok(response)) as GameView };
       }
-      return { kind: "applied", view: (await ok(response)) as GameView };
     },
   };
 }
@@ -171,12 +171,20 @@ async function ok(response: Response): Promise<unknown> {
   return response.json();
 }
 
-/** A body that isn't an `ApiError` (a proxy's error page, say) keeps only the status. */
 async function failure(response: Response): Promise<ApiFailure> {
+  return failureFrom(response, await errorBody(response));
+}
+
+/** A body that isn't an `ApiError` (a proxy's error page, say) keeps only the status. */
+async function errorBody(response: Response): Promise<ApiError> {
   try {
-    const error = (await response.json()) as ApiError;
-    return new ApiFailure(response.status, error.code, error.message);
+    return (await response.json()) as ApiError;
   } catch {
-    return new ApiFailure(response.status, "internal", `HTTP ${response.status}`);
+    const message = `HTTP ${response.status}`;
+    return { code: "internal", message, game_id: null, current_view: null };
   }
+}
+
+function failureFrom(response: Response, error: ApiError): ApiFailure {
+  return new ApiFailure(response.status, error.code, error.message);
 }
