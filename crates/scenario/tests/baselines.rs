@@ -85,7 +85,8 @@ fn one_off_is_per_counterparty_and_amount_as_in_the_spike() {
     // day 2, and t21 stays one on day 3, while t08 and t33 now repeat.
     assert_eq!(one_off_with_t21(120.0, 2), [2.0, 1.0, 3.0, 4.0, 0.0, 0.0]);
     assert_eq!(one_off_with_t21(120.0, 3), [2.0, 3.0, 4.0, 4.0, 0.0, 0.0]);
-    // Amounts are compared to the cent.
+    // Amounts are compared to the cent: 40p apart differ, a fraction of a penny doesn't.
+    assert_eq!(one_off_with_t21(100.4, 2), [2.0, 1.0, 3.0, 4.0, 0.0, 0.0]);
     assert_eq!(one_off_with_t21(100.004, 2), [0.0, 1.0, 3.0, 4.0, 0.0, 0.0]);
 }
 
