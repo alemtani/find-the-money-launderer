@@ -14,6 +14,7 @@ mod error;
 pub mod hi_small;
 mod read;
 mod select;
+mod stub;
 
 pub use banks::{BankNames, bank_country};
 pub use config::{Config, parse_config, read_config};
@@ -22,3 +23,4 @@ pub use error::ExtractError;
 pub use select::{
     DataFiles, DatasetAccount, DatasetDay, MAX_CASH_OUT_DAY, RawTxn, Selection, select,
 };
+pub use stub::{Written, parse_written, read_written, stub};

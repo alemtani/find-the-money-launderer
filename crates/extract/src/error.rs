@@ -12,6 +12,8 @@ pub enum ExtractError {
     },
     #[error("config: {0}")]
     Config(String),
+    #[error("content: {0}")]
+    Content(String),
     #[error("{file} line {line}: {reason}")]
     BadRow {
         file: PathBuf,

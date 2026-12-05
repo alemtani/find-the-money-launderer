@@ -144,6 +144,37 @@ With bank-name content where each country's list has exactly one name, every nam
 | Crypto: "Coinvault" | 99 | Coinvault |
 
 
+## Stub
+
+The stub lists what still needs authored text: a name for every counterparty and a reference for every visible transaction.
+
+**Counterparties** (7) are the accounts in the visible rows and hidden hops that aren't a client's account at bank 10, so the same as the disguise's accounts less the seven client accounts. Each comes with every row it's in, visible or hidden, in row order:
+
+| Counterparty | Rows |
+|---|---|
+| `100000010` at 10 | 23 (hop) |
+| `100000020` at 220 | 0, 1, 7 (hop), 10, 21 |
+| `100000021` at 220 | 13, 18 |
+| `100000030` at 3301 | 4, 14 |
+| `100000031` at 3301 | 19, 23 (hop) |
+| `100000040` at 7 | 7 (hop), 17, 24 (hop) |
+| `100000099` at 99 | 8, 24 (hop) |
+
+They're listed bank by bank, banks in text order of their IDs (10, 220, 3301, 7, 99), accounts in text order within a bank. Rows 3, 11 and 15 are between clients (B to B, F to A, C to B), so they name no counterparty. D's `1000000D2` is in no selected row.
+
+**References** (14): the visible rows, 0, 1, 3, 4, 8, 10, 11, 13, 14, 15, 17, 18, 19 and 21. Hidden hops get none: a hop has no reference in the scenario file.
+
+Each row is described as day, time, from → to (a client by its letter, anyone else as bank/account), the amount paid and, when it differs, the amount received, and the format:
+
+| Row | Description |
+|---|---|
+| 4 | day 1 12:00: E → 3301/100000030, 100.00 USD → 50.00 EUR, Wire |
+| 11 | day 3 11:00: F → A, 50.00 USD → 41.00 GBP, Ach |
+| 14 | day 4 10:00: 3301/100000030 → C, 800.00 GBP, Ach (paid and received the same) |
+| 24 | day 12 12:00: 7/100000040 → 99/100000099, 690.00 USD, Ach (a hop, after the game window) |
+
+With content that already names `100000020` at 220 and both 3301 accounts, gives `100000021` at 220 only spaces and `100000010` an empty name, and references rows 0 and 1 but leaves rows 3 and 17 blank, the stub still lists 4 counterparties (`100000010`, `100000021`, `100000040`, `100000099`) and 12 references (every visible row but 0 and 1). Blank text counts as missing, so the stub's own empty entries are listed again.
+
 ## Other configs
 
 Each is `config.toml` with one change:
