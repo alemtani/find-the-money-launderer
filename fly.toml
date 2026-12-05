@@ -1,0 +1,34 @@
+# Fly.io: one machine with a volume for the SQLite file (DECISIONS.md, track D). Deploys come
+# from CI (track D3); the app name is set there.
+
+primary_region = "iad"
+
+[build]
+  dockerfile = "Dockerfile"
+
+[env]
+  DATABASE_PATH = "/data/game.sqlite"
+
+[mounts]
+  source = "game_data"
+  destination = "/data"
+
+[http_service]
+  internal_port = 8080
+  force_https = true
+  # One machine, always on: SQLite allows one writer, and a stopped machine is a cold start on
+  # a phone.
+  auto_stop_machines = "off"
+  auto_start_machines = true
+  min_machines_running = 1
+
+  [[http_service.checks]]
+    method = "GET"
+    path = "/api/v1/health"
+    interval = "15s"
+    timeout = "2s"
+    grace_period = "10s"
+
+[[vm]]
+  size = "shared-cpu-1x"
+  memory = "256mb"
