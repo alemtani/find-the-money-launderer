@@ -134,7 +134,10 @@ fn every_dataset_country_has_its_home_currency() {
 
 #[test]
 fn an_american_bank_uses_dollars_and_an_unknown_country_has_no_currency() {
-    assert_eq!(home_currency("Savings Bank of Nowhere"), Some(Currency::USD));
+    assert_eq!(
+        home_currency("Savings Bank of Nowhere"),
+        Some(Currency::USD)
+    );
     assert_eq!(home_currency("Atlantis Bank #4"), None);
 }
 

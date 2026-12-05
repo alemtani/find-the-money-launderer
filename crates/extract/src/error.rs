@@ -52,6 +52,8 @@ pub enum ExtractError {
     },
     #[error("bank names: {0:?} is given twice")]
     BankNameTwice(String),
+    /// A client, counterparty or visible transaction with no content entry, or an entry that
+    /// matches none, all listed in key order.
     #[error("content: {}", mismatch(missing, unmatched))]
     ContentMismatch {
         missing: Vec<ContentKey>,
@@ -59,6 +61,18 @@ pub enum ExtractError {
     },
 }
 
+/// What a [`ExtractError::ContentMismatch`] lists, each part only when it has entries.
 fn mismatch(missing: &[ContentKey], unmatched: &[ContentKey]) -> String {
-    todo!()
+    let list = |keys: &[ContentKey]| {
+        let keys: Vec<String> = keys.iter().map(ToString::to_string).collect();
+        keys.join(", ")
+    };
+    let mut parts = Vec::new();
+    if !missing.is_empty() {
+        parts.push(format!("no entry for {}", list(missing)));
+    }
+    if !unmatched.is_empty() {
+        parts.push(format!("entries that match nothing: {}", list(unmatched)));
+    }
+    parts.join("; ")
 }

@@ -78,7 +78,10 @@ fn content_toml_gives_every_section() {
     let letters: Vec<&str> = c.clients.iter().map(|c| c.id.as_str()).collect();
     assert_eq!(letters, ["A", "B", "C", "D", "E", "F"]);
     assert_eq!(c.counterparties["220"]["100000021"], "Hafen Logistik");
-    assert_eq!(c.counterparties.values().map(BTreeMap::len).sum::<usize>(), 7);
+    assert_eq!(
+        c.counterparties.values().map(BTreeMap::len).sum::<usize>(),
+        7
+    );
     assert_eq!(c.references[&21], "Software");
     assert_eq!(c.references.len(), 14);
     assert_eq!(c.debrief.decoys.len(), 2);
@@ -243,37 +246,47 @@ fn clients_are_in_letter_order_whatever_the_contents_order() {
 
 // ---- The join: transactions ------------------------------------------------------------------
 
+/// The visible rows in the dataset's (day, minute, row) order, which is ID order: row, day,
+/// dataset minute, from, to (`bank/account`, or a client's account at bank 10 by its letter)
+/// and reference.
+const VISIBLE: [(u64, u8, u16, &str, &str, &str); 14] = [
+    (1, 1, 555, "A", "220/100000020", "Paper order 11"),
+    (3, 1, 690, "B", "10/1000000B2", "Move to savings"),
+    (4, 1, 720, "E", "3301/100000030", "Tea, first shipment"),
+    (0, 2, 480, "A", "220/100000020", "Paper order 12"),
+    (8, 2, 840, "99/100000099", "C", "Cash deposit"),
+    (10, 3, 540, "220/100000020", "C", "Card stock"),
+    (11, 3, 660, "F", "A", "Bread for the studio"),
+    (13, 4, 510, "220/100000021", "C", "Card stock, rare"),
+    (14, 4, 600, "3301/100000030", "C", "Card stock, boxed"),
+    (15, 4, 960, "C", "B", "Shop rent share"),
+    (19, 5, 540, "C", "3301/100000031", "Consignment"),
+    (17, 5, 870, "C", "7/100000040", "Freight"),
+    (18, 5, 870, "C", "220/100000021", "Stock return"),
+    (21, 5, 1439, "D", "220/100000020", "Software"),
+];
+
+/// The disguised ID of an account written as in [`VISIBLE`].
+fn account_id(d: &Disguise, written: &str) -> AccountId {
+    let a = match written.split_once('/') {
+        Some((bank, account)) => acct(bank, account),
+        None => acct("10", &format!("10000000{written}")),
+    };
+    d.accounts[&a].clone()
+}
+
 #[test]
 fn transactions_are_the_visible_rows_in_id_order_with_warped_minutes_and_references() {
     let (d, s) = joined();
-    let a = |bank: &str, account: &str| d.accounts[&acct(bank, account)].clone();
-    let client_acct = |letter: &str| a("10", &format!("10000000{letter}"));
-    // (row, day, dataset minute, from, to, reference), in the dataset's (day, minute, row)
-    // order, which is ID order.
-    let expected = [
-        (1, 1, 555, client_acct("A"), a("220", "100000020"), "Paper order 11"),
-        (3, 1, 690, client_acct("B"), a("10", "1000000B2"), "Move to savings"),
-        (4, 1, 720, client_acct("E"), a("3301", "100000030"), "Tea, first shipment"),
-        (0, 2, 480, client_acct("A"), a("220", "100000020"), "Paper order 12"),
-        (8, 2, 840, a("99", "100000099"), client_acct("C"), "Cash deposit"),
-        (10, 3, 540, a("220", "100000020"), client_acct("C"), "Card stock"),
-        (11, 3, 660, client_acct("F"), client_acct("A"), "Bread for the studio"),
-        (13, 4, 510, a("220", "100000021"), client_acct("C"), "Card stock, rare"),
-        (14, 4, 600, a("3301", "100000030"), client_acct("C"), "Card stock, boxed"),
-        (15, 4, 960, client_acct("C"), client_acct("B"), "Shop rent share"),
-        (19, 5, 540, client_acct("C"), a("3301", "100000031"), "Consignment"),
-        (17, 5, 870, client_acct("C"), a("7", "100000040"), "Freight"),
-        (18, 5, 870, client_acct("C"), a("220", "100000021"), "Stock return"),
-        (21, 5, 1439, client_acct("D"), a("220", "100000020"), "Software"),
-    ];
     let ids: Vec<_> = s.transactions.iter().map(|t| &t.id).collect();
     assert!(ids.is_sorted(), "transactions in ID order");
-    assert_eq!(s.transactions.len(), expected.len());
-    for (t, (row, day, minute, from, to, reference)) in s.transactions.iter().zip(expected) {
+    assert_eq!(s.transactions.len(), VISIBLE.len());
+    for (t, (row, day, minute, from, to, reference)) in s.transactions.iter().zip(VISIBLE) {
         assert_eq!(t.id, d.txns[&row], "row {row}");
         assert_eq!(t.day, day, "row {row}");
         assert_eq!(t.minute, d.warp.apply(minute), "row {row}");
-        assert_eq!((&t.from, &t.to), (&from, &to), "row {row}");
+        let ends = (account_id(&d, from), account_id(&d, to));
+        assert_eq!((t.from.clone(), t.to.clone()), ends, "row {row}");
         assert_eq!(t.reference, reference, "row {row}");
     }
 }
@@ -281,11 +294,19 @@ fn transactions_are_the_visible_rows_in_id_order_with_warped_minutes_and_referen
 #[test]
 fn transactions_keep_their_amounts_currencies_and_format() {
     let (d, s) = joined();
-    let txn = |row: u64| s.transactions.iter().find(|t| t.id == d.txns[&row]).unwrap();
+    let txn = |row: u64| {
+        s.transactions
+            .iter()
+            .find(|t| t.id == d.txns[&row])
+            .unwrap()
+    };
     // Row 4: 100.00 USD paid, 50.00 EUR received, by wire.
     let t = txn(4);
     assert_eq!((t.amount_paid, t.currency_paid), (100.0, Currency::USD));
-    assert_eq!((t.amount_received, t.currency_received), (50.0, Currency::EUR));
+    assert_eq!(
+        (t.amount_received, t.currency_received),
+        (50.0, Currency::EUR)
+    );
     assert_eq!(t.format, PaymentFormat::Wire);
     // Row 8: 3000.00 USD in cash.
     let t = txn(8);
@@ -297,7 +318,10 @@ fn transactions_keep_their_amounts_currencies_and_format() {
 fn blank_text_is_kept_for_lint_to_refuse() {
     let (d, s) = joined_with(|c| {
         c.references.insert(0, String::new());
-        c.counterparties.get_mut("220").unwrap().insert("100000020".into(), " ".into());
+        c.counterparties
+            .get_mut("220")
+            .unwrap()
+            .insert("100000020".into(), " ".into());
     });
     let s = s.unwrap();
     let t = s.transactions.iter().find(|t| t.id == d.txns[&0]).unwrap();
@@ -309,7 +333,11 @@ fn blank_text_is_kept_for_lint_to_refuse() {
 #[test]
 fn usd_rates_are_the_selections() {
     let (_, s) = joined();
-    let want = BTreeMap::from([(Currency::EUR, 2.5), (Currency::GBP, 1.25), (Currency::USD, 1.0)]);
+    let want = BTreeMap::from([
+        (Currency::EUR, 2.5),
+        (Currency::GBP, 1.25),
+        (Currency::USD, 1.0),
+    ]);
     assert_eq!(s.usd_rates, want);
 }
 

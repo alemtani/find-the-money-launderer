@@ -28,6 +28,8 @@ pub(crate) struct Country {
     /// The country as HI-Small names it in "*Country* Bank #N".
     prefix: &'static str,
     name: &'static str,
+    /// The bank's home currency.
+    currency: Currency,
     /// An IBAN's country code; `None` for a domestic style.
     iban: Option<&'static str>,
     /// The part every account at one bank shares (sort code, bank code), if the style has one;
@@ -39,10 +41,11 @@ pub(crate) struct Country {
 /// A country whose numbers are IBANs: bank part, then account part, as the IBAN registry
 /// lays out its BBAN.
 macro_rules! iban {
-    ($prefix:literal, $code:literal, $bank:literal, $account:literal) => {
+    ($prefix:literal, $currency:ident, $code:literal, $bank:literal, $account:literal) => {
         Country {
             prefix: $prefix,
             name: $prefix,
+            currency: Currency::$currency,
             iban: Some($code),
             bank: Some($bank),
             account: $account,
@@ -52,10 +55,11 @@ macro_rules! iban {
 
 /// A country with its own domestic style: bank part, then account part.
 macro_rules! domestic {
-    ($prefix:literal, $name:literal, $bank:literal, $account:literal) => {
+    ($prefix:literal, $name:literal, $currency:ident, $bank:literal, $account:literal) => {
         Country {
             prefix: $prefix,
             name: $name,
+            currency: Currency::$currency,
             iban: None,
             bank: Some($bank),
             account: $account,
@@ -66,50 +70,63 @@ macro_rules! domestic {
 /// Banks named any other way ("First Bank of Miami", "Oasis Thrift") are American. Routing
 /// numbers start with 0 (real ones start 00 to 12): nine digits starting "80" would read as a
 /// dataset account ID to scenario lint.
-const UNITED_STATES: Country = domestic!("", "United States", "ABA 0######## ", "##########");
+const UNITED_STATES: Country = domestic!("", "United States", USD, "ABA 0######## ", "##########");
 
 /// Every "*Country* Bank #N" country in HI-Small. IBAN layouts (bank part, then account part)
 /// follow the IBAN registry; "Crytpo" is the dataset's spelling.
 const COUNTRIES: [Country; 33] = [
-    domestic!("Australia", "Australia", "BSB ###-### ", "########"),
-    iban!("Austria", "AT", "#####", "###########"),
-    iban!("Belgium", "BE", "###", "#########"),
-    domestic!("Brazil", "Brazil", "Ag. #### ", "C/C #####-#"),
-    domestic!("Canada", "Canada", "#####-### ", "#######"),
-    domestic!("China", "China", "62####", "#############"),
-    iban!("Croatia", "HR", "#######", "##########"),
+    domestic!("Australia", "Australia", AUD, "BSB ###-### ", "########"),
+    iban!("Austria", EUR, "AT", "#####", "###########"),
+    iban!("Belgium", EUR, "BE", "###", "#########"),
+    domestic!("Brazil", "Brazil", BRL, "Ag. #### ", "C/C #####-#"),
+    domestic!("Canada", "Canada", CAD, "#####-### ", "#######"),
+    domestic!("China", "China", CNY, "62####", "#############"),
+    iban!("Croatia", EUR, "HR", "#######", "##########"),
     Country {
         prefix: "Crytpo",
         name: "Crypto",
+        currency: Currency::BTC,
         iban: None,
         bank: None,
         account: "bc1q**************************************",
     },
-    iban!("Cyprus", "CY", "########", "################"),
-    iban!("Estonia", "EE", "##", "##############"),
-    iban!("Finland", "FI", "###", "###########"),
-    iban!("France", "FR", "##########", "#############"),
-    iban!("Germany", "DE", "########", "##########"),
-    iban!("Greece", "GR", "#######", "################"),
-    domestic!("India", "India", "IFSC @@@@0###### ", "A/C ###########"),
-    iban!("Ireland", "IE", "@@@@######", "########"),
-    iban!("Israel", "IL", "######", "#############"),
-    iban!("Italy", "IT", "@##########", "############"),
-    domestic!("Japan", "Japan", "####-### ", "#######"),
-    iban!("Latvia", "LV", "@@@@", "#############"),
-    iban!("Lithuania", "LT", "#####", "###########"),
-    iban!("Luxembourg", "LU", "###", "#############"),
-    iban!("Malta", "MT", "@@@@#####", "##################"),
-    domestic!("Mexico", "Mexico", "### ### ", "########### #"),
-    iban!("Netherlands", "NL", "@@@@", "##########"),
-    iban!("Portugal", "PT", "########", "#############"),
-    domestic!("Russia", "Russia", "BIK 04####### ", "####################"),
-    iban!("Saudi Arabia", "SA", "##", "##################"),
-    iban!("Slovakia", "SK", "####", "################"),
-    iban!("Slovenia", "SI", "#####", "##########"),
-    iban!("Spain", "ES", "########", "############"),
-    iban!("Switzerland", "CH", "#####", "############"),
-    domestic!("UK", "United Kingdom", "##-##-## ", "########"),
+    iban!("Cyprus", EUR, "CY", "########", "################"),
+    iban!("Estonia", EUR, "EE", "##", "##############"),
+    iban!("Finland", EUR, "FI", "###", "###########"),
+    iban!("France", EUR, "FR", "##########", "#############"),
+    iban!("Germany", EUR, "DE", "########", "##########"),
+    iban!("Greece", EUR, "GR", "#######", "################"),
+    domestic!(
+        "India",
+        "India",
+        INR,
+        "IFSC @@@@0###### ",
+        "A/C ###########"
+    ),
+    iban!("Ireland", EUR, "IE", "@@@@######", "########"),
+    iban!("Israel", ILS, "IL", "######", "#############"),
+    iban!("Italy", EUR, "IT", "@##########", "############"),
+    domestic!("Japan", "Japan", JPY, "####-### ", "#######"),
+    iban!("Latvia", EUR, "LV", "@@@@", "#############"),
+    iban!("Lithuania", EUR, "LT", "#####", "###########"),
+    iban!("Luxembourg", EUR, "LU", "###", "#############"),
+    iban!("Malta", EUR, "MT", "@@@@#####", "##################"),
+    domestic!("Mexico", "Mexico", MXN, "### ### ", "########### #"),
+    iban!("Netherlands", EUR, "NL", "@@@@", "##########"),
+    iban!("Portugal", EUR, "PT", "########", "#############"),
+    domestic!(
+        "Russia",
+        "Russia",
+        RUB,
+        "BIK 04####### ",
+        "####################"
+    ),
+    iban!("Saudi Arabia", SAR, "SA", "##", "##################"),
+    iban!("Slovakia", EUR, "SK", "####", "################"),
+    iban!("Slovenia", EUR, "SI", "#####", "##########"),
+    iban!("Spain", EUR, "ES", "########", "############"),
+    iban!("Switzerland", CHF, "CH", "#####", "############"),
+    domestic!("UK", "United Kingdom", GBP, "##-##-## ", "########"),
 ];
 
 /// Draws [`fresh`] makes before it gives up.
@@ -140,7 +157,7 @@ pub fn bank_country(dataset_name: &str) -> Option<&'static str> {
 /// The home currency of a bank with this HI-Small name, from its country ([`bank_country`]):
 /// "UK Bank #29" is GBP, "Crytpo Bank #5" BTC. `None` where `bank_country` has none.
 pub fn home_currency(dataset_name: &str) -> Option<Currency> {
-    todo!()
+    country_of(dataset_name).map(|c| c.currency)
 }
 
 /// The country of every bank in `banks`, from its dataset name.
