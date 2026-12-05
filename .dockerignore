@@ -1,0 +1,16 @@
+# Only the sources the image builds from. Scenarios never go in the build context: the fixture
+# is mounted for local runs, and real ones are added at deploy time.
+.git
+target
+data
+spike
+fixtures
+docs
+mutants.out*
+web/node_modules
+web/dist
+web/test-results
+web/playwright-report
+**/.env
+**/.env.*
+**/kaggle.json
