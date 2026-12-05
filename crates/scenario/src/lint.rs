@@ -268,9 +268,6 @@ fn client_accounts(ctx: &Ctx) -> Vec<Problem> {
 struct Movement<'a> {
     by: String,
     day: Day,
-    /// The latest day it may fall on: *k* for a transaction. A hidden hop may fall after the
-    /// cash-out: a pattern's tail hops stay in the debrief.
-    last_day: Day,
     minute: Minute,
     amounts: Vec<f64>,
     currencies: Vec<&'a Currency>,
@@ -280,7 +277,6 @@ fn movements(s: &Scenario) -> Vec<Movement<'_>> {
     let txns = s.transactions.iter().map(|t| Movement {
         by: format!("transaction {}", t.id),
         day: t.day,
-        last_day: s.answer.cash_out_day,
         minute: t.minute,
         amounts: vec![t.amount_paid, t.amount_received],
         currencies: vec![&t.currency_paid, &t.currency_received],
@@ -293,7 +289,6 @@ fn movements(s: &Scenario) -> Vec<Movement<'_>> {
         .map(|(i, h)| Movement {
             by: format!("hidden hop {}", i + 1),
             day: h.day,
-            last_day: Day::MAX,
             minute: h.minute,
             amounts: vec![h.amount_paid],
             currencies: vec![&h.currency_paid],
@@ -305,7 +300,7 @@ fn days_and_minutes(ctx: &Ctx) -> Vec<Problem> {
     let in_play = |day: Day| (1..=ctx.k).contains(&day);
     let mut p = Vec::new();
     for m in &ctx.movements {
-        if !(1..=m.last_day).contains(&m.day) {
+        if !in_play(m.day) {
             p.push(Problem::DayOutOfRange {
                 referenced_by: m.by.clone(),
                 day: m.day,
