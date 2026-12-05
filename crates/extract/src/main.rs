@@ -1,29 +1,30 @@
 //! `extract select DATA_DIR CONFIG`: read HI-Small and print what the config selects.
+//! `extract stub DATA_DIR CONFIG [CONTENT]`: print every counterparty and transaction that
+//! `CONTENT` (the scenario's `content.toml`, if any yet) gives no text, for authoring.
 //!
-//! The summary names the launderer and the cash-out, so run it only where the answer key may
-//! be seen: locally, on the admin repository's data. Exit codes: 0 selected, 1 the config or
-//! the data can't give a scenario, 2 bad usage.
+//! Both print dataset keys, and the summary names the launderer and the cash-out, so run them
+//! only where the answer key may be seen: locally, on the admin repository's data. Exit codes:
+//! 0 done, 1 the config, content or data can't give a scenario, 2 bad usage.
 
 use std::path::{Path, PathBuf};
 use std::process::ExitCode;
 
-use extract::{Config, DataFiles, ExtractError, Selection, read_config, select};
+use extract::{
+    DataFiles, ExtractError, Selection, Written, read_config, read_written, select, stub,
+};
 
-const USAGE: &str = "usage: extract select DATA_DIR CONFIG";
+const USAGE: &str =
+    "usage: extract select DATA_DIR CONFIG\n       extract stub DATA_DIR CONFIG [CONTENT]";
 
 fn main() -> ExitCode {
     let args: Vec<PathBuf> = std::env::args_os().skip(1).map(PathBuf::from).collect();
-    let [command, data, config] = &args[..] else {
+    let Some(result) = run(&args) else {
         eprintln!("{USAGE}");
         return ExitCode::from(2);
     };
-    if command != Path::new("select") {
-        eprintln!("{USAGE}");
-        return ExitCode::from(2);
-    }
-    match run(data, config) {
-        Ok((config, s)) => {
-            print!("{}", summary(&s, config.pattern));
+    match result {
+        Ok(text) => {
+            print!("{text}");
             ExitCode::SUCCESS
         }
         Err(e) => {
@@ -33,10 +34,37 @@ fn main() -> ExitCode {
     }
 }
 
-fn run(data: &Path, config: &Path) -> Result<(Config, Selection), ExtractError> {
+/// The command's output, or `None` for bad usage.
+fn run(args: &[PathBuf]) -> Option<Result<String, ExtractError>> {
+    let (command, rest) = args.split_first()?;
+    Some(match (command.to_str()?, rest) {
+        ("select", [data, config]) => {
+            selected(data, config).map(|(pattern, s)| summary(&s, pattern))
+        }
+        ("stub", [data, config, content @ ..]) if content.len() <= 1 => {
+            stub_text(data, config, content.first())
+        }
+        _ => return None,
+    })
+}
+
+fn selected(data: &Path, config: &Path) -> Result<(u32, Selection), ExtractError> {
     let config = read_config(config)?;
     let selection = select(&DataFiles::in_dir(data), &config)?;
-    Ok((config, selection))
+    Ok((config.pattern, selection))
+}
+
+fn stub_text(
+    data: &Path,
+    config: &Path,
+    content: Option<&PathBuf>,
+) -> Result<String, ExtractError> {
+    let written = match content {
+        Some(path) => read_written(path)?,
+        None => Written::default(),
+    };
+    let (_, selection) = selected(data, config)?;
+    Ok(stub(&selection, &written))
 }
 
 fn summary(s: &Selection, pattern: u32) -> String {
