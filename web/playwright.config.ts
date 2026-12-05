@@ -4,7 +4,7 @@ import { join } from "node:path";
 import { defineConfig, devices } from "@playwright/test";
 
 // The real Rust server on the fixture with a fresh SQLite file, behind the Vite dev server's
-// proxy (DECISIONS.md, track C).
+// proxy (DECISIONS.md, track C). Dev mode is on, for the dev reset's "Discard game".
 const apiPort = "8787";
 const webPort = "5173";
 const database = join(mkdtempSync(join(tmpdir(), "ftml-e2e-")), "games.sqlite");
@@ -26,7 +26,12 @@ export default defineConfig({
     {
       command: "cargo run --locked -p server",
       cwd: "..",
-      env: { SCENARIOS_DIR: "fixtures/scenarios", DATABASE_PATH: database, PORT: apiPort },
+      env: {
+        SCENARIOS_DIR: "fixtures/scenarios",
+        DATABASE_PATH: database,
+        PORT: apiPort,
+        DEV_MODE: "1",
+      },
       // Unauthenticated, so 401: Playwright counts that as up.
       url: `http://localhost:${apiPort}/api/v1/scenarios`,
       timeout: 300_000,
