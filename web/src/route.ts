@@ -5,14 +5,15 @@ import type { GameId } from "./api/generated/GameId";
 export type Route =
   | { screen: "cases" }
   | { screen: "briefing"; gameId: GameId }
-  | { screen: "game"; gameId: GameId };
+  | { screen: "game"; gameId: GameId }
+  | { screen: "debrief"; gameId: GameId };
 
 /** An unknown hash is the case list. */
 export function parseRoute(hash: string): Route {
-  const match = /^#\/games\/([^/]+)(\/briefing)?$/.exec(hash);
+  const match = /^#\/games\/([^/]+)(?:\/(briefing|debrief))?$/.exec(hash);
   if (match === null) return { screen: "cases" };
   const gameId = match[1]!;
-  return match[2] ? { screen: "briefing", gameId } : { screen: "game", gameId };
+  return { screen: match[2] === undefined ? "game" : (match[2] as "briefing" | "debrief"), gameId };
 }
 
 export function routeHash(route: Route): string {
@@ -23,6 +24,8 @@ export function routeHash(route: Route): string {
       return `#/games/${route.gameId}/briefing`;
     case "game":
       return `#/games/${route.gameId}`;
+    case "debrief":
+      return `#/games/${route.gameId}/debrief`;
   }
 }
 
