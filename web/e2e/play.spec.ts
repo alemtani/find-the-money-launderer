@@ -1,7 +1,9 @@
 import { expect, type Page, test } from "@playwright/test";
 
 // C2: playing the fixture with End day alone, and resuming after a reload. Expected values are
-// from fixtures/scenarios/fixture/EXPECTED.md ("Released transactions") and v1.json.
+// from fixtures/scenarios/fixture/EXPECTED.md ("Released transactions") and v1.json. The day view
+// opens on the first client's tab, Test Street Bakery (A): t01 and t08 on day 1, then t10 and t21
+// on day 2, then t23, t29 and t33 on day 3.
 
 const shot = (page: Page, name: string, project: string) =>
   page.screenshot({ path: `test-results/screenshots/${name}-${project}.png`, fullPage: true });
@@ -44,15 +46,15 @@ test("plays the fixture to money_gone with End day alone", async ({ page }, test
 
   await expect(page.getByRole("heading", { level: 2 })).toHaveText("Day 1 · Thursday");
   await expect(page.getByText("2 SARs left")).toBeVisible();
-  await expect(rows(page)).toHaveCount(9);
+  await expect(rows(page)).toHaveCount(2);
   await expect(rows(page).first()).toHaveText(t01);
 
   await endDay(page, "Day 2 · Friday");
-  await expect(rows(page)).toHaveCount(22);
-  // Latest day first, in time order within a day: day 2's 13 rows (t10–t22), then day 1's.
+  await expect(rows(page)).toHaveCount(4);
+  // Latest day first, in time order within a day: day 2's t10 and t21, then day 1's t01 and t08.
   await expect(rows(page).first()).toContainText("206:00Test Street Bakery"); // t10
-  await expect(rows(page).nth(12)).toContainText("219:00Takings Collection Test"); // t22
-  await expect(rows(page).nth(13)).toHaveText(t01);
+  await expect(rows(page).nth(1)).toContainText("218:00Card Takings LtdTest Street Bakery"); // t21
+  await expect(rows(page).nth(2)).toHaveText(t01);
   // The table scrolls sideways in its own box; the page never does, phone included.
   const overflow = await page.evaluate(
     () => document.documentElement.scrollWidth - document.documentElement.clientWidth,
@@ -61,14 +63,14 @@ test("plays the fixture to money_gone with End day alone", async ({ page }, test
   await shot(page, "day-2", project);
 
   await endDay(page, "Day 3 · Saturday");
-  await expect(rows(page)).toHaveCount(34);
+  await expect(rows(page)).toHaveCount(7);
 
   await page.getByRole("button", { name: "End day" }).click();
   await expect(page.getByRole("heading", { name: "Done a runner. [leak:verdict-money-gone]" }))
     .toBeVisible();
   await expect(page.getByRole("button", { name: "End day" })).toHaveCount(0);
-  // Day 4 (the cash-out day) is never released to the game view.
-  await expect(rows(page)).toHaveCount(34);
+  // Day 4 (t37, t38 for A) is never released to the game view.
+  await expect(rows(page)).toHaveCount(7);
   await shot(page, "money-gone", project);
 });
 
@@ -79,7 +81,7 @@ test("resumes the game after a reload", async ({ page }, testInfo) => {
 
   await page.reload();
   await expect(page.getByRole("heading", { level: 2 })).toHaveText("Day 2 · Friday");
-  await expect(rows(page)).toHaveCount(22);
+  await expect(rows(page)).toHaveCount(4);
 
   await page.getByRole("link", { name: "Your cases" }).click();
   await expect(page.getByRole("button", { name: "Resume" })).toBeVisible();
@@ -91,7 +93,7 @@ test("resumes the game after a reload", async ({ page }, testInfo) => {
 test("Try again resubmits the same End day after the connection drops", async ({ page }) => {
   await startTheCase(page);
   await page.getByRole("button", { name: "Start day 1" }).click();
-  await expect(rows(page)).toHaveCount(9);
+  await expect(rows(page)).toHaveCount(2);
 
   // Every attempt fails in the network (the client's own retries included) until we let one
   // through. Each carries the same Idempotency-Key: it's one intent.
@@ -110,7 +112,7 @@ test("Try again resubmits the same End day after the connection drops", async ({
   online = true;
   await tryAgain.click();
   await expect(page.getByRole("heading", { level: 2 })).toHaveText("Day 2 · Friday");
-  await expect(rows(page)).toHaveCount(22);
+  await expect(rows(page)).toHaveCount(4);
   await expect(tryAgain).toHaveCount(0);
   expect(keys).toHaveLength(4); // three attempts, then the Try again
   expect(new Set(keys).size).toBe(1);
