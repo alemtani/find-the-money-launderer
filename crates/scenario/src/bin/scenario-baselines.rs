@@ -8,6 +8,7 @@
 use std::path::{Path, PathBuf};
 use std::process::ExitCode;
 
+use scenario::ClientId;
 use scenario::baselines::rankings;
 
 fn main() -> ExitCode {
@@ -52,13 +53,8 @@ fn check(file: &Path) -> bool {
         println!("{f} day {day}: {name}: {picks}");
         if top.contains(&launderer) {
             passed = false;
-            let others: Vec<_> = top.into_iter().filter(|c| *c != launderer).collect();
-            let tied = if others.is_empty() {
-                String::new()
-            } else {
-                format!(", tied with {}", join(others.into_iter()))
-            };
-            println!("::error file={f}::day {day}: {name} picks the launderer ({launderer}){tied}");
+            let hit = describe_hit(&top, launderer);
+            println!("::error file={f}::day {day}: {name} picks the launderer {hit}");
         }
     }
     if passed {
@@ -67,6 +63,16 @@ fn check(file: &Path) -> bool {
     passed
 }
 
-fn join<'a>(clients: impl Iterator<Item = &'a scenario::ClientId>) -> String {
+/// "(C)", or "(C), tied with D" when others share the top.
+fn describe_hit(top: &[&ClientId], launderer: &ClientId) -> String {
+    let others: Vec<&ClientId> = top.iter().copied().filter(|c| *c != launderer).collect();
+    if others.is_empty() {
+        format!("({launderer})")
+    } else {
+        format!("({launderer}), tied with {}", join(others.into_iter()))
+    }
+}
+
+fn join<'a>(clients: impl Iterator<Item = &'a ClientId>) -> String {
     clients.map(|c| c.as_str()).collect::<Vec<_>>().join(", ")
 }

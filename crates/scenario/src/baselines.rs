@@ -4,7 +4,7 @@
 //!
 //! The scenario is assumed to pass lint: a currency without a USD rate panics.
 
-use std::collections::{BTreeMap, BTreeSet, HashMap};
+use std::collections::{BTreeMap, HashMap};
 
 use crate::model::{AccountId, ClientId, Day, Holder, PaymentFormat, Scenario, Txn};
 use crate::money::approx_eq;
@@ -130,20 +130,11 @@ impl<'a> Activity<'a> {
     }
 
     fn score(&self, s: &Scenario, baseline: Baseline) -> f64 {
-        let usd = |t: &&Txn| t.amount_paid * s.usd_rates[&t.currency_paid];
         let home = s.case.home_currency;
-        let count = |n: usize| n as f64;
         match baseline {
-            Baseline::HighestVolume => self.txns.iter().map(usd).sum(),
-            Baseline::MostCash => self
-                .txns
-                .iter()
-                .filter(|t| t.format == PaymentFormat::Cash)
-                .map(usd)
-                .sum(),
-            Baseline::MostUniqueCounterparties => {
-                count(self.counterparties.iter().collect::<BTreeSet<_>>().len())
-            }
+            Baseline::HighestVolume => self.usd(s, |_| true),
+            Baseline::MostCash => self.usd(s, |t| t.format == PaymentFormat::Cash),
+            Baseline::MostUniqueCounterparties => count(self.times_seen().len()),
             Baseline::MostForeignCurrency => count(
                 self.txns
                     .iter()
@@ -151,12 +142,31 @@ impl<'a> Activity<'a> {
                     .count(),
             ),
             Baseline::MostOneOffCounterparties => {
-                let mut seen: BTreeMap<&AccountId, usize> = BTreeMap::new();
-                for a in &self.counterparties {
-                    *seen.entry(a).or_default() += 1;
-                }
-                count(seen.values().filter(|&&n| n == 1).count())
+                count(self.times_seen().values().filter(|&&n| n == 1).count())
             }
         }
     }
+
+    /// The USD value of the amount paid, over the transactions `keep` accepts.
+    fn usd(&self, s: &Scenario, keep: impl Fn(&Txn) -> bool) -> f64 {
+        self.txns
+            .iter()
+            .filter(|t| keep(t))
+            .map(|t| t.amount_paid * s.usd_rates[&t.currency_paid])
+            .sum()
+    }
+
+    /// How many of the client's transactions each counterparty is in.
+    fn times_seen(&self) -> BTreeMap<&AccountId, usize> {
+        let mut seen = BTreeMap::new();
+        for a in &self.counterparties {
+            *seen.entry(*a).or_default() += 1;
+        }
+        seen
+    }
+}
+
+/// A count as a score.
+fn count(n: usize) -> f64 {
+    n as f64
 }
