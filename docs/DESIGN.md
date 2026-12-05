@@ -214,7 +214,7 @@ All under `/api/v1/` (versioned: app-store clients lag behind the server). Every
 | Method and path | Does | Returns |
 |---|---|---|
 | `POST /api/v1/players` | Create an anonymous player identity | `201`, `{ player_token }` |
-| `GET /api/v1/scenarios` | The case list: ID, title, bank, country, and this player's status and game ID for each | `200` |
+| `GET /api/v1/scenarios` | The case list: ID, title, bank, country, and this player's status and game ID for each; whether dev mode is on | `200` |
 | `POST /api/v1/scenarios/{scenario_id}/games` | Start a game on that scenario, pinned to its current version | `201`, `Location: /api/v1/games/{game_id}`, the game ID and the view · `409` with the existing game ID if this player already has one · `404` unknown scenario |
 | `GET /api/v1/games/{game_id}` | Read the game (resume) | `200` view with `ETag`, or `304 Not Modified` |
 | `POST /api/v1/games/{game_id}/actions` | `{ "type": "end_day" }`, `{ "type": "file_sar", "client": "D", "reason": "…" }` or `{ "type": "give_up" }` | `200` new view with `ETag` |
