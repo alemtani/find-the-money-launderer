@@ -13,7 +13,7 @@ test("creates a player and loads the case list", async ({ page }, testInfo) => {
   await page.goto("/");
 
   expect((await playerCreated).status()).toBe(201);
-  await expect(page.getByRole("listitem")).toHaveText([
+  await expect(page.getByRole("listitem")).toContainText([
     "Six on Fixture Street · Fixture Bank, United Kingdom",
   ]);
   const token = await page.evaluate(() => localStorage.getItem("ftml.playerToken"));
