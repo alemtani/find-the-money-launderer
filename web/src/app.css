@@ -44,3 +44,28 @@ td {
 td.amount {
   text-align: right;
 }
+/* The tab strip scrolls sideways on its own, like the table. */
+.tabs {
+  display: flex;
+  gap: 4px;
+  overflow-x: auto;
+  margin-top: 16px;
+  border-bottom: 1px solid #ccc;
+}
+.tabs button {
+  flex: none;
+  border: 1px solid #ccc;
+  border-bottom: none;
+  background: #f4f4f4;
+  border-radius: 6px 6px 0 0;
+}
+.tabs button[aria-selected="true"] {
+  background: #fff;
+  font-weight: 600;
+}
+.client-card h3 {
+  margin-bottom: 4px;
+}
+.client-card ul {
+  padding-left: 20px;
+}

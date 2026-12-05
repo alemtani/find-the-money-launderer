@@ -1,10 +1,17 @@
-import type { ReactNode } from "react";
+import { type ReactNode, useState } from "react";
 import type { GameView } from "../api/generated/GameView";
+import type { TxnView } from "../api/generated/TxnView";
 import { accountName, formatAmount, formatPayment, formatTime } from "../format";
+import { ClientCard } from "./ClientCard";
+import { ClientTabs } from "./ClientTabs";
+import { clientTransactions } from "./clients";
 
-/** The case header, the day (or the verdict once the game ends), the actions and the table. */
+/** The case header, the day (or the verdict once the game ends), the actions, the client tabs. */
 export function DayView({ view, actions }: { view: GameView; actions: ReactNode }) {
   const { status } = view;
+  // Which tab is open is display state: it survives End day, not a reload.
+  const [openId, setOpenId] = useState(view.clients[0]?.id);
+  const client = view.clients.find((c) => c.id === openId) ?? view.clients[0];
   return (
     <main>
       <p className="inline-row">
@@ -27,7 +34,15 @@ export function DayView({ view, actions }: { view: GameView; actions: ReactNode 
         </>
       )}
       {actions}
-      <TxnTable view={view} />
+      {client && (
+        <>
+          <ClientTabs clients={view.clients} open={client.id} onOpen={setOpenId} />
+          <div role="tabpanel" id="client-panel" aria-labelledby={`tab-${client.id}`}>
+            <ClientCard client={client} />
+            <TxnTable view={view} transactions={clientTransactions(view, client)} />
+          </div>
+        </>
+      )}
     </main>
   );
 }
@@ -40,10 +55,10 @@ export function EndDayButton({ onEndDay, disabled }: { onEndDay: () => void; dis
   );
 }
 
-/** Every released transaction: the latest day first, in time order within a day. */
-export function TxnTable({ view }: { view: GameView }) {
+/** The given transactions, the latest day first, in time order within a day. */
+export function TxnTable({ view, transactions }: { view: GameView; transactions: TxnView[] }) {
   // The server sends (day, minute, ID) order; a stable sort on day alone keeps it within a day.
-  const latestDayFirst = [...view.transactions].sort((a, b) => b.day - a.day);
+  const latestDayFirst = [...transactions].sort((a, b) => b.day - a.day);
   return (
     <div className="table-scroll">
       <table>
