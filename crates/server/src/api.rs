@@ -19,6 +19,8 @@ pub struct CreatePlayerResponse {
 #[ts(export)]
 pub struct CaseList {
     pub cases: Vec<CaseListItem>,
+    /// The server runs in dev mode, so the dev reset exists and the app offers "Discard game".
+    pub dev_mode: bool,
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, TS)]

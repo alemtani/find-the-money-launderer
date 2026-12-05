@@ -4,4 +4,8 @@ import type { CaseListItem } from "./CaseListItem";
 /**
  * `200` from `GET /api/v1/scenarios`. Never reveals a typology.
  */
-export type CaseList = { cases: Array<CaseListItem>, };
+export type CaseList = { cases: Array<CaseListItem>, 
+/**
+ * The server runs in dev mode, so the dev reset exists and the app offers "Discard game".
+ */
+dev_mode: boolean, };
