@@ -14,6 +14,8 @@ use tokio::net::TcpListener;
 use tokio::task::JoinHandle;
 use uuid::Uuid;
 
+pub mod actions;
+
 /// The fixture scenario file, as shipped.
 pub const FIXTURE: &str = include_str!("../../../../fixtures/scenarios/fixture/v1.json");
 
