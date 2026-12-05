@@ -12,6 +12,7 @@ A browser game for practicing anti-money-laundering (AML) detection. In single p
 4. Implementation: one scenario end to end, then the other two. ← **CURRENT STEP**. Plan in DECISIONS.md, "Implementation plan (step 4)": M0 contract (scenario types, fixture, `ts-rs` view types, private admin repo) → M1 core flow end to end on the fixture (tracks: data, Rust core, web, deploy) → M2 features in parallel → M3 content, freeze 28, then 183 and 211.
    **Track B progress** (seven phases, strictly in order; scope of each, and its split into PRs, in DECISIONS.md, "Implementation plan (step 4)"): B1 state machine · B2 visibility and facts · B3 view · B4 server skeleton · B5 games (B5a, B5b) · B6 actions (B6a, B6b) · B7 dev reset, debrief stub, leak test (B7a, B7b ← **next**). Each PR runs in a fresh session: read this marker, branch from `main`, do that PR's scope, open the PR, and move the marker in that PR.
    **Track A progress** (six phases, in order, alongside track B; scope and split in the same section): A1 content rules in lint · A2 extract reading · A3 disguise (A3a, A3b) · A4 content and output (A4a ← **next**, A4b, A4c) · A5 baselines (A5a, A5b) · A6 scenario 28 in the admin repository. Same routine as track B.
+   **Track C progress** (three phases, in order, after track B's endpoints; scope in the same section): C1 scaffold and API client ← **next** · C2 playing a day · C3 SARs and the end. Same routine as track B.
 5. Testing: unit tests, scenario lint, heuristic baselines, AI agent eval, and phone playtests.
 
 Phase 2 (multiplayer) is context only. Don't build it.
@@ -31,7 +32,7 @@ Phase 2 (multiplayer) is context only. Don't build it.
 - Keep the "current step" marker above and the README status line up to date.
 - Before writing a phase's tests, post its public signatures and the call site of the phase that uses them, for a quick review.
 - Small PRs: at most about 400 changed lines of non-test code and about 800 of diff in all (generated files and test data excluded). Prefer an established crate to hand-rolled code, and build nothing for a later PR ahead of time. Over budget: split, or say why in the PR (DECISIONS.md, Verification).
-- Review depth follows risk: track B is reviewed closely; track A merges on green CI after a skim of its new rulings, except A3 (disguise). Open every PR with a short review guide: what's worth reading, with file and line, and what can be skipped.
+- Review depth follows risk: track B and track C's API client (C1) are reviewed closely; track A merges on green CI after a skim of its new rulings, except A3 (disguise). Open every PR with a short review guide: what's worth reading, with file and line, and what can be skipped.
 - Pushed docs hold finalized context only: what was decided and why. No history of how we got there. The exception is a legitimate alternative that was viable but not chosen, recorded with its concrete pros and cons.
 
 ## Definition of done
