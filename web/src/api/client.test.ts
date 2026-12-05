@@ -146,6 +146,13 @@ describe("reads", () => {
     expect(failure).toBeInstanceOf(ApiFailure);
     expect(failure).toMatchObject({ status: 404, code: "not_found", message: "not_found message" });
   });
+
+
+  it("throws the status when an error has no JSON body", async () => {
+    const { api } = client([{ status: 502 }]);
+
+    await expect(api.listCases()).rejects.toMatchObject({ status: 502, code: "internal" });
+  });
 });
 
 describe("starting a game", () => {
