@@ -59,6 +59,18 @@ pub enum ExtractError {
         missing: Vec<ContentKey>,
         unmatched: Vec<ContentKey>,
     },
+    /// Every problem lint finds in the joined scenario.
+    #[error("lint: {}", problems(.0))]
+    Lint(Vec<scenario::Problem>),
+    #[error("scenario id {0:?} can't be a folder name: use letters, digits, - and _")]
+    BadScenarioId(String),
+    #[error("{0} already exists: a version is never overwritten")]
+    VersionExists(PathBuf),
+}
+
+fn problems(list: &[scenario::Problem]) -> String {
+    let list: Vec<String> = list.iter().map(ToString::to_string).collect();
+    list.join("; ")
 }
 
 /// What a [`ExtractError::ContentMismatch`] lists, each part only when it has entries.

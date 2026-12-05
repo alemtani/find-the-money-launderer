@@ -89,3 +89,11 @@ pub fn bank_names() -> BankNames {
 pub fn disguised(selection: &Selection, seed: u64) -> Disguise {
     disguise(selection, seed, &bank_names()).unwrap()
 }
+
+/// The synthetic scenario: the selection, its disguise (seed 42) and `content.toml` joined.
+pub fn joined_scenario() -> scenario::Scenario {
+    let selection = select_in(&data_dir(), &config_text()).unwrap();
+    let content = content();
+    let disguise = disguise(&selection, 42, &content.bank_names).unwrap();
+    extract::join(&selection, &disguise, &content).unwrap()
+}
