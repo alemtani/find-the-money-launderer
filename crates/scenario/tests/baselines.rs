@@ -71,8 +71,26 @@ fn foreign_counts_transactions_with_a_currency_other_than_home() {
     assert_eq!(scores(Baseline::MostForeignCurrency, 3), day3);
 }
 
+/// One-off scores for clients A to F on `day`, on the fixture with `t21` paying `amount`.
+fn one_off_with_t21(amount: f64, day: u8) -> Vec<f64> {
+    let mut v = fixture_value();
+    common::txn(&mut v, "t21")["amount_paid"] = amount.into();
+    let r = rank(&load(&v), Baseline::MostOneOffCounterparties, day);
+    r.scores.iter().map(|(_, s)| *s).collect()
+}
+
 #[test]
-fn one_off_counts_counterparties_seen_exactly_once() {
+fn one_off_is_per_counterparty_and_amount_as_in_the_spike() {
+    // Card takings pay A £100 on days 1 and 3 but £120 on day 2: t08 and t21 are one-offs on
+    // day 2, and t21 stays one on day 3, while t08 and t33 now repeat.
+    assert_eq!(one_off_with_t21(120.0, 2), [2.0, 1.0, 3.0, 4.0, 0.0, 0.0]);
+    assert_eq!(one_off_with_t21(120.0, 3), [2.0, 3.0, 4.0, 4.0, 0.0, 0.0]);
+    // Amounts are compared to the cent.
+    assert_eq!(one_off_with_t21(100.004, 2), [0.0, 1.0, 3.0, 4.0, 0.0, 0.0]);
+}
+
+#[test]
+fn one_off_counts_transactions_whose_counterparty_and_amount_never_repeat() {
     let day2 = [0.0, 1.0, 3.0, 4.0, 0.0, 0.0];
     let day3 = [1.0, 3.0, 4.0, 4.0, 0.0, 0.0];
     assert_eq!(scores(Baseline::MostOneOffCounterparties, 2), day2);
