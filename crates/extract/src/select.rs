@@ -70,6 +70,8 @@ pub struct Selection {
     pub typology: Typology,
     /// The weekday of the dataset's first day, which is day 1.
     pub day1_weekday: Weekday,
+    /// The scenario's bank, a dataset bank ID without leading zeros.
+    pub bank: String,
     /// The one client that takes part in the pattern.
     pub launderer: ClientId,
     /// Each client's accounts at the scenario's bank.
@@ -83,9 +85,8 @@ pub struct Selection {
     pub cash_out_row: u64,
     /// The pattern's transactions with no client's account on either side, in row order.
     pub hidden_hops: Vec<RawTxn>,
-    /// The accounts file's name for every bank in `transactions` and `hidden_hops`; `None` for
-    /// a bank the accounts file doesn't list.
-    pub bank_names: BTreeMap<String, Option<String>>,
+    /// The accounts file's name for every bank in `transactions` and `hidden_hops`.
+    pub bank_names: BTreeMap<String, String>,
     /// USD per unit of every currency in `transactions` and `hidden_hops`, from the dataset's
     /// own cross-currency rows as in the spike.
     pub usd_rates: BTreeMap<Currency, f64>,
@@ -125,7 +126,8 @@ pub fn select(files: &DataFiles, config: &Config) -> Result<Selection, ExtractEr
         launderer,
         cash_out_day,
         cash_out_row,
-        bank_names: cast.bank_names(selected()),
+        bank_names: cast.bank_names(selected())?,
+        bank: cast.bank.clone(),
         usd_rates: usd_rates(&scan.ratios, selected())?,
         client_accounts: cast.at_bank_by_client(),
         transactions,
@@ -168,6 +170,8 @@ impl RawTxn {
 
 /// The six clients' accounts, and the accounts file's bank names.
 struct Cast {
+    /// The scenario's bank, without leading zeros.
+    bank: String,
     /// Client accounts at the scenario's bank: what the bank sees.
     at_bank: BTreeMap<DatasetAccount, ClientId>,
     /// Client entities' accounts at any bank: what innocence is checked on.
@@ -185,6 +189,7 @@ impl Cast {
             }
         }
         let mut cast = Self {
+            bank: bank.clone(),
             at_bank: BTreeMap::new(),
             anywhere: BTreeMap::new(),
             bank_names: HashMap::new(),
@@ -231,12 +236,17 @@ impl Cast {
         by_client
     }
 
+    /// The accounts file's name for every bank in `txns`. HI-Small lists every bank its
+    /// transactions use, so one it doesn't list refuses the extraction.
     fn bank_names<'a>(
         &self,
         txns: impl Iterator<Item = &'a RawTxn>,
-    ) -> BTreeMap<String, Option<String>> {
+    ) -> Result<BTreeMap<String, String>, ExtractError> {
         txns.flat_map(|t| [&t.from.bank, &t.to.bank])
-            .map(|bank| (bank.clone(), self.bank_names.get(bank).cloned()))
+            .map(|bank| match self.bank_names.get(bank) {
+                Some(name) => Ok((bank.clone(), name.clone())),
+                None => Err(ExtractError::BankNotListed(bank.clone())),
+            })
             .collect()
     }
 }

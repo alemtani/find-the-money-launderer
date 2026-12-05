@@ -7,6 +7,7 @@
 //! the content join and file output (A4) come after, and only they decide what reaches a
 //! scenario file.
 
+mod banks;
 mod config;
 mod disguise;
 mod error;
@@ -14,6 +15,7 @@ pub mod hi_small;
 mod read;
 mod select;
 
+pub use banks::{BankNames, bank_country};
 pub use config::{Config, parse_config, read_config};
 pub use disguise::{Disguise, TimeWarp, disguise, seeded_rng};
 pub use error::ExtractError;

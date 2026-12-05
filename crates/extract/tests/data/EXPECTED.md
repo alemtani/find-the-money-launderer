@@ -17,7 +17,7 @@ The scenario's bank is `10`. The transactions file pads bank IDs (`010`, `0220`,
 | E | `20000000E` | `10000000E` | |
 | F | `20000000F` | `10000000F` | |
 
-Others: `100000010` (entity `200000010`) is a non-client account at bank 10. Banks 220, 3301 and 7 hold the other external accounts. Bank 99 (`100000099`) isn't in the accounts file.
+Others: `100000010` (entity `200000010`) is a non-client account at bank 10. Banks 220, 3301, 7 and 99 hold the other external accounts.
 
 ## Days
 
@@ -80,11 +80,13 @@ Banks in the visible rows and hidden hops, with the accounts file's names:
 
 | Bank | Name |
 |---|---|
-| 10 | Testland Bank #10 |
-| 220 | Faraway Bank #220 |
-| 3301 | Otherland Bank #3301 |
+| 10 | UK Bank #10 |
+| 220 | Germany Bank #220 |
+| 3301 | Japan Bank #3301 |
 | 7 | Savings Bank of Nowhere |
-| 99 | none (not in the accounts file) |
+| 99 | Crytpo Bank #99 |
+
+The names follow HI-Small's two forms: "*Country* Bank #N", with the dataset's own misspelling "Crytpo" for crypto banks, and US-style names with no number.
 
 ## USD rates
 
@@ -118,6 +120,30 @@ Rows 17 and 18 tie at minute 870; the earlier row comes first.
 
 **Banks** (5): 10, 220, 3301, 7 and 99, as in "Banks" above.
 
+### Bank names and account numbers
+
+Each bank's country comes from its dataset name:
+
+| Bank | Dataset name | Country | Accounts | Number style |
+|---|---|---|---|---|
+| 10 | UK Bank #10 | United Kingdom | 8: the seven client accounts and `100000010` | sort code and account number, `12-34-56 12345678`; all eight share one sort code |
+| 220 | Germany Bank #220 | Germany | 2: `100000020`, `100000021` | IBAN, `DE` and 20 digits, printed in groups of four; both share the 8-digit bank code after the check digits |
+| 3301 | Japan Bank #3301 | Japan | 2: `100000030`, `100000031` | bank and branch, then account, `1234-567 1234567`; both share the bank and branch |
+| 7 | Savings Bank of Nowhere | United States (no "Bank #N") | 1: `100000040` | routing and account number, `ABA 123456789 1234567890` |
+| 99 | Crytpo Bank #99 | Crypto | 1: `100000099` | a wallet address, `bc1q` and 38 bech32 characters |
+
+With bank-name content where each country's list has exactly one name, every name is fixed by hand. The scenario's own bank takes the name given for it, even though the UK list has a name of its own, which stays unused:
+
+| Content | Bank | Name |
+|---|---|---|
+| ours: "Ashgrove Bank" | 10 | Ashgrove Bank |
+| United Kingdom: "Kestrel Bank" | (none: 10 is ours) | |
+| Germany: "Rheinwald Bank" | 220 | Rheinwald Bank |
+| Japan: "Sakuragi Bank" | 3301 | Sakuragi Bank |
+| United States: "Prairie Savings" | 7 | Prairie Savings |
+| Crypto: "Coinvault" | 99 | Coinvault |
+
+
 ## Other configs
 
 Each is `config.toml` with one change:
@@ -140,3 +166,4 @@ Each is `config.toml` with one change:
 | Row 5's label set to 1 (D's account at bank 220) | refused: D is innocent but has a laundering row; innocence is per entity, at any bank (spike: `labeled_entities`) |
 | Row 21's currencies set to `Yen` | refused: no USD rate for JPY (no row pays USD and receives yen) |
 | Pattern 1's line for row 14 with amount `801.00` | refused: patterns file line 10 matches no transaction |
+| The accounts file's line for `100000099` removed (bank 99's only line) | refused: bank 99, in rows 8 and 24, isn't in the accounts file |

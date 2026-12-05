@@ -171,15 +171,36 @@ fn hidden_hops_are_the_pattern_rows_without_a_client_on_any_day() {
 }
 
 #[test]
-fn bank_names_cover_every_bank_selected_and_none_for_an_unlisted_bank() {
+fn bank_names_cover_every_bank_selected() {
     let expected = BTreeMap::from([
-        ("10".to_string(), Some("Testland Bank #10".to_string())),
-        ("220".to_string(), Some("Faraway Bank #220".to_string())),
-        ("3301".to_string(), Some("Otherland Bank #3301".to_string())),
-        ("7".to_string(), Some("Savings Bank of Nowhere".to_string())),
-        ("99".to_string(), None),
+        ("10".to_string(), "UK Bank #10".to_string()),
+        ("220".to_string(), "Germany Bank #220".to_string()),
+        ("3301".to_string(), "Japan Bank #3301".to_string()),
+        ("7".to_string(), "Savings Bank of Nowhere".to_string()),
+        ("99".to_string(), "Crytpo Bank #99".to_string()),
     ]);
     assert_eq!(selection().bank_names, expected);
+}
+
+#[test]
+fn a_selected_bank_the_accounts_file_doesnt_list_is_refused() {
+    let line = "Crytpo Bank #99,99,100000099,200000099,Corporation #13\n";
+    let err = with_data("HI-Small_accounts.csv", line, "").unwrap_err();
+    assert!(
+        matches!(&err, ExtractError::BankNotListed(b) if b == "99"),
+        "{err}"
+    );
+}
+
+#[test]
+fn the_selection_names_the_scenarios_bank_without_leading_zeros() {
+    assert_eq!(selection().bank, "10");
+    assert_eq!(
+        with_config(r#"bank = "10""#, r#"bank = "0010""#)
+            .unwrap()
+            .bank,
+        "10"
+    );
 }
 
 #[test]
