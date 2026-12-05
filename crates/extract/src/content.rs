@@ -319,7 +319,7 @@ fn hop(t: &RawTxn, disguise: &Disguise) -> HiddenHop {
     }
 }
 
-/// A dataset day as a scenario day. HI-Small spans 18 days, so every one fits.
+/// A dataset day as a scenario day. Selected rows run to *k*, at most day 10, so every one fits.
 fn game_day(t: &RawTxn) -> Day {
-    Day::try_from(t.day).expect("HI-Small spans 18 days")
+    Day::try_from(t.day).expect("selected rows run to k, at most day 10")
 }
