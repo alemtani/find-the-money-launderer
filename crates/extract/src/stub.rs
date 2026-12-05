@@ -74,29 +74,8 @@ pub fn read_written(path: &Path) -> Result<Written, ExtractError> {
 /// row it's in. A counterparty is any account in a visible row or hidden hop that isn't a
 /// client's at the scenario's bank; hidden hops get no reference.
 pub fn stub(selection: &Selection, written: &Written) -> String {
-    let clients: BTreeMap<&DatasetAccount, &ClientId> = selection
-        .client_accounts
-        .iter()
-        .flat_map(|(client, accounts)| accounts.iter().map(move |a| (a, client)))
-        .collect();
-    let label = |a: &DatasetAccount| match clients.get(a) {
-        Some(client) => client.to_string(),
-        None => format!("{}/{}", a.bank, a.account),
-    };
-    let mut rows: Vec<(&RawTxn, bool)> =
-        selection.transactions.iter().map(|t| (t, false)).collect();
-    rows.extend(selection.hidden_hops.iter().map(|t| (t, true)));
-    rows.sort_by_key(|(t, _)| t.row);
-
-    let mut counterparties: BTreeMap<&DatasetAccount, String> = BTreeMap::new();
-    for (t, hidden) in &rows {
-        for a in BTreeSet::from([&t.from, &t.to]) {
-            if !clients.contains_key(a) && !written.counterparties.contains(a) {
-                let line = describe(t, *hidden, &label);
-                counterparties.entry(a).or_default().push_str(&line);
-            }
-        }
-    }
+    let labels = Labels::new(selection);
+    let counterparties = missing_counterparties(selection, written, &labels);
     let references: Vec<&RawTxn> = selection
         .transactions
         .iter()
@@ -105,7 +84,6 @@ pub fn stub(selection: &Selection, written: &Written) -> String {
     if counterparties.is_empty() && references.is_empty() {
         return "# Every counterparty and transaction has text.\n".into();
     }
-
     let mut out =
         String::from("# Still without text: merge into content.toml and fill in each \"\".\n");
     let mut bank = None;
@@ -121,30 +99,82 @@ pub fn stub(selection: &Selection, written: &Written) -> String {
         out.push_str("\n[references]\n");
     }
     for t in references {
-        let _ = writeln!(out, "{}{} = \"\"", describe(t, false, &label), t.row);
+        let _ = writeln!(out, "{}{} = \"\"", labels.describe(t, false), t.row);
     }
     out
 }
 
-/// One comment line saying what a transaction does.
-fn describe(t: &RawTxn, hidden: bool, label: &impl Fn(&DatasetAccount) -> String) -> String {
-    let mut amount = format!("{:.2} {:?}", t.amount_paid, t.currency_paid);
-    if (t.amount_received, t.currency_received) != (t.amount_paid, t.currency_paid) {
-        let _ = write!(
-            amount,
-            " → {:.2} {:?}",
-            t.amount_received, t.currency_received
-        );
+/// Each counterparty with no name in `written`, with a comment line for every row it's in,
+/// visible or hidden, in row order.
+fn missing_counterparties<'a>(
+    selection: &'a Selection,
+    written: &Written,
+    labels: &Labels,
+) -> BTreeMap<&'a DatasetAccount, String> {
+    let visible = selection.transactions.iter().map(|t| (t, false));
+    let mut rows: Vec<(&RawTxn, bool)> = visible
+        .chain(selection.hidden_hops.iter().map(|t| (t, true)))
+        .collect();
+    rows.sort_by_key(|(t, _)| t.row);
+    let mut missing: BTreeMap<&DatasetAccount, String> = BTreeMap::new();
+    for (t, hidden) in rows {
+        for a in BTreeSet::from([&t.from, &t.to]) {
+            if labels.client(a).is_none() && !written.counterparties.contains(a) {
+                missing
+                    .entry(a)
+                    .or_default()
+                    .push_str(&labels.describe(t, hidden));
+            }
+        }
     }
-    format!(
-        "# row {}, day {} {:02}:{:02}: {} → {}, {amount}, {:?}{}\n",
-        t.row,
-        t.day,
-        t.minute / 60,
-        t.minute % 60,
-        label(&t.from),
-        label(&t.to),
-        t.format,
-        if hidden { " (hidden hop)" } else { "" },
-    )
+    missing
+}
+
+/// How the stub names an account: a client's at the bank by its letter, any other by
+/// bank/account.
+struct Labels<'a>(BTreeMap<&'a DatasetAccount, &'a ClientId>);
+
+impl<'a> Labels<'a> {
+    fn new(selection: &'a Selection) -> Self {
+        let accounts = selection.client_accounts.iter();
+        Self(
+            accounts
+                .flat_map(|(client, accounts)| accounts.iter().map(move |a| (a, client)))
+                .collect(),
+        )
+    }
+
+    fn client(&self, a: &DatasetAccount) -> Option<&ClientId> {
+        self.0.get(a).copied()
+    }
+
+    fn label(&self, a: &DatasetAccount) -> String {
+        match self.client(a) {
+            Some(client) => client.to_string(),
+            None => format!("{}/{}", a.bank, a.account),
+        }
+    }
+
+    /// One comment line saying what a transaction does.
+    fn describe(&self, t: &RawTxn, hidden: bool) -> String {
+        let mut amount = format!("{:.2} {:?}", t.amount_paid, t.currency_paid);
+        if (t.amount_received, t.currency_received) != (t.amount_paid, t.currency_paid) {
+            let _ = write!(
+                amount,
+                " → {:.2} {:?}",
+                t.amount_received, t.currency_received
+            );
+        }
+        format!(
+            "# row {}, day {} {:02}:{:02}: {} → {}, {amount}, {:?}{}\n",
+            t.row,
+            t.day,
+            t.minute / 60,
+            t.minute % 60,
+            self.label(&t.from),
+            self.label(&t.to),
+            t.format,
+            if hidden { " (hidden hop)" } else { "" },
+        )
+    }
 }
