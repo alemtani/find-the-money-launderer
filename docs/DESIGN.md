@@ -114,7 +114,7 @@ The principle is to show what a real bank sees. Every transaction gets a payment
 What follows for the game:
 - **A bank sees a short, unverified reference, not the substance.** No quantities, unit prices or invoice values, and a payer can type anything. So references won't say "£8M overpaid."
 - **Every row gets one,** launderer included, in the same style, so "no reference" never marks anything. The launderer's references are plausible for its front (lesson block bookings, a "vehicle purchase" for a new instructor car). The tell stays the pattern, not the wording.
-- **A baseline guards against leaks:** "most unusual references" joins the heuristic baselines. If it wins on the first SAR, the references are a giveaway.
+- **The content review guards against leaks:** references are read before freeze for wording that singles out the launderer. A "most unusual references" baseline was considered and not built (DECISIONS.md, A5).
 - **AMLworld has no references,** so they're authored per scenario as data in the admin repository, keyed by transaction, and reviewed before freeze.
 
 ### 5.2 Writing the content
