@@ -1,8 +1,9 @@
 //! Startup and the router.
 
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
+use axum::handler::HandlerWithoutStateExt;
 use axum::routing::{get, post};
 use axum::{Json, Router};
 use scenario::ScenarioId;
@@ -48,11 +49,7 @@ pub enum StartupError {
 /// Load the scenarios, open and migrate the database, record every scenario version, check
 /// that every game's version is deployed, and build the router.
 pub fn startup(config: &Config, deps: Deps) -> Result<Router, StartupError> {
-    if let Some(dir) = &config.web_dir
-        && !dir.join("index.html").is_file()
-    {
-        return Err(StartupError::MissingWebApp(dir.clone()));
-    }
+    check_web_dir(config.web_dir.as_deref())?;
     let scenarios = ScenarioStore::load_dir(&config.scenarios_dir)?;
     let db = Db::open(&config.database_path)?;
     record_versions(&db, &scenarios, deps.clock.now_ms())?;
@@ -64,6 +61,17 @@ pub fn startup(config: &Config, deps: Deps) -> Result<Router, StartupError> {
         dev_mode: config.dev_mode,
         web_dir: config.web_dir.clone(),
     }))
+}
+
+/// A configured web app must have its `index.html`, so a wrong `WEB_DIR` stops startup instead
+/// of serving `404`s behind a passing health check.
+fn check_web_dir(dir: Option<&Path>) -> Result<(), StartupError> {
+    match dir {
+        Some(dir) if !dir.join("index.html").is_file() => {
+            Err(StartupError::MissingWebApp(dir.to_owned()))
+        }
+        _ => Ok(()),
+    }
 }
 
 /// Record each loaded version the first time it's seen. A version already recorded must have
@@ -138,7 +146,7 @@ pub fn router(state: AppState) -> Router {
         router = router.fallback_service(
             ServeDir::new(dir)
                 .call_fallback_on_method_not_allowed(true)
-                .not_found_service(get(not_found).fallback(not_found).with_state(())),
+                .not_found_service(not_found.into_service()),
         );
     }
     router.layer(CompressionLayer::new()).with_state(state)

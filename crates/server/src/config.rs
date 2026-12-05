@@ -26,19 +26,13 @@ pub enum ConfigError {
 impl Config {
     /// Read the configuration through `get`, which looks up a variable by name.
     pub fn from_vars(get: impl Fn(&str) -> Option<String>) -> Result<Config, ConfigError> {
-        let path = |name: &'static str| {
-            get(name)
-                .filter(|value| !value.is_empty())
-                .map(PathBuf::from)
-                .ok_or(ConfigError::Missing(name))
-        };
+        let optional_path = |name| get(name).filter(|v| !v.is_empty()).map(PathBuf::from);
+        let path = |name| optional_path(name).ok_or(ConfigError::Missing(name));
         Ok(Config {
             scenarios_dir: path("SCENARIOS_DIR")?,
             database_path: path("DATABASE_PATH")?,
             dev_mode: matches!(get("DEV_MODE").as_deref(), Some("1" | "true")),
-            web_dir: get("WEB_DIR")
-                .filter(|value| !value.is_empty())
-                .map(PathBuf::from),
+            web_dir: optional_path("WEB_DIR"),
         })
     }
 
