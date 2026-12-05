@@ -116,7 +116,10 @@ async fn the_list_shows_each_scenarios_latest_version() {
     let token = s.new_player().await;
     let mut expected = fixture_case("not_started", None);
     expected["title"] = json!("Six on Fixture Street, again");
-    assert_eq!(case_list(&s, &token).await, json!({ "dev_mode": false, "cases": [expected] }));
+    assert_eq!(
+        case_list(&s, &token).await,
+        json!({ "dev_mode": false, "cases": [expected] })
+    );
 }
 
 #[tokio::test]
