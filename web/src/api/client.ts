@@ -1,0 +1,190 @@
+// The API client every screen goes through (DESIGN.md §6.3–6.4). It holds the player token,
+// adds the headers each request needs, and turns the responses a screen acts on into results.
+import type { Action } from "./generated/Action";
+import type { ApiError } from "./generated/ApiError";
+import type { CaseList } from "./generated/CaseList";
+import type { CreatePlayerResponse } from "./generated/CreatePlayerResponse";
+import type { ErrorCode } from "./generated/ErrorCode";
+import type { GameId } from "./generated/GameId";
+import type { GameView } from "./generated/GameView";
+import type { ScenarioId } from "./generated/ScenarioId";
+import type { StartGameResponse } from "./generated/StartGameResponse";
+
+export interface ClientOptions {
+  fetch?: typeof fetch;
+  storage?: Pick<Storage, "getItem" | "setItem" | "removeItem">;
+  /** Makes an `Idempotency-Key`. */
+  newKey?: () => string;
+  /** How many times `submit` retries a request that got no response. */
+  retries?: number;
+  retryDelayMs?: (attempt: number) => number;
+}
+
+/** One player intent: an action pinned to the version it was made on, with its own key. */
+export interface Intent {
+  readonly gameId: GameId;
+  readonly action: Action;
+  readonly ifMatch: string;
+  readonly idempotencyKey: string;
+}
+
+export type StartResult =
+  | { kind: "started"; gameId: GameId; view: GameView }
+  /** `409`: the player already has a game on this scenario. */
+  | { kind: "exists"; gameId: GameId };
+
+export type ActionResult =
+  | { kind: "applied"; view: GameView }
+  /** `412`: the game moved on (another tab, a double tap). Redraw from this view. */
+  | { kind: "stale"; view: GameView }
+  /** `422`: the rules refused the action, for this reason. */
+  | { kind: "refused"; reason: string };
+
+export interface ApiClient {
+  listCases(): Promise<CaseList>;
+  startGame(scenarioId: ScenarioId): Promise<StartResult>;
+  getGame(gameId: GameId): Promise<GameView>;
+  intend(view: GameView, action: Action): Intent;
+  /** Sends the intent, retrying with the same key if no response came back. Submitting the
+   * same intent again later (a "Try again" button) also reuses its key. */
+  submit(intent: Intent): Promise<ActionResult>;
+}
+
+/** An error response other than the ones a result carries. */
+export class ApiFailure extends Error {
+  constructor(
+    readonly status: number,
+    readonly code: ErrorCode,
+    message: string,
+  ) {
+    super(message);
+  }
+}
+
+/** No response came back, after every retry. The intent can be submitted again. */
+export class NetworkFailure extends Error {}
+
+const TOKEN_KEY = "ftml.playerToken";
+const BASE = "/api/v1";
+
+export function createApiClient(options: ClientOptions = {}): ApiClient {
+  const doFetch = options.fetch ?? ((...args) => globalThis.fetch(...args));
+  const storage = options.storage ?? globalThis.localStorage;
+  const newKey = options.newKey ?? (() => crypto.randomUUID());
+  const retries = options.retries ?? 2;
+  const retryDelayMs = options.retryDelayMs ?? ((attempt) => 500 * 2 ** attempt);
+  let creating: Promise<string> | null = null;
+
+  function token(): Promise<string> {
+    const stored = storage.getItem(TOKEN_KEY);
+    if (stored !== null) return Promise.resolve(stored);
+    // Shared, so calls made before the first player exists create only one.
+    creating ??= createPlayer().finally(() => (creating = null));
+    return creating;
+  }
+
+  async function createPlayer(): Promise<string> {
+    const response = await doFetch(`${BASE}/players`, { method: "POST" });
+    if (!response.ok) throw await failure(response);
+    const { player_token } = (await response.json()) as CreatePlayerResponse;
+    storage.setItem(TOKEN_KEY, player_token);
+    return player_token;
+  }
+
+  /** An authorized request. A `401` means the stored token is unknown: forget it. */
+  async function send(path: string, init: RequestInit = {}): Promise<Response> {
+    const headers = new Headers(init.headers);
+    headers.set("Authorization", `Bearer ${await token()}`);
+    const response = await doFetch(`${BASE}${path}`, { ...init, headers });
+    if (response.status === 401) storage.removeItem(TOKEN_KEY);
+    return response;
+  }
+
+  async function postWithRetries(intent: Intent): Promise<Response> {
+    for (let attempt = 0; ; attempt++) {
+      try {
+        return await send(`/games/${intent.gameId}/actions`, {
+          method: "POST",
+          headers: {
+            "Content-Type": "application/json",
+            "If-Match": intent.ifMatch,
+            "Idempotency-Key": intent.idempotencyKey,
+          },
+          body: JSON.stringify(intent.action),
+        });
+      } catch (error) {
+        if (attempt >= retries) throw new NetworkFailure(String(error));
+        await new Promise((resolve) => setTimeout(resolve, retryDelayMs(attempt)));
+      }
+    }
+  }
+
+  return {
+    async listCases() {
+      return (await ok(await send("/scenarios"))) as CaseList;
+    },
+
+    async startGame(scenarioId) {
+      const response = await send(`/scenarios/${scenarioId}/games`, { method: "POST" });
+      if (response.status === 409) {
+        const error = await errorBody(response);
+        if (error.game_id !== null) return { kind: "exists", gameId: error.game_id };
+        throw failureFrom(response, error);
+      }
+      const { game_id, view } = (await ok(response)) as StartGameResponse;
+      return { kind: "started", gameId: game_id, view };
+    },
+
+    async getGame(gameId) {
+      return (await ok(await send(`/games/${gameId}`))) as GameView;
+    },
+
+    intend(view, action) {
+      return {
+        gameId: view.game_id,
+        action,
+        ifMatch: `"v${view.version}"`,
+        idempotencyKey: newKey(),
+      };
+    },
+
+    async submit(intent) {
+      const response = await postWithRetries(intent);
+      switch (response.status) {
+        case 412: {
+          const error = await errorBody(response);
+          if (error.current_view !== null) return { kind: "stale", view: error.current_view };
+          throw failureFrom(response, error);
+        }
+        case 422:
+          return { kind: "refused", reason: (await errorBody(response)).message };
+        default:
+          return { kind: "applied", view: (await ok(response)) as GameView };
+      }
+    },
+  };
+}
+
+/** The body of a `2xx` response, or the error it carries. */
+async function ok(response: Response): Promise<unknown> {
+  if (!response.ok) throw await failure(response);
+  return response.json();
+}
+
+async function failure(response: Response): Promise<ApiFailure> {
+  return failureFrom(response, await errorBody(response));
+}
+
+/** A body that isn't an `ApiError` (a proxy's error page, say) keeps only the status. */
+async function errorBody(response: Response): Promise<ApiError> {
+  try {
+    return (await response.json()) as ApiError;
+  } catch {
+    const message = `HTTP ${response.status}`;
+    return { code: "internal", message, game_id: null, current_view: null };
+  }
+}
+
+function failureFrom(response: Response, error: ApiError): ApiFailure {
+  return new ApiFailure(response.status, error.code, error.message);
+}

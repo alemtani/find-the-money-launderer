@@ -82,7 +82,7 @@ jobs:
           path: mutants.out
 
   web:
-    name: Web (typecheck)
+    name: Web (typecheck, unit tests)
     runs-on: ubuntu-latest
     defaults:
       run:
@@ -96,3 +96,32 @@ jobs:
           cache-dependency-path: web/package-lock.json
       - run: npm ci
       - run: npm run typecheck
+      - run: npm test
+
+  e2e:
+    name: E2E (Playwright on the fixture)
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: web
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@1.97.0
+      - uses: Swatinem/rust-cache@v2
+      - name: Build the server (Playwright starts it)
+        run: cargo build --locked -p server
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: web/package-lock.json
+      - run: npm ci
+      - run: npx playwright install --with-deps chromium
+      - run: npx playwright test
+      - if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: playwright
+          path: |
+            web/test-results
+            web/playwright-report
