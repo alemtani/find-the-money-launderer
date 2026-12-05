@@ -29,6 +29,7 @@ test("discarding a game asks first, then the case starts again from day 1", asyn
   page,
 }, info) => {
   await startAndLeave(page);
+  await shot(page, "discard-button", info.project.name);
   await discard(page).click();
   await expect(page.getByText("Discard this game? It can't be undone.")).toBeVisible();
   await shot(page, "discard-confirm", info.project.name);
