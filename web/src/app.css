@@ -66,3 +66,33 @@ td.amount {
 .client-card h3 {
   margin-bottom: 4px;
 }
+/* A wrong SAR's result, the next morning. */
+.banner {
+  padding: 10px 14px;
+  border-radius: 6px;
+  background: #fdecea;
+  color: #8a1c12;
+  border: 1px solid #f1b7b0;
+}
+.tabs button.cleared {
+  opacity: 0.55;
+}
+.cleared-mark {
+  color: #8a1c12;
+  font-weight: 600;
+}
+.sar-form {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  max-width: 560px;
+}
+.sar-form textarea {
+  font: inherit;
+  padding: 8px;
+}
+.sar-form .counter {
+  font-size: 13px;
+  color: #555;
+  align-self: flex-end;
+}

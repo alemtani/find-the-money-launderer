@@ -4,6 +4,7 @@ import type { Action } from "./generated/Action";
 import type { ApiError } from "./generated/ApiError";
 import type { CaseList } from "./generated/CaseList";
 import type { CreatePlayerResponse } from "./generated/CreatePlayerResponse";
+import type { DebriefStub } from "./generated/DebriefStub";
 import type { ErrorCode } from "./generated/ErrorCode";
 import type { GameId } from "./generated/GameId";
 import type { GameView } from "./generated/GameView";
@@ -44,6 +45,8 @@ export interface ApiClient {
   listCases(): Promise<CaseList>;
   startGame(scenarioId: ScenarioId): Promise<StartResult>;
   getGame(gameId: GameId): Promise<GameView>;
+  /** An ended game's debrief. A game still playing is a `409` (`game_in_progress`). */
+  getDebrief(gameId: GameId): Promise<DebriefStub>;
   intend(view: GameView, action: Action): Intent;
   /** Sends the intent, retrying with the same key if no response came back. Submitting the
    * same intent again later (a "Try again" button) also reuses its key. */
@@ -137,6 +140,10 @@ export function createApiClient(options: ClientOptions = {}): ApiClient {
 
     async getGame(gameId) {
       return (await ok(await send(`/games/${gameId}`))) as GameView;
+    },
+
+    async getDebrief(gameId) {
+      return (await ok(await send(`/games/${gameId}/debrief`))) as DebriefStub;
     },
 
     intend(view, action) {

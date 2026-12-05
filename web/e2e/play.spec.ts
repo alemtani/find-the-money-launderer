@@ -69,9 +69,14 @@ test("plays the fixture to money_gone with End day alone", async ({ page }, test
   await expect(page.getByRole("heading", { name: "Done a runner. [leak:verdict-money-gone]" }))
     .toBeVisible();
   await expect(page.getByRole("button", { name: "End day" })).toHaveCount(0);
-  // Day 4 (t37, t38 for A) is never released to the game view.
-  await expect(rows(page)).toHaveCount(7);
+  // The verdict screen replaces the day view (C3).
+  await expect(rows(page)).toHaveCount(0);
   await shot(page, "money-gone", project);
+
+  await page.getByRole("link", { name: "See the debrief" }).click();
+  await expect(page.getByText("The money's gone · ended on day 3")).toBeVisible();
+  await expect(page.getByText("The launderer was Fixture School of Motoring.")).toBeVisible();
+  await expect(page.getByText("You filed no SARs.")).toBeVisible();
 });
 
 test("resumes the game after a reload", async ({ page }, testInfo) => {

@@ -155,6 +155,26 @@ describe("reads", () => {
   });
 });
 
+describe("the debrief", () => {
+  it("reads an ended game's debrief", async () => {
+    const stub = { game_id: "g-7", outcome: "caught", last_day: 2, launderer: "C", sars: [] };
+    const { api, calls } = client([{ status: 200, body: stub }]);
+
+    expect(await api.getDebrief("g-7")).toEqual(stub);
+    expect(calls[0]).toMatchObject({ method: "GET", path: "/api/v1/games/g-7/debrief" });
+    expect(calls[0]?.headers.authorization).toBe("Bearer tok-1");
+  });
+
+  it("throws the 409 while the game is playing", async () => {
+    const { api } = client([{ status: 409, body: apiError("game_in_progress") }]);
+
+    await expect(api.getDebrief("g-7")).rejects.toMatchObject({
+      status: 409,
+      code: "game_in_progress",
+    });
+  });
+});
+
 describe("starting a game", () => {
   it("returns the new game's ID and view on 201", async () => {
     const { api, calls } = client([{ status: 201, body: { game_id: "g-1", view: view(0) } }]);

@@ -1,44 +1,56 @@
 import { type ReactNode, useState } from "react";
+import { CaseLine } from "./CaseLine";
+import type { ClientView } from "../api/generated/ClientView";
 import type { GameView } from "../api/generated/GameView";
 import type { TxnView } from "../api/generated/TxnView";
 import { accountName, formatAmount, formatPayment, formatTime } from "../format";
 import { ClientCard } from "./ClientCard";
 import { ClientTabs } from "./ClientTabs";
+import { SarBanner } from "./SarBanner";
 import { clientTransactions } from "./clients";
 
-/** The case header, the day (or the verdict once the game ends), the actions, the client tabs. */
-export function DayView({ view, actions }: { view: GameView; actions: ReactNode }) {
+/** The case header, the day, the actions, the morning banner, the client tabs. `sarAction` gives
+ * the open client's File SAR, if it can get one. */
+export function DayView({
+  view,
+  actions,
+  sarAction,
+}: {
+  view: GameView;
+  actions: ReactNode;
+  sarAction: (client: ClientView) => ReactNode;
+}) {
   const { status } = view;
   // Which tab is open is display state: it survives End day, not a reload.
   const [openId, setOpenId] = useState(view.clients[0]?.id);
   const client = view.clients.find((c) => c.id === openId) ?? view.clients[0];
   return (
     <main>
-      <p className="inline-row">
-        <a href="#/">Your cases</a>
-        <span>
-          {view.case.title} · {view.case.bank_name}
-        </span>
-      </p>
-      {status.state === "playing" ? (
+      <CaseLine header={view.case} />
+      {status.state === "playing" && (
         <div className="inline-row">
           <h2>
             Day {status.day} · {capitalise(status.weekday)}
           </h2>
           <span>{status.sars_left === 1 ? "1 SAR left" : `${status.sars_left} SARs left`}</span>
         </div>
-      ) : (
-        <>
-          <h2>{status.verdict.text}</h2>
-          {status.verdict.gloss !== null && <p>{status.verdict.gloss}</p>}
-        </>
       )}
       {actions}
+      <SarBanner view={view} />
       {client && (
         <>
-          <ClientTabs clients={view.clients} open={client.id} onOpen={setOpenId} />
+          <ClientTabs
+            clients={view.clients}
+            cleared={view.cleared}
+            open={client.id}
+            onOpen={setOpenId}
+          />
           <div role="tabpanel" id="client-panel" aria-labelledby={`tab-${client.id}`}>
-            <ClientCard client={client} />
+            <ClientCard
+              client={client}
+              cleared={view.cleared.includes(client.id)}
+              actions={sarAction(client)}
+            />
             <TxnTable view={view} transactions={clientTransactions(view, client)} />
           </div>
         </>

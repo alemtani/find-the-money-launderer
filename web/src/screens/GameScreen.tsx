@@ -1,7 +1,10 @@
 import { api } from "../api";
+import type { ClientView } from "../api/generated/ClientView";
 import type { GameId } from "../api/generated/GameId";
 import type { GameView } from "../api/generated/GameView";
 import { DayView, EndDayButton } from "../game/DayView";
+import { SarForm } from "../game/SarForm";
+import { Verdict } from "../game/Verdict";
 import { useAction } from "../game/useAction";
 import { LoadError } from "./LoadError";
 import { useLoaded } from "./useLoaded";
@@ -16,23 +19,34 @@ export function GameScreen({ gameId }: { gameId: GameId }) {
 
 function Playing({ view, onView }: { view: GameView; onView: (view: GameView) => void }) {
   const action = useAction(view, onView);
-  const actions =
-    view.status.state === "playing" ? (
-      <>
-        <EndDayButton onEndDay={() => action.run({ type: "end_day" })} disabled={action.pending} />
-        {action.problem?.kind === "refused" && <p role="alert">{action.problem.reason}</p>}
-        {action.problem?.kind === "failed" && (
-          <p role="alert">Something went wrong: {action.problem.message}</p>
-        )}
-        {action.problem?.kind === "network" && (
-          <p role="alert">
-            No connection.{" "}
-            <button onClick={action.retry} disabled={action.pending}>
-              Try again
-            </button>
-          </p>
-        )}
-      </>
-    ) : null;
-  return <DayView view={view} actions={actions} />;
+  const { status } = view;
+  if (status.state === "ended") return <Verdict view={view} verdict={status.verdict} />;
+  const actions = (
+    <>
+      <EndDayButton onEndDay={() => action.run({ type: "end_day" })} disabled={action.pending} />
+      {action.problem?.kind === "refused" && <p role="alert">{action.problem.reason}</p>}
+      {action.problem?.kind === "failed" && (
+        <p role="alert">Something went wrong: {action.problem.message}</p>
+      )}
+      {action.problem?.kind === "network" && (
+        <p role="alert">
+          No connection.{" "}
+          <button onClick={action.retry} disabled={action.pending}>
+            Try again
+          </button>
+        </p>
+      )}
+    </>
+  );
+  // Only the clients the view names as SAR candidates get the form: none on day 1, none cleared.
+  const sarAction = (client: ClientView) =>
+    status.sar_candidates.includes(client.id) && (
+      <SarForm
+        key={client.id}
+        client={client}
+        pending={action.pending}
+        onFile={(reason) => action.run({ type: "file_sar", client: client.id, reason })}
+      />
+    );
+  return <DayView view={view} actions={actions} sarAction={sarAction} />;
 }
