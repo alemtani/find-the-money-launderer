@@ -138,3 +138,13 @@ fn ids_of_letters_digits_hyphens_and_underscores_are_folder_names() {
         assert_eq!(path, dir.join(id).join("v1.json"));
     }
 }
+
+#[test]
+fn an_id_folder_that_cant_be_made_is_an_io_error_naming_it() {
+    let dir = temp_dir("write");
+    std::fs::write(dir.join("synthetic"), "a file, not a folder").unwrap();
+    match write_scenario(&dir, &joined_scenario()) {
+        Err(ExtractError::Io { path, .. }) => assert_eq!(path, dir.join("synthetic")),
+        other => panic!("expected an IO error, got {other:?}"),
+    }
+}
