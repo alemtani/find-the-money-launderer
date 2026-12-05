@@ -1,0 +1,261 @@
+import { describe, expect, it } from "vitest";
+import { ApiFailure, NetworkFailure, createApiClient, type ClientOptions } from "./client";
+import type { GameView } from "./generated/GameView";
+
+// The client passes views through untouched, so a view here only needs the fields it reads.
+function view(version: number, gameId = "g-1"): GameView {
+  return { game_id: gameId, version } as unknown as GameView;
+}
+
+type Reply = { status: number; body?: unknown } | "network-error";
+
+interface Call {
+  method: string;
+  path: string;
+  headers: Record<string, string>;
+  body: unknown;
+}
+
+/** A stubbed `fetch` that answers each request with the next reply and records what was sent. */
+function stubServer(replies: Reply[]) {
+  const calls: Call[] = [];
+  const fetch = async (input: RequestInfo | URL, init: RequestInit = {}) => {
+    const headers = Object.fromEntries(new Headers(init.headers).entries());
+    calls.push({
+      method: init.method ?? "GET",
+      path: String(input),
+      headers,
+      body: init.body === undefined ? undefined : JSON.parse(String(init.body)),
+    });
+    const reply = replies.shift();
+    if (reply === undefined) throw new Error(`unexpected request ${String(input)}`);
+    if (reply === "network-error") throw new TypeError("Failed to fetch");
+    const body = reply.body === undefined ? null : JSON.stringify(reply.body);
+    return new Response(body, { status: reply.status });
+  };
+  return { fetch: fetch as typeof globalThis.fetch, calls };
+}
+
+function memoryStorage(initial: Record<string, string> = {}) {
+  const items = new Map(Object.entries(initial));
+  return {
+    items,
+    getItem: (k: string) => items.get(k) ?? null,
+    setItem: (k: string, v: string) => void items.set(k, v),
+    removeItem: (k: string) => void items.delete(k),
+  };
+}
+
+const TOKEN_KEY = "ftml.playerToken";
+const player = { status: 201, body: { player_token: "tok-1" } };
+const cases = { status: 200, body: { cases: [] } };
+
+function client(replies: Reply[], options: Partial<ClientOptions> = {}) {
+  const server = stubServer(replies);
+  const storage = memoryStorage({ [TOKEN_KEY]: "tok-1" });
+  let keys = 0;
+  const api = createApiClient({
+    fetch: server.fetch,
+    storage,
+    newKey: () => `key-${++keys}`,
+    retryDelayMs: () => 0,
+    ...options,
+  });
+  return { api, calls: server.calls, storage };
+}
+
+function apiError(code: string, extra: object = {}) {
+  return { code, message: `${code} message`, game_id: null, current_view: null, ...extra };
+}
+
+describe("player token", () => {
+  it("creates a player once, stores the token and sends it as a bearer token", async () => {
+    const { api, calls, storage } = client([player, cases, cases], { storage: memoryStorage() });
+
+    await api.listCases();
+    await api.listCases();
+
+    expect(calls.map((c) => `${c.method} ${c.path}`)).toEqual([
+      "POST /api/v1/players",
+      "GET /api/v1/scenarios",
+      "GET /api/v1/scenarios",
+    ]);
+    expect(calls[0]?.headers.authorization).toBeUndefined();
+    expect(calls[1]?.headers.authorization).toBe("Bearer tok-1");
+    expect(calls[2]?.headers.authorization).toBe("Bearer tok-1");
+    expect(storage.getItem(TOKEN_KEY)).toBe("tok-1");
+  });
+
+  it("creates only one player when the first calls run at the same time", async () => {
+    const { api, calls } = client([player, cases, cases], { storage: memoryStorage() });
+
+    await Promise.all([api.listCases(), api.listCases()]);
+
+    expect(calls.filter((c) => c.path === "/api/v1/players")).toHaveLength(1);
+  });
+
+  it("reuses a stored token without creating a player", async () => {
+    const storage = memoryStorage({ [TOKEN_KEY]: "stored" });
+    const { api, calls } = client([cases], { storage });
+
+    await api.listCases();
+
+    expect(calls).toHaveLength(1);
+    expect(calls[0]?.headers.authorization).toBe("Bearer stored");
+  });
+
+  it("forgets an unknown token on 401, so the next call creates a new player", async () => {
+    const storage = memoryStorage({ [TOKEN_KEY]: "stale" });
+    const { api, calls } = client(
+      [{ status: 401, body: apiError("unauthorized") }, player, cases],
+      { storage },
+    );
+
+    await expect(api.listCases()).rejects.toMatchObject({ status: 401, code: "unauthorized" });
+    expect(storage.getItem(TOKEN_KEY)).toBeNull();
+
+    await api.listCases();
+    expect(calls.map((c) => c.path)).toEqual([
+      "/api/v1/scenarios",
+      "/api/v1/players",
+      "/api/v1/scenarios",
+    ]);
+    expect(calls[2]?.headers.authorization).toBe("Bearer tok-1");
+  });
+});
+
+describe("reads", () => {
+  it("returns the case list", async () => {
+    const list = { cases: [{ scenario_id: "fixture", title: "Six on Fixture Street" }] };
+    const { api } = client([{ status: 200, body: list }]);
+
+    expect(await api.listCases()).toEqual(list);
+  });
+
+  it("reads a game by ID", async () => {
+    const { api, calls } = client([{ status: 200, body: view(4, "g-7") }]);
+
+    expect(await api.getGame("g-7")).toEqual(view(4, "g-7"));
+    expect(calls[0]?.path).toBe("/api/v1/games/g-7");
+  });
+
+  it("throws the error body's status, code and message", async () => {
+    const { api } = client([{ status: 404, body: apiError("not_found") }]);
+
+    const failure = await api.getGame("g-x").catch((e: unknown) => e);
+    expect(failure).toBeInstanceOf(ApiFailure);
+    expect(failure).toMatchObject({ status: 404, code: "not_found", message: "not_found message" });
+  });
+});
+
+describe("starting a game", () => {
+  it("returns the new game's ID and view on 201", async () => {
+    const { api, calls } = client([{ status: 201, body: { game_id: "g-1", view: view(0) } }]);
+
+    expect(await api.startGame("fixture")).toEqual({
+      kind: "started",
+      gameId: "g-1",
+      view: view(0),
+    });
+    expect(`${calls[0]?.method} ${calls[0]?.path}`).toBe("POST /api/v1/scenarios/fixture/games");
+  });
+
+  it("returns the existing game's ID on 409", async () => {
+    const { api } = client([{ status: 409, body: apiError("game_exists", { game_id: "g-old" }) }]);
+
+    expect(await api.startGame("fixture")).toEqual({ kind: "exists", gameId: "g-old" });
+  });
+});
+
+describe("actions", () => {
+  it("sends If-Match with the view's version and a fresh Idempotency-Key", async () => {
+    const { api, calls } = client([{ status: 200, body: view(4) }]);
+
+    const result = await api.submit(api.intend(view(3), { type: "end_day" }));
+
+    expect(result).toEqual({ kind: "applied", view: view(4) });
+    expect(calls[0]).toMatchObject({
+      method: "POST",
+      path: "/api/v1/games/g-1/actions",
+      body: { type: "end_day" },
+    });
+    expect(calls[0]?.headers["if-match"]).toBe('"v3"');
+    expect(calls[0]?.headers["idempotency-key"]).toBe("key-1");
+    expect(calls[0]?.headers["content-type"]).toBe("application/json");
+    expect(calls[0]?.headers.authorization).toBe("Bearer tok-1");
+  });
+
+  it("makes a new key for each intent", async () => {
+    const { api, calls } = client([
+      { status: 200, body: view(4) },
+      { status: 200, body: view(5) },
+    ]);
+
+    await api.submit(api.intend(view(3), { type: "end_day" }));
+    await api.submit(api.intend(view(4), { type: "end_day" }));
+
+    expect(calls.map((c) => c.headers["idempotency-key"])).toEqual(["key-1", "key-2"]);
+    expect(calls.map((c) => c.headers["if-match"])).toEqual(['"v3"', '"v4"']);
+  });
+
+  it("retries a network failure with the same key and version", async () => {
+    const { api, calls } = client(["network-error", "network-error", { status: 200, body: view(4) }]);
+    const sar = { type: "file_sar", client: "D", reason: "fan-in" } as const;
+
+    const result = await api.submit(api.intend(view(3), sar));
+
+    expect(result).toEqual({ kind: "applied", view: view(4) });
+    expect(calls).toHaveLength(3);
+    expect(calls.map((c) => c.headers["idempotency-key"])).toEqual(["key-1", "key-1", "key-1"]);
+    expect(calls.map((c) => c.headers["if-match"])).toEqual(['"v3"', '"v3"', '"v3"']);
+    expect(calls.map((c) => c.body)).toEqual([sar, sar, sar]);
+  });
+
+  it("gives up after the retries, and resubmitting the intent reuses its key", async () => {
+    const { api, calls } = client(
+      ["network-error", "network-error", "network-error", { status: 200, body: view(4) }],
+      { retries: 2 },
+    );
+    const intent = api.intend(view(3), { type: "end_day" });
+
+    await expect(api.submit(intent)).rejects.toBeInstanceOf(NetworkFailure);
+    expect(calls).toHaveLength(3);
+
+    expect(await api.submit(intent)).toEqual({ kind: "applied", view: view(4) });
+    expect(calls.map((c) => c.headers["idempotency-key"])).toEqual([
+      "key-1",
+      "key-1",
+      "key-1",
+      "key-1",
+    ]);
+  });
+
+  it("does not retry a server error", async () => {
+    const { api, calls } = client([{ status: 500, body: apiError("internal") }]);
+
+    await expect(api.submit(api.intend(view(3), { type: "end_day" }))).rejects.toMatchObject({
+      status: 500,
+      code: "internal",
+    });
+    expect(calls).toHaveLength(1);
+  });
+
+  it("returns the current view from a 412", async () => {
+    const { api } = client([
+      { status: 412, body: apiError("version_mismatch", { current_view: view(5) }) },
+    ]);
+
+    expect(await api.submit(api.intend(view(3), { type: "end_day" }))).toEqual({
+      kind: "stale",
+      view: view(5),
+    });
+  });
+
+  it("returns the reason from a 422", async () => {
+    const reason = "no SAR on day 1";
+    const { api } = client([{ status: 422, body: { ...apiError("illegal_action"), message: reason } }]);
+
+    const sar = { type: "file_sar", client: "A", reason: null } as const;
+    expect(await api.submit(api.intend(view(0), sar))).toEqual({ kind: "refused", reason });
+  });
+});
