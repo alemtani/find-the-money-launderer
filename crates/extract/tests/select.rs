@@ -148,15 +148,16 @@ fn a_visible_transaction_keeps_every_column() {
 }
 
 #[test]
-fn hidden_hops_are_the_pattern_rows_without_a_client_on_any_day() {
+fn hidden_hops_are_the_pattern_rows_without_a_client_up_to_k() {
+    // Row 24 is a hop on day 12, after k = 5: left out.
     let s = selection();
     let when: Vec<(u64, u32)> = s.hidden_hops.iter().map(|t| (t.row, t.day)).collect();
-    assert_eq!(when, [(7, 2), (23, 6), (24, 12)]);
+    assert_eq!(when, [(7, 2), (23, 4)]);
     assert_eq!(
         s.hidden_hops[1],
         RawTxn {
             row: 23,
-            day: 6,
+            day: 4,
             minute: 540,
             from: acct("3301", "100000031"),
             to: acct("10", "100000010"),

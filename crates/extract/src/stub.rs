@@ -8,6 +8,7 @@ use std::path::Path;
 use scenario::ClientId;
 use serde::Deserialize;
 
+use crate::read::read_text;
 use crate::{DatasetAccount, ExtractError, RawTxn, Selection};
 
 /// The counterparty names and transaction references a scenario's `content.toml` already gives
@@ -62,10 +63,7 @@ pub fn parse_written(text: &str) -> Result<Written, ExtractError> {
 
 /// Reads and parses a `content.toml` for [`parse_written`].
 pub fn read_written(path: &Path) -> Result<Written, ExtractError> {
-    let text = std::fs::read_to_string(path).map_err(|source| ExtractError::Io {
-        path: path.to_path_buf(),
-        source,
-    })?;
+    let text = read_text(path)?;
     parse_written(&text)
 }
 
@@ -136,12 +134,7 @@ struct Labels<'a>(BTreeMap<&'a DatasetAccount, &'a ClientId>);
 
 impl<'a> Labels<'a> {
     fn new(selection: &'a Selection) -> Self {
-        let accounts = selection.client_accounts.iter();
-        Self(
-            accounts
-                .flat_map(|(client, accounts)| accounts.iter().map(move |a| (a, client)))
-                .collect(),
-        )
+        Self(selection.clients_by_account())
     }
 
     fn client(&self, a: &DatasetAccount) -> Option<&ClientId> {
