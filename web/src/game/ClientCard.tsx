@@ -1,6 +1,6 @@
 import type { ClientView } from "../api/generated/ClientView";
 
-/** Who the client is: kind and category, description, word on the street, accounts. */
+/** Who the client is: kind and category, description, word on the street. */
 export function ClientCard({ client }: { client: ClientView }) {
   const kind = client.kind === "business" ? "Business" : "Individual";
   return (
@@ -11,13 +11,6 @@ export function ClientCard({ client }: { client: ClientView }) {
       <p>
         <strong>Word on the street:</strong> {client.word_on_street}
       </p>
-      <ul>
-        {client.accounts.map((a) => (
-          <li key={a.id}>
-            {a.number} · {a.bank_name}
-          </li>
-        ))}
-      </ul>
     </section>
   );
 }
