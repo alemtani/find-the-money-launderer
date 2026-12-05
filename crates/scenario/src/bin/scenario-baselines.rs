@@ -1,7 +1,72 @@
 //! `scenario-baselines FILE...`: run the heuristic baselines on scenario files.
+//!
+//! The admin repository's CI runs this beside `scenario-lint` on every scenario file
+//! (DECISIONS.md, A5). Each ranking is printed with the clients at its top; a baseline that
+//! picks the launderer on a SAR day, ties included, is a GitHub Actions annotation. Exit codes:
+//! 0 no baseline picked a launderer, 1 one did or a file didn't load, 2 no files given.
 
+use std::path::{Path, PathBuf};
 use std::process::ExitCode;
 
+use scenario::baselines::rankings;
+
 fn main() -> ExitCode {
-    todo!()
+    let files: Vec<PathBuf> = std::env::args_os().skip(1).map(PathBuf::from).collect();
+    if files.is_empty() {
+        eprintln!("usage: scenario-baselines FILE...");
+        return ExitCode::from(2);
+    }
+    let mut failed = false;
+    for file in &files {
+        if !check(file) {
+            failed = true;
+        }
+    }
+    if failed {
+        ExitCode::from(1)
+    } else {
+        ExitCode::SUCCESS
+    }
+}
+
+/// Print one file's rankings and annotations; whether it passed.
+fn check(file: &Path) -> bool {
+    let f = file.display();
+    let s = match scenario::load_file(file) {
+        Ok(s) => s,
+        Err(e) => {
+            println!("::error file={f}::{e}");
+            return false;
+        }
+    };
+    let launderer = &s.answer.launderer;
+    let mut passed = true;
+    for r in rankings(&s) {
+        let top = r.top();
+        let (day, name) = (r.day, r.baseline.name());
+        let picks = if top.is_empty() {
+            "no pick".to_string()
+        } else {
+            join(top.iter().copied())
+        };
+        println!("{f} day {day}: {name}: {picks}");
+        if top.contains(&launderer) {
+            passed = false;
+            let others: Vec<_> = top.into_iter().filter(|c| *c != launderer).collect();
+            let tied = if others.is_empty() {
+                String::new()
+            } else {
+                format!(", tied with {}", join(others.into_iter()))
+            };
+            println!("::error file={f}::day {day}: {name} picks the launderer ({launderer}){tied}");
+        }
+    }
+    if passed {
+        println!("ok   {f}");
+    }
+    passed
+}
+
+fn join<'a>(clients: impl Iterator<Item = &'a scenario::ClientId>) -> String {
+    clients.map(|c| c.as_str()).collect::<Vec<_>>().join(", ")
 }
