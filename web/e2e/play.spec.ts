@@ -6,6 +6,18 @@ import { expect, type Page, test } from "@playwright/test";
 const shot = (page: Page, name: string, project: string) =>
   page.screenshot({ path: `test-results/screenshots/${name}-${project}.png`, fullPage: true });
 
+// t01: 06:00 on day 1, Test Street Bakery pays Morning Flour Co £1,000 in cash.
+const t01 = [
+  "1",
+  "06:00",
+  "Test Street Bakery",
+  "Morning Flour Co",
+  "£1,000.00",
+  "£1,000.00",
+  "Cash",
+  "BREAD ORDER",
+].join("");
+
 const rows = (page: Page) => page.getByRole("table", { name: "Transactions" }).locator("tbody tr");
 
 async function startTheCase(page: Page) {
@@ -33,22 +45,14 @@ test("plays the fixture to money_gone with End day alone", async ({ page }, test
   await expect(page.getByRole("heading", { level: 2 })).toHaveText("Day 1 · Thursday");
   await expect(page.getByText("2 SARs left")).toBeVisible();
   await expect(rows(page)).toHaveCount(9);
-  // t01: 06:00, Test Street Bakery pays Morning Flour Co £1,000 in cash.
-  await expect(rows(page).first()).toHaveText(
-    [
-      "1",
-      "06:00",
-      "Test Street Bakery",
-      "Morning Flour Co",
-      "£1,000.00",
-      "£1,000.00",
-      "Cash",
-      "BREAD ORDER",
-    ].join(""),
-  );
+  await expect(rows(page).first()).toHaveText(t01);
 
   await endDay(page, "Day 2 · Friday");
   await expect(rows(page)).toHaveCount(22);
+  // Latest day first, in time order within a day: day 2's 13 rows (t10–t22), then day 1's.
+  await expect(rows(page).first()).toContainText("206:00Test Street Bakery"); // t10
+  await expect(rows(page).nth(12)).toContainText("219:00Takings Collection Test"); // t22
+  await expect(rows(page).nth(13)).toHaveText(t01);
   // The table scrolls sideways in its own box; the page never does, phone included.
   const overflow = await page.evaluate(
     () => document.documentElement.scrollWidth - document.documentElement.clientWidth,

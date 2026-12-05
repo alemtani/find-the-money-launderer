@@ -40,8 +40,10 @@ export function EndDayButton({ onEndDay, disabled }: { onEndDay: () => void; dis
   );
 }
 
-/** Every released transaction, in the server's order. */
+/** Every released transaction: the latest day first, in time order within a day. */
 export function TxnTable({ view }: { view: GameView }) {
+  // The server sends (day, minute, ID) order; a stable sort on day alone keeps it within a day.
+  const latestDayFirst = [...view.transactions].sort((a, b) => b.day - a.day);
   return (
     <div className="table-scroll">
       <table>
@@ -59,7 +61,7 @@ export function TxnTable({ view }: { view: GameView }) {
           </tr>
         </thead>
         <tbody>
-          {view.transactions.map((t) => (
+          {latestDayFirst.map((t) => (
             <tr key={t.id}>
               <td>{t.day}</td>
               <td>{formatTime(t.minute)}</td>
