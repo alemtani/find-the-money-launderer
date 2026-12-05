@@ -65,7 +65,8 @@ async fn the_apps_assets_are_served_with_their_type() {
 #[tokio::test]
 async fn the_api_still_answers_beside_the_app() {
     let s = with_app().await;
-    let response = s.get("/api/v1/scenarios").send().await.unwrap();
+    let token = s.new_player().await;
+    let response = s.get_as("/api/v1/scenarios", &token).send().await.unwrap();
     assert_eq!(response.status(), 200);
 }
 
