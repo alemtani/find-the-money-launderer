@@ -41,6 +41,19 @@ jobs:
             exit 1
           fi
 
+  core-portable:
+    name: Game core builds for wasm32
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@1.97.0
+        with:
+          targets: wasm32-unknown-unknown
+      - uses: Swatinem/rust-cache@v2
+      # The core must stay runnable on a phone with no server (DECISIONS.md, track D). This
+      # catches dependencies that can't run there; crates/game/clippy.toml catches std I/O.
+      - run: cargo build -p game --target wasm32-unknown-unknown --locked
+
   coverage:
     name: Coverage floors
     runs-on: ubuntu-latest

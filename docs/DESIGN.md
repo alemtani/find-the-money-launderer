@@ -184,6 +184,7 @@ Transitions, with scenario 28 (k = 8, last day 7):
 | Storage | SQLite, one file | Durable across restarts, no database server, enough for this scale. |
 | Browser app | TypeScript, React + Vite, installable as a web app | Most mature tooling for charts, SVG and gestures. Later wrapped with Capacitor for the app stores. API types are generated from the Rust types with `ts-rs`. |
 | Counterparty graph | Plain SVG, own layered layout | The PRD fixes the layout (senders left, recipients right, both ways underneath); no graph library needed, and it ports to an app. |
+| Hosting | Fly.io: one machine, a volume for SQLite, a Docker image deployed from CI; axum also serves the app | Ordinary container, so the host can change; WebSockets for multiplayer later (DECISIONS.md, track D). |
 
 **The browser only displays; Rust decides.** Rust computes everything the PRD says is tested (visibility, first-appearance day per counterparty, daily money in, money out and net flow, the state machine). The browser does presentation only: slider filtering, grouping rows, layout. The agent eval harness uses the same API, so it sees exactly what a player sees.
 
@@ -391,7 +392,6 @@ Scenario files are the answer key, so they live in a separate private repository
 
 ## 7. Still open
 
-- **Hosting:** where the server runs and how deploys fill `SCENARIOS_DIR` (§6.9). Picked early in implementation, since phone playtests need it.
 - **Scenario file format:** JSON per version (e.g. `28/v1.json` in the private repository) with the contents in PRD §4.3, plus references, counterparty names, verdict lines and the walkthrough. Details are settled with the extraction code.
 - **Generators for bank names and account numbers** per country, and the warp's limits, checked against the scenarios so business-hours payments stay plausible.
 - **Feedback eval** (step 5): a dozen sample SAR histories per scenario, graded for grounding and usefulness, to tune effort and the prompt.
