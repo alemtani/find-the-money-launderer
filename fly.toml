@@ -1,5 +1,5 @@
 # Fly.io: one machine with a volume for the SQLite file (DECISIONS.md, track D). Deploys come
-# from CI (track D3); the app name is set there.
+# from CI (.github/workflows/deploy.yml), which names the app from its FLY_APP variable.
 
 primary_region = "iad"
 
@@ -12,6 +12,8 @@ primary_region = "iad"
 [mounts]
   source = "game_data"
   destination = "/data"
+  # Daily snapshots (on by default), kept two weeks: the database's backup (DECISIONS.md).
+  snapshot_retention = 14
 
 [http_service]
   internal_port = 8080

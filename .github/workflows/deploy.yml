@@ -1,0 +1,124 @@
+# Deploys main to Fly.io (DECISIONS.md, track D) once CI has passed on it. Never runs for a pull
+# request: workflow_run starts it only from a CI run on a push to main, and the secrets live in
+# the `production` environment, which only main may deploy from. The image gets its scenarios from
+# the private admin repository's main, through a read-only deploy key.
+name: Deploy
+
+on:
+  workflow_run:
+    workflows: [CI]
+    types: [completed]
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: deploy-production
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    name: Deploy main to Fly.io
+    if: >-
+      (github.event_name == 'workflow_run'
+        && github.event.workflow_run.conclusion == 'success'
+        && github.event.workflow_run.event == 'push'
+        && github.event.workflow_run.head_repository.full_name == github.repository)
+      || (github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main')
+    runs-on: ubuntu-latest
+    environment: production
+    env:
+      FLY_APP: ${{ vars.FLY_APP }}
+      FLY_API_TOKEN: ${{ secrets.FLY_API_TOKEN }}
+      SHA: ${{ github.event.workflow_run.head_sha || github.sha }}
+    steps:
+      - name: The app is named
+        run: |
+          if [ -z "$FLY_APP" ]; then
+            echo "::error::Set the FLY_APP variable on the production environment."
+            exit 1
+          fi
+          echo "IMAGE=registry.fly.io/$FLY_APP:$SHA" >> "$GITHUB_ENV"
+
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ env.SHA }}
+          persist-credentials: false
+
+      # Moved out of the workspace before the build: the build sees the scenarios only as the
+      # `scenarios` context, and no build cache is exported (a public repository's Actions cache
+      # can be restored by a pull request's workflow), so they reach only the image.
+      - name: Check out the admin repository
+        uses: actions/checkout@v4
+        with:
+          repository: alemtani/find-the-money-launderer-admin
+          ref: main
+          ssh-key: ${{ secrets.ADMIN_REPO_DEPLOY_KEY }}
+          path: admin
+          persist-credentials: false
+      - name: Move its scenarios out of the workspace
+        run: |
+          echo "Admin repository at $(git -C admin rev-parse HEAD)"
+          mv admin/scenarios "$RUNNER_TEMP/scenarios"
+          rm -rf admin
+          shopt -s nullglob
+          files=("$RUNNER_TEMP"/scenarios/*/v*.json)
+          if [ ${#files[@]} -eq 0 ]; then
+            echo "::error::The admin repository's scenarios/ holds no scenario files."
+            exit 1
+          fi
+          printf 'Deploying %s\n' "${files[@]#"$RUNNER_TEMP"/}"
+
+      - name: Build the image
+        run: docker build --build-context scenarios="$RUNNER_TEMP/scenarios" -t "$IMAGE" .
+
+      # The server refuses to start on a scenario file it can't load, so this fails before the
+      # running machine is touched.
+      - name: Smoke test the image
+        run: |
+          docker run -d --name smoke -p 8080:8080 "$IMAGE"
+          for _ in $(seq 30); do
+            curl -fsS http://localhost:8080/api/v1/health && break
+            sleep 1
+          done
+          if ! curl -fsS http://localhost:8080/api/v1/health \
+            || ! curl -fsS -o "$RUNNER_TEMP/index.html" http://localhost:8080/ \
+            || ! grep -q '<div id="root">' "$RUNNER_TEMP/index.html"; then
+            docker logs smoke
+            exit 1
+          fi
+          docker rm -f smoke
+
+      - uses: superfly/flyctl-actions/setup-flyctl@1.6
+      - run: flyctl config validate --strict --app "$FLY_APP"
+
+      # Before the new image runs any migration (DECISIONS.md, "Backups").
+      - name: Snapshot the database volume
+        run: |
+          vols=$(flyctl volumes list --app "$FLY_APP" --json \
+            | jq -r '.[] | select(.name == "game_data") | .id')
+          if [ "$(printf '%s\n' "$vols" | grep -c .)" -ne 1 ]; then
+            echo "::error::Expected one game_data volume, found: ${vols:-none}."
+            exit 1
+          fi
+          flyctl volumes snapshots create "$vols" --app "$FLY_APP"
+
+      # Staged, so it takes effect with this deploy and never appears in a command line.
+      - name: Stage the Anthropic key
+        env:
+          ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
+        run: |
+          if [ -z "$ANTHROPIC_API_KEY" ]; then
+            echo "::error::Set the ANTHROPIC_API_KEY secret on the production environment."
+            exit 1
+          fi
+          printf 'ANTHROPIC_API_KEY=%s\n' "$ANTHROPIC_API_KEY" \
+            | flyctl secrets import --stage --app "$FLY_APP"
+
+      - name: Push and deploy
+        run: |
+          flyctl auth docker
+          docker push "$IMAGE"
+          flyctl deploy --app "$FLY_APP" --image "$IMAGE" --yes
