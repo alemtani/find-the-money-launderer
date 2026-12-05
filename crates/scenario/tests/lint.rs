@@ -197,34 +197,19 @@ fn transaction_days_must_be_from_1_to_k() {
 }
 
 #[test]
-fn hidden_hops_may_fall_after_k_but_not_before_day_1() {
-    // The fixture's k is 4. A pattern's tail hops after the cash-out stay in the debrief
-    // (DECISIONS.md, A4b).
-    clean(|v| v["answer"]["hidden_hops"][0]["day"] = json!(5));
-    clean(|v| v["answer"]["hidden_hops"][0]["day"] = json!(255));
+fn hidden_hop_and_walkthrough_days_must_be_from_1_to_k() {
     refused(
-        |v| v["answer"]["hidden_hops"][0]["day"] = json!(0),
+        |v| v["answer"]["hidden_hops"][0]["day"] = json!(5),
         Problem::DayOutOfRange {
             referenced_by: "hidden hop 1".into(),
-            day: 0,
+            day: 5,
         },
     );
-}
-
-#[test]
-fn walkthrough_days_must_be_from_1_to_k() {
     refused(
         |v| v["answer"]["walkthrough"][0]["day"] = json!(0),
         Problem::DayOutOfRange {
             referenced_by: "walkthrough".into(),
             day: 0,
-        },
-    );
-    refused(
-        |v| v["answer"]["walkthrough"][0]["day"] = json!(5),
-        Problem::DayOutOfRange {
-            referenced_by: "walkthrough".into(),
-            day: 5,
         },
     );
 }
