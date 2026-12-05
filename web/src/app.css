@@ -1,0 +1,52 @@
+body {
+  margin: 0;
+  font-family: system-ui, sans-serif;
+  background: #fff;
+  color: #1a1a1a;
+}
+main {
+  padding: 0 16px 24px;
+  max-width: 1100px;
+  margin: 0 auto;
+}
+button {
+  font: inherit;
+  padding: 10px 18px;
+  min-height: 44px;
+}
+.case-line {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 16px;
+  align-items: center;
+}
+.status-line {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 16px;
+  align-items: center;
+}
+/* The table scrolls sideways on its own, so the page never does. */
+.table-scroll {
+  overflow-x: auto;
+}
+table {
+  border-collapse: collapse;
+  font-size: 14px;
+  font-variant-numeric: tabular-nums;
+}
+caption {
+  text-align: left;
+  font-weight: 600;
+  padding: 8px 0;
+}
+th,
+td {
+  text-align: left;
+  padding: 6px 10px;
+  border-bottom: 1px solid #ddd;
+  white-space: nowrap;
+}
+td.amount {
+  text-align: right;
+}
