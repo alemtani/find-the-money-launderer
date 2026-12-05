@@ -104,8 +104,6 @@ pub struct AccountView {
     pub id: AccountId,
     pub number: String,
     pub bank_name: String,
-    /// Account open date, `YYYY-MM-DD`.
-    pub opened: String,
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, TS)]

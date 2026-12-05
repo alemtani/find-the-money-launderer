@@ -217,7 +217,7 @@ fn client_owners(scenario: &Scenario) -> HashMap<&AccountId, usize> {
         .accounts
         .iter()
         .filter_map(|a| match &a.holder {
-            Holder::Client { client, .. } => Some((&a.id, *index.get(client)?)),
+            Holder::Client { client } => Some((&a.id, *index.get(client)?)),
             Holder::External { .. } => None,
         })
         .collect()

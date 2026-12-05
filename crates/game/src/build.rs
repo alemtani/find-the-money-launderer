@@ -202,14 +202,10 @@ fn account_views(scenario: &Scenario, client: &ClientId) -> Vec<AccountView> {
         .accounts
         .iter()
         .filter_map(|account| match &account.holder {
-            Holder::Client {
-                client: holder,
-                opened,
-            } if holder == client => Some(AccountView {
+            Holder::Client { client: holder } if holder == client => Some(AccountView {
                 id: account.id.clone(),
                 number: account.number.clone(),
                 bank_name: bank_name(scenario, &account.bank),
-                opened: opened.clone(),
             }),
             _ => None,
         })

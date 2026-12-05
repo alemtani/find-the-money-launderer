@@ -116,7 +116,6 @@ fn sample_view(status: Status) -> GameView {
                 id: AccountId::new("acc_b1"),
                 number: "10-00-01 41000002".into(),
                 bank_name: "Fixture Bank".into(),
-                opened: "2019-07-02".into(),
             }],
         }],
         counterparties: vec![CounterpartyView {
@@ -204,8 +203,7 @@ fn a_playing_view_has_this_shape() {
                 "accounts": [{
                     "id": "acc_b1",
                     "number": "10-00-01 41000002",
-                    "bank_name": "Fixture Bank",
-                    "opened": "2019-07-02"
+                    "bank_name": "Fixture Bank"
                 }]
             }],
             "counterparties": [{

@@ -131,12 +131,11 @@ fn the_case_header_is_the_fixture_case() {
     );
 }
 
-fn account(id: &str, number: &str, opened: &str) -> AccountView {
+fn account(id: &str, number: &str) -> AccountView {
     AccountView {
         id: AccountId::new(id),
         number: number.into(),
         bank_name: "Fixture Bank".into(),
-        opened: opened.into(),
     }
 }
 
@@ -159,7 +158,7 @@ fn a_client_card_has_its_profile_and_every_account() {
             description: "A personal current account.".into(),
             word_on_street:
                 "Neighbours say Robin was seen leaving a card game with a thick envelope.".into(),
-            accounts: vec![account("acc_b1", "10-00-01 41000002", "2019-07-02")],
+            accounts: vec![account("acc_b1", "10-00-01 41000002")],
         }
     );
     // D's second account is on the card from day 1, though it's first used on day 3.
@@ -174,8 +173,8 @@ fn a_client_card_has_its_profile_and_every_account() {
             word_on_street:
                 "Fans whisper that the chairman's loans to the club never get paid back.".into(),
             accounts: vec![
-                account("acc_d1", "10-00-01 41000004", "2011-05-16"),
-                account("acc_d2", "10-00-01 41000005", "2018-01-09"),
+                account("acc_d1", "10-00-01 41000004"),
+                account("acc_d2", "10-00-01 41000005"),
             ],
         }
     );

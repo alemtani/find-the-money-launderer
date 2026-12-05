@@ -53,8 +53,6 @@ pub enum Problem {
     },
     #[error("{referenced_by} has a negative amount")]
     NegativeAmount { referenced_by: String },
-    #[error("account {account} has open date {date:?}, not YYYY-MM-DD")]
-    BadOpenDate { account: AccountId, date: String },
     #[error("no USD rate for {0:?}, which is used")]
     MissingUsdRate(Currency),
     #[error("the USD rate for {0:?} isn't positive")]
@@ -201,7 +199,7 @@ fn references(s: &Scenario, all_accounts: &[&Account]) -> Vec<Ref> {
     for a in all_accounts {
         let by = format!("account {}", a.id);
         refs.push(r(&by, Id::Bank(a.bank.clone())));
-        if let Holder::Client { client, .. } = &a.holder {
+        if let Holder::Client { client } = &a.holder {
             refs.push(r(&by, Id::Client(client.clone())));
         }
     }
@@ -248,26 +246,20 @@ fn references_resolve(ctx: &Ctx) -> Vec<Problem> {
 }
 
 fn client_accounts(ctx: &Ctx) -> Vec<Problem> {
-    let mut p = Vec::new();
-    let mut with_accounts = BTreeSet::new();
-    for a in &ctx.all_accounts {
-        if let Holder::Client { client, opened } = &a.holder {
-            with_accounts.insert(client);
-            if !is_iso_date(opened) {
-                p.push(Problem::BadOpenDate {
-                    account: a.id.clone(),
-                    date: opened.clone(),
-                });
-            }
-        }
-    }
-    let without = ctx
-        .s
+    let with_accounts: BTreeSet<&ClientId> = ctx
+        .all_accounts
+        .iter()
+        .filter_map(|a| match &a.holder {
+            Holder::Client { client } => Some(client),
+            Holder::External { .. } => None,
+        })
+        .collect();
+    ctx.s
         .clients
         .iter()
-        .filter(|c| !with_accounts.contains(&c.id));
-    p.extend(without.map(|c| Problem::ClientWithoutAccount(c.id.clone())));
-    p
+        .filter(|c| !with_accounts.contains(&c.id))
+        .map(|c| Problem::ClientWithoutAccount(c.id.clone()))
+        .collect()
 }
 
 // ── Money movements: transactions and hidden hops ───────────────────────────────────────────
@@ -418,7 +410,7 @@ fn cash_out(ctx: &Ctx) -> Vec<Problem> {
     }
     let launderers = |account: &AccountId| {
         ctx.s.account(account).is_some_and(
-            |a| matches!(&a.holder, Holder::Client { client, .. } if client == &answer.launderer),
+            |a| matches!(&a.holder, Holder::Client { client } if client == &answer.launderer),
         )
     };
     if !(launderers(&cash_out.from) || launderers(&cash_out.to)) {
@@ -581,35 +573,4 @@ fn dataset_hex_ids(text: &str) -> impl Iterator<Item = &str> {
         .filter(|word| {
             word.len() == 9 && word.starts_with("80") && word.chars().all(|c| c.is_ascii_hexdigit())
         })
-}
-
-/// `YYYY-MM-DD` naming a real calendar day.
-fn is_iso_date(s: &str) -> bool {
-    let b = s.as_bytes();
-    let digits = |r: std::ops::Range<usize>| b[r.clone()].iter().all(u8::is_ascii_digit);
-    if b.len() != 10
-        || b[4] != b'-'
-        || b[7] != b'-'
-        || !digits(0..4)
-        || !digits(5..7)
-        || !digits(8..10)
-    {
-        return false;
-    }
-    let year: u16 = s[0..4].parse().unwrap_or(0);
-    let month: u8 = s[5..7].parse().unwrap_or(0);
-    let day: u8 = s[8..10].parse().unwrap_or(0);
-    (1..=days_in_month(year, month)).contains(&day)
-}
-
-/// Days in `month` of `year` in the Gregorian calendar; 0 for a month that doesn't exist.
-fn days_in_month(year: u16, month: u8) -> u8 {
-    let leap = year.is_multiple_of(4) && (!year.is_multiple_of(100) || year.is_multiple_of(400));
-    match month {
-        1 | 3 | 5 | 7 | 8 | 10 | 12 => 31,
-        4 | 6 | 9 | 11 => 30,
-        2 if leap => 29,
-        2 => 28,
-        _ => 0,
-    }
 }

@@ -198,8 +198,8 @@ pub struct Account {
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[serde(tag = "kind", rename_all = "snake_case", deny_unknown_fields)]
 pub enum Holder {
-    /// One of the six clients. `opened` is the account open date, `YYYY-MM-DD`.
-    Client { client: ClientId, opened: String },
+    /// One of the six clients.
+    Client { client: ClientId },
     /// Anyone else, shown by a generated name (PRD §3.3).
     External { name: String },
 }
