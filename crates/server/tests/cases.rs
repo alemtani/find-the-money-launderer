@@ -36,7 +36,7 @@ async fn a_new_player_sees_every_case_not_started() {
     let token = s.new_player().await;
     assert_eq!(
         case_list(&s, &token).await,
-        json!({ "cases": [fixture_case("not_started", None)] })
+        json!({ "dev_mode": false, "cases": [fixture_case("not_started", None)] })
     );
 }
 
@@ -65,7 +65,7 @@ async fn a_game_in_play_shows_as_playing_with_its_id() {
         replace_game(&s, &player, actions);
         assert_eq!(
             case_list(&s, &token).await,
-            json!({ "cases": [fixture_case("playing", Some("g-1"))] }),
+            json!({ "dev_mode": false, "cases": [fixture_case("playing", Some("g-1"))] }),
             "{actions:?}"
         );
     }
@@ -84,7 +84,7 @@ async fn an_ended_game_shows_as_ended() {
         replace_game(&s, &player, actions);
         assert_eq!(
             case_list(&s, &token).await,
-            json!({ "cases": [fixture_case("ended", Some("g-1"))] }),
+            json!({ "dev_mode": false, "cases": [fixture_case("ended", Some("g-1"))] }),
             "{actions:?}"
         );
     }
@@ -98,7 +98,7 @@ async fn another_players_game_is_not_in_my_list() {
     s.seed_game(&SeedGame::on_fixture("g-1", &seq_uuid(1), &[]));
     assert_eq!(
         case_list(&s, &second).await,
-        json!({ "cases": [fixture_case("not_started", None)] })
+        json!({ "dev_mode": false, "cases": [fixture_case("not_started", None)] })
     );
 }
 
@@ -116,7 +116,7 @@ async fn the_list_shows_each_scenarios_latest_version() {
     let token = s.new_player().await;
     let mut expected = fixture_case("not_started", None);
     expected["title"] = json!("Six on Fixture Street, again");
-    assert_eq!(case_list(&s, &token).await, json!({ "cases": [expected] }));
+    assert_eq!(case_list(&s, &token).await, json!({ "dev_mode": false, "cases": [expected] }));
 }
 
 #[tokio::test]
@@ -135,7 +135,7 @@ async fn a_game_on_an_older_version_still_shows_its_status() {
     ));
     assert_eq!(
         case_list(&s, &token).await,
-        json!({ "cases": [fixture_case("ended", Some("g-1"))] })
+        json!({ "dev_mode": false, "cases": [fixture_case("ended", Some("g-1"))] })
     );
 }
 
@@ -157,7 +157,7 @@ async fn cases_are_listed_by_scenario_id() {
     another["title"] = json!("Another Street");
     assert_eq!(
         case_list(&s, &token).await,
-        json!({ "cases": [another, fixture_case("playing", Some("g-1"))] })
+        json!({ "dev_mode": false, "cases": [another, fixture_case("playing", Some("g-1"))] })
     );
 }
 

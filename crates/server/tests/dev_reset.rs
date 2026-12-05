@@ -117,6 +117,17 @@ async fn deleting_needs_a_player_token() {
     assert_eq!(rows(&s), (1, 0));
 }
 
+/// The app shows its "Discard game" button only when the case list says dev mode is on.
+#[tokio::test]
+async fn the_case_list_says_dev_mode_is_on() {
+    let s = dev_server().await;
+    let token = s.new_player().await;
+    let response = s.get_as("/api/v1/scenarios", &token).send().await.unwrap();
+    let (status, body) = status_and_json(response).await;
+    assert_eq!(status, 200);
+    assert_eq!(body["dev_mode"], Value::Bool(true));
+}
+
 #[tokio::test]
 async fn without_dev_mode_there_is_no_delete_route() {
     let s = TestServer::start().await;
