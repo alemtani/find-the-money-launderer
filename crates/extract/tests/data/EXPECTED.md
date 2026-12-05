@@ -40,14 +40,14 @@ Its nine lines match rows 7, 10, 13, 14, 17, 18, 19, 23 and 24. Line 8 of the fi
 | 17 | 5 | 14:30 | C → `100000040` | C |
 | 18 | 5 | 14:30 | C → `100000021` | C |
 | 19 | 5 | 09:00 | C → `100000031` | C |
-| 23 | 6 | 09:00 | `100000031` (3301) → `100000010` (10, not a client) | none: hidden |
-| 24 | 12 | 12:00 | `100000040` (7) → `100000099` (99) | none: hidden |
+| 23 | 4 | 09:00 | `100000031` (3301) → `100000010` (10, not a client) | none: hidden |
+| 24 | 12 | 12:00 | `100000040` (7) → `100000099` (99) | none: after *k*, left out |
 
 - **Launderer:** C, the only client with an account in the pattern.
 - **Typology:** gather-scatter.
 - ***k* = 5**, the day of C's last pattern row (rows 17–19).
 - **Cash-out: row 18.** On day 5, rows 17 and 18 are both at 14:30 (minute 870), later than row 19 at 09:00 (minute 540), which comes later in the file. Of the tie, row 18 is the later row.
-- **Hidden hops:** rows 7, 23, 24, in that order. Row 23 lands on a bank-10 account, but not a client's. Row 24 is on day 12, after the game window, and is still a hop.
+- **Hidden hops:** rows 7 and 23, in that order. Row 23 lands on a bank-10 account, but not a client's. Row 24 has no client either, but it's on day 12, after *k*, so it's left out: hidden hops run on days 1 to *k*, like the visible rows.
 
 ## Visible transactions, days 1 to 5
 
@@ -105,14 +105,14 @@ As the spike works them out (`spike/aml_data.py`, `usd_rates`): for each currenc
 
 ## Disguise
 
-The disguise covers the 14 visible rows and the 3 hidden hops: rows 0, 1, 3, 4, 7, 8, 10, 11, 13, 14, 15, 17, 18, 19, 21, 23 and 24 each get a transaction ID.
+The disguise covers the 14 visible rows and the 2 hidden hops: rows 0, 1, 3, 4, 7, 8, 10, 11, 13, 14, 15, 17, 18, 19, 21 and 23 each get a transaction ID.
 
 Transaction IDs are handed out in the dataset's time order, (day, minute, row), so sorted by ID the rows run:
 
-| Day | 1 | | | 2 | | | 3 | | 4 | | | 5 | | | | 6 | 12 |
-|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|
-| Row | 1 | 3 | 4 | 0 | 7 | 8 | 10 | 11 | 13 | 14 | 15 | 19 | 17 | 18 | 21 | 23 | 24 |
-| Minute | 555 | 690 | 720 | 480 | 630 | 840 | 540 | 660 | 510 | 600 | 960 | 540 | 870 | 870 | 1439 | 540 | 720 |
+| Day | 1 | | | 2 | | | 3 | | 4 | | | | 5 | | | |
+|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|
+| Row | 1 | 3 | 4 | 0 | 7 | 8 | 10 | 11 | 13 | 23 | 14 | 15 | 19 | 17 | 18 | 21 |
+| Minute | 555 | 690 | 720 | 480 | 630 | 840 | 540 | 660 | 510 | 540 | 600 | 960 | 540 | 870 | 870 | 1439 |
 
 Rows 17 and 18 tie at minute 870; the earlier row comes first.
 
@@ -157,8 +157,8 @@ The stub lists what still needs authored text: a name for every counterparty and
 | `100000021` at 220 | 13, 18 |
 | `100000030` at 3301 | 4, 14 |
 | `100000031` at 3301 | 19, 23 (hop) |
-| `100000040` at 7 | 7 (hop), 17, 24 (hop) |
-| `100000099` at 99 | 8, 24 (hop) |
+| `100000040` at 7 | 7 (hop), 17 |
+| `100000099` at 99 | 8 |
 
 They're listed bank by bank, banks in text order of their IDs (10, 220, 3301, 7, 99), accounts in text order within a bank. Rows 3, 11 and 15 are between clients (B to B, F to A, C to B), so they name no counterparty. D's `1000000D2` is in no selected row.
 
@@ -171,7 +171,7 @@ Each row is described as day, time, from → to (a client by its letter, anyone 
 | 4 | day 1 12:00: E → 3301/100000030, 100.00 USD → 50.00 EUR, Wire |
 | 11 | day 3 11:00: F → A, 50.00 USD → 41.00 GBP, Ach |
 | 14 | day 4 10:00: 3301/100000030 → C, 800.00 GBP, Ach (paid and received the same) |
-| 24 | day 12 12:00: 7/100000040 → 99/100000099, 690.00 USD, Ach (a hop, after the game window) |
+| 23 | day 4 09:00: 3301/100000031 → 10/100000010, 580.00 USD, Ach (a hop) |
 
 With content that already names `100000020` at 220 and both 3301 accounts, gives `100000021` at 220 only spaces and `100000010` an empty name, and references rows 0 and 1 but leaves rows 3 and 17 blank, the stub still lists 4 counterparties (`100000010`, `100000021`, `100000040`, `100000099`) and 12 references (every visible row but 0 and 1). Blank text counts as missing, so the stub's own empty entries are listed again.
 
@@ -197,19 +197,18 @@ With content that already names `100000020` at 220 and both 3301 accounts, gives
 | `100000040` | 7 | Nowhere Freight (row 17) |
 | `100000099` | 99 | Coinvault Wallet (row 8) |
 
-**Hidden accounts** (1): `100000010` at bank 10, Ledgerline Ltd. It's only in row 23, a hop, so it's hidden even though it's at our bank. `100000020`, `100000040` and `100000099` are in hops too, but also in visible rows, so they're public.
+**Hidden accounts** (1): `100000010` at bank 10, Ledgerline Ltd. It's only in row 23, a hop, so it's hidden even though it's at our bank. `100000020` and `100000040` are in a hop too (row 7), but also in visible rows, so they're public.
 
 **Transactions** (14): the visible rows, each with its content reference, in ID order, which is the "Disguise" table's order without the hops: rows 1, 3, 4, 0, 8, 10, 11, 13, 14, 15, 19, 17, 18, 21. Minutes are the dataset minutes through the warp; days stay as they are.
 
-**Answer key:** launderer C; cash-out day 5, cash-out transaction row 18; laundering transactions rows 8, 10, 13, 14, 17, 18 and 19, the visible labelled rows (the labelled hops 7, 23, 24 have no transaction ID in `transactions`, so they aren't listed); typology gather-scatter. Hidden hops in row order, each with its warped minute:
+**Answer key:** launderer C; cash-out day 5, cash-out transaction row 18; laundering transactions rows 8, 10, 13, 14, 17, 18 and 19, the visible labelled rows (the labelled hops 7 and 23 have no transaction ID in `transactions`, so they aren't listed); typology gather-scatter. Hidden hops in row order, each with its warped minute:
 
 | Row | Day | Minute (dataset) | From → to | Paid |
 |---|---|---|---|---|
 | 7 | 2 | 630 | `100000040` (7) → `100000020` (220) | 900.00 USD, ACH |
-| 23 | 6 | 540 | `100000031` (3301) → `100000010` (10) | 580.00 USD, ACH |
-| 24 | 12 | 720 | `100000040` (7) → `100000099` (99) | 690.00 USD, ACH |
+| 23 | 4 | 540 | `100000031` (3301) → `100000010` (10) | 580.00 USD, ACH |
 
-Rows 23 and 24 fall after *k* = 5 and are kept: lint lets a hidden hop fall after the cash-out day.
+Row 24, a hop on day 12, is after *k* = 5 and isn't selected ("Pattern 1").
 
 **USD rates:** EUR 2.5, GBP 1.25, USD 1, as in "USD rates".
 

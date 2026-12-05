@@ -358,7 +358,7 @@ fn the_answer_names_the_launderer_the_cash_out_and_the_labelled_visible_rows() {
 }
 
 #[test]
-fn hidden_hops_are_in_dataset_order_with_warped_minutes_even_after_k() {
+fn hidden_hops_are_in_dataset_order_with_warped_minutes() {
     let (d, s) = joined();
     let a = |bank, account| d.accounts[&acct(bank, account)].clone();
     let hop = |day, minute, from, to, amount| scenario::HiddenHop {
@@ -373,10 +373,8 @@ fn hidden_hops_are_in_dataset_order_with_warped_minutes_even_after_k() {
     let want = vec![
         // Row 7, day 2 10:30.
         hop(2, 630, a("7", "100000040"), a("220", "100000020"), 900.0),
-        // Row 23, day 6 09:00: after k = 5.
-        hop(6, 540, a("3301", "100000031"), a("10", "100000010"), 580.0),
-        // Row 24, day 12 12:00.
-        hop(12, 720, a("7", "100000040"), a("99", "100000099"), 690.0),
+        // Row 23, day 4 09:00. Row 24, on day 12 after k = 5, isn't selected.
+        hop(4, 540, a("3301", "100000031"), a("10", "100000010"), 580.0),
     ];
     assert_eq!(s.answer.hidden_hops, want);
 }
