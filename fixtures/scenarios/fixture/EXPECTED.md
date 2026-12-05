@@ -134,3 +134,34 @@ Every hidden text in the fixture carries a `[leak:…]` marker: the typology tex
 - No response while the game is playing contains `[leak:`, the launderer's role, `cash_out`, or the ID of a transaction or account first seen after the current day (on day *d*: any `t` with day > *d*; `acc_x_r2`; `acc_h_u1`).
 - The response that ends the game contains only the verdict marker for its own outcome (e.g. `[leak:verdict-caught]`), and no other marker.
 - Only the debrief contains the rest.
+
+## Heuristic baselines
+
+`scenario-baselines` ranks the clients on each SAR day (days 2 and 3), using days 1 to *d* (DECISIONS.md, A5). A client's transactions are those on its tab: either side in one of its accounts, each counted once, so `t26` and `t31` count once for C and D, and `t29` counts for both A and B. Volume and cash are the USD value of the amount paid (so `t26` is £1,800 = $2,250, not €2,000). A counterparty is the other account, when it isn't the client's own, so `t26` and `t31` have none. Foreign means a currency other than GBP on either side. A one-off counterparty is one in exactly one of the client's transactions.
+
+| Client | Day | Volume | Cash | Counterparties | Foreign | One-off | Worked out |
+|---|---|---|---|---|---|---|---|
+| A | 2 | 2,750 | 2,500 | 2 | 0 | 0 | t01, t10 £1,000 cash; t08, t21 £100; flour and cards twice each |
+| A | 3 | 4,150 | 3,750 | 3 | 0 | 1 | + t23 £1,000 cash, t33 £100, t29 £20; acc_b1 once |
+| B | 2 | 2,500 | 0 | 1 | 0 | 1 | t04 £2,000 |
+| B | 3 | 3,525 | 0 | 3 | 0 | 3 | + t28 £800, t29 £20; employer, landlord, acc_a1 once each |
+| C | 2 | 3,625 | 0 | 4 | 0 | 3 | t05, t17 £50, t06 £900, t18 £1,200, t19 £700; s1–s3 once, booking twice |
+| C | 3 | 8,137.5 | 0 | 5 | 2 | 4 | + t26 £1,800, t27 €2,000, t30 £50; r1 once; t26 and t27 in EUR |
+| D | 2 | 2,500 | 0 | 4 | 0 | 4 | t13–t16 £500 each, b1–b4 once each |
+| D | 3 | 3,750 | 0 | 4 | 0 | 4 | + t31 £1,000 (internal, no counterparty) |
+| E | 2 | 2,650 | 0 | 2 | 2 | 0 | t03, t12 A$1,000; t07, t20 £500 |
+| E | 3 | 3,975 | 0 | 2 | 3 | 0 | + t25 A$1,000, t32 £500 |
+| F | 2 | 255,000 | 250,000 | 2 | 0 | 0 | t09, t22 £100,000 cash; t02, t11 £2,000 |
+| F | 3 | 382,500 | 375,000 | 2 | 0 | 0 | + t34 £100,000 cash, t24 £2,000 |
+
+Who each baseline picks (every client tied at the top):
+
+| Baseline | Day 2 | Day 3 |
+|---|---|---|
+| Highest volume | F | F |
+| Most cash | F | F |
+| Most unique counterparties | C, D | C |
+| Most foreign currency | E | E |
+| Most one-off counterparties | D | C, D |
+
+With C as the launderer the fixture fails three times: most unique counterparties on day 2 (tied with D) and day 3, and most one-off counterparties on day 3 (tied with D). B is never at the top, so the fixture with B as launderer passes every baseline. F is at the top for volume and cash on both days.
