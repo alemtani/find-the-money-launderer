@@ -1,0 +1,25 @@
+# Clippy reads the nearest clippy.toml only, so the workspace setting is repeated here.
+# Functions in crates/* stay under 80 lines (DECISIONS.md, Verification).
+too-many-lines-threshold = 80
+
+# The game core stays pure: no clock, disk, network or environment (DECISIONS.md, track D).
+# These compile on wasm32 and only fail at runtime, so CI's wasm build alone wouldn't catch them.
+disallowed-types = [
+    "std::time::SystemTime",
+    "std::time::Instant",
+    "std::fs::File",
+    "std::fs::OpenOptions",
+    "std::net::TcpStream",
+    "std::net::TcpListener",
+    "std::net::UdpSocket",
+    "std::process::Command",
+]
+disallowed-methods = [
+    "std::fs::read",
+    "std::fs::read_to_string",
+    "std::fs::write",
+    "std::fs::read_dir",
+    "std::env::var",
+    "std::env::var_os",
+    "std::thread::sleep",
+]
