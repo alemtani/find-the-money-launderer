@@ -1,4 +1,5 @@
 import { api } from "../api";
+import { CaseLine } from "../game/CaseLine";
 import type { GameId } from "../api/generated/GameId";
 import type { Outcome } from "../api/generated/Outcome";
 import { clientName } from "../game/clients";
@@ -20,12 +21,7 @@ export function DebriefScreen({ gameId }: { gameId: GameId }) {
   const [game, debrief] = loaded.value;
   return (
     <main>
-      <p className="inline-row">
-        <a href="#/">Your cases</a>
-        <span>
-          {game.case.title} · {game.case.bank_name}
-        </span>
-      </p>
+      <CaseLine header={game.case} />
       <h1>Debrief</h1>
       <h2>{debrief.verdict.text}</h2>
       {debrief.verdict.gloss !== null && <p>{debrief.verdict.gloss}</p>}

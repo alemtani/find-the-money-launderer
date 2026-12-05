@@ -1,4 +1,5 @@
 import type { GameView } from "../api/generated/GameView";
+import { CaseLine } from "./CaseLine";
 import type { VerdictLine } from "../api/generated/VerdictLine";
 import { routeHash } from "../route";
 
@@ -6,12 +7,7 @@ import { routeHash } from "../route";
 export function Verdict({ view, verdict }: { view: GameView; verdict: VerdictLine }) {
   return (
     <main>
-      <p className="inline-row">
-        <a href="#/">Your cases</a>
-        <span>
-          {view.case.title} · {view.case.bank_name}
-        </span>
-      </p>
+      <CaseLine header={view.case} />
       <h2>{verdict.text}</h2>
       {verdict.gloss !== null && <p>{verdict.gloss}</p>}
       <p>

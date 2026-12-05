@@ -1,4 +1,5 @@
 import { type ReactNode, useState } from "react";
+import { CaseLine } from "./CaseLine";
 import type { ClientView } from "../api/generated/ClientView";
 import type { GameView } from "../api/generated/GameView";
 import type { TxnView } from "../api/generated/TxnView";
@@ -25,12 +26,7 @@ export function DayView({
   const client = view.clients.find((c) => c.id === openId) ?? view.clients[0];
   return (
     <main>
-      <p className="inline-row">
-        <a href="#/">Your cases</a>
-        <span>
-          {view.case.title} · {view.case.bank_name}
-        </span>
-      </p>
+      <CaseLine header={view.case} />
       {status.state === "playing" && (
         <div className="inline-row">
           <h2>
