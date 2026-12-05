@@ -5,7 +5,7 @@
 
 mod common;
 
-use common::{START_MS, TestServer, header, seq_uuid, txns_through};
+use common::{START_MS, TestServer, error_body, header, seq_uuid, txns_through};
 use reqwest::Response;
 use serde_json::{Value, json};
 
@@ -79,12 +79,8 @@ fn action_count(s: &TestServer) -> u32 {
         .unwrap()
 }
 
-fn error(code: &str, message: &str) -> Value {
-    json!({ "code": code, "message": message, "game_id": null, "current_view": null })
-}
-
 fn precondition_required() -> Value {
-    error(
+    error_body(
         "precondition_required",
         "an action needs If-Match and Idempotency-Key headers",
     )
@@ -199,7 +195,7 @@ async fn an_action_on_an_ended_game_is_422_and_stores_nothing() {
     }
     // The current version and a new key pass both preconditions; the rules refuse it.
     let refused = parts(act(&s, &token, &id, "\"v3\"", K4, &end_day()).await).await;
-    let body = error("illegal_action", "the game has ended");
+    let body = error_body("illegal_action", "the game has ended");
     assert_eq!(parsed(refused.clone()), (422, None, body));
     assert_eq!(action_count(&s), 3);
     // Nothing was stored for the key, so a retry is refused the same way.
@@ -240,7 +236,7 @@ async fn an_idempotency_key_that_isnt_a_uuid_is_400() {
         assert_eq!(response.status(), 400);
         assert_eq!(
             response.json::<Value>().await.unwrap(),
-            error("bad_request", "Idempotency-Key must be a UUID")
+            error_body("bad_request", "Idempotency-Key must be a UUID")
         );
     }
     assert_eq!(action_count(&s), 0);
@@ -294,7 +290,7 @@ async fn acting_on_someone_elses_game_looks_the_same_as_a_missing_one() {
     let other = s.new_player().await;
     let missing = parts(act(&s, &other, "no-such-game", "\"v0\"", K1, &end_day()).await).await;
     let not_mine = parts(act(&s, &other, &id, "\"v0\"", K1, &end_day()).await).await;
-    let body = error("not_found", "not found");
+    let body = error_body("not_found", "not found");
     assert_eq!(parsed(missing.clone()), (404, None, body));
     assert_eq!(not_mine, missing);
     assert_eq!(action_count(&s), 0);
@@ -500,7 +496,7 @@ async fn a_sar_reason_is_at_most_500_characters() {
         assert_eq!(response.status(), 400);
         assert_eq!(
             response.json::<Value>().await.unwrap(),
-            error("bad_request", "a SAR reason is at most 500 characters")
+            error_body("bad_request", "a SAR reason is at most 500 characters")
         );
     }
     assert_eq!(action_count(&s), 1);
@@ -547,7 +543,7 @@ async fn ok_view(response: Response, version: u32) -> Value {
 }
 
 async fn assert_illegal(response: Response, message: &str) {
-    let body = error("illegal_action", message);
+    let body = error_body("illegal_action", message);
     assert_eq!(parsed(parts(response).await), (422, None, body));
 }
 

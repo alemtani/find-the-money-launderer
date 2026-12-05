@@ -11,6 +11,7 @@ pub mod auth;
 mod cases;
 pub mod config;
 pub mod db;
+mod debrief;
 pub mod deps;
 pub mod error;
 mod etag;

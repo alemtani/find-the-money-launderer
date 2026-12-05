@@ -50,6 +50,15 @@ impl ApiErrorResponse {
         error
     }
 
+    /// `409`: the debrief was asked for while the game is still playing.
+    pub fn game_in_progress() -> Self {
+        Self::new(
+            StatusCode::CONFLICT,
+            ErrorCode::GameInProgress,
+            "the debrief opens once the game has ended",
+        )
+    }
+
     /// `400`: a malformed request.
     pub fn bad_request(message: impl Into<String>) -> Self {
         Self::new(StatusCode::BAD_REQUEST, ErrorCode::BadRequest, message)

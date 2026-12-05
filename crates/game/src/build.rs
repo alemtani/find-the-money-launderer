@@ -7,7 +7,7 @@
 use scenario::{BankId, ClientId, Day, Holder, Scenario, VerdictLine};
 
 use crate::view::{
-    AccountView, CaseHeader, ClientView, Facts, GameView, SarBanner, SarView, Status,
+    AccountView, CaseHeader, ClientView, DebriefStub, Facts, GameView, SarBanner, SarView, Status,
 };
 use crate::{Game, GameId, Outcome, Sar, SarResult, Visible, visible};
 
@@ -64,6 +64,31 @@ pub fn build_view(prepared: &Prepared, game_id: &GameId, game: &Game) -> GameVie
         transactions,
         facts,
     }
+}
+
+/// The debrief stub of an ended game; `None` while it's playing.
+pub fn build_debrief_stub(
+    prepared: &Prepared,
+    game_id: &GameId,
+    game: &Game,
+) -> Option<DebriefStub> {
+    let Game::Ended {
+        outcome,
+        sars,
+        last_day,
+    } = game
+    else {
+        return None;
+    };
+    let scenario = &prepared.scenario;
+    Some(DebriefStub {
+        game_id: game_id.clone(),
+        outcome: *outcome,
+        last_day: *last_day,
+        verdict: verdict(scenario, *outcome).clone(),
+        launderer: scenario.answer.launderer.clone(),
+        sars: sar_views(sars),
+    })
 }
 
 /// Playing with today's SAR options, or ended with the verdict line. `facts` are the view's,

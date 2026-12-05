@@ -13,9 +13,10 @@ use crate::actions::post_action;
 use crate::cases::list_cases;
 use crate::config::Config;
 use crate::db::{self, Db, DbError};
+use crate::debrief::get_debrief;
 use crate::deps::Deps;
 use crate::error::ApiErrorResponse;
-use crate::games::{get_game, start_game};
+use crate::games::{delete_game, get_game, start_game};
 use crate::players::create_player;
 use crate::store::{ScenarioStore, StoreError};
 
@@ -100,15 +101,23 @@ impl StartupError {
 }
 
 /// The API's routes, under `/api/v1`, with compressed responses (gzip or brotli, as the client
-/// asks).
+/// asks). The dev reset, `DELETE /api/v1/games/{game_id}`, is routed only in dev mode. A method
+/// a path doesn't have is `404`, like an unknown path, so a production server doesn't show that
+/// the dev route exists.
 pub fn router(state: AppState) -> Router {
+    let mut game = get(get_game);
+    if state.dev_mode {
+        game = game.delete(delete_game);
+    }
     Router::new()
         .route("/api/v1/players", post(create_player))
         .route("/api/v1/scenarios", get(list_cases))
         .route("/api/v1/scenarios/{scenario_id}/games", post(start_game))
-        .route("/api/v1/games/{game_id}", get(get_game))
+        .route("/api/v1/games/{game_id}", game)
         .route("/api/v1/games/{game_id}/actions", post(post_action))
+        .route("/api/v1/games/{game_id}/debrief", get(get_debrief))
         .fallback(async || ApiErrorResponse::not_found())
+        .method_not_allowed_fallback(async || ApiErrorResponse::not_found())
         .layer(CompressionLayer::new())
         .with_state(state)
 }

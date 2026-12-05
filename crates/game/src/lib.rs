@@ -15,7 +15,7 @@ mod state;
 pub mod view;
 mod visibility;
 
-pub use build::{Prepared, build_view};
+pub use build::{Prepared, build_debrief_stub, build_view};
 pub use state::{Game, Rejected, Sar, apply, replay};
 pub use visibility::{Visible, released, visible};
 
