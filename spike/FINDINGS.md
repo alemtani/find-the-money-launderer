@@ -65,7 +65,7 @@ Other facts that matter for design:
 | 11–18 | 396 → 11 | **55–73%** |
 
 **Recommendation:** game day = calendar day, with **N ≤ 10**, and only scenarios whose cash-out day k ≤ 10.
-31% of patterns end after day 10 (116 of 370). Their tail hops just become hidden debrief hops.
+31% of patterns end after day 10 (116 of 370). Their hops after the cash-out day are left out of the scenario: the debrief graph ends at the cash-out (DECISIONS.md, A4b).
 Weekends have about 40% of weekday volume, which is realistic and worth keeping.
 
 ## 3. Foreign currency → USD
