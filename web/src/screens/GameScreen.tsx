@@ -1,9 +1,9 @@
 import { api } from "../api";
 import type { GameId } from "../api/generated/GameId";
+import type { GameView } from "../api/generated/GameView";
 import { DayView, EndDayButton } from "../game/DayView";
 import { useAction } from "../game/useAction";
-import type { GameView } from "../api/generated/GameView";
-import { LoadError } from "./Briefing";
+import { LoadError } from "./LoadError";
 import { useLoaded } from "./useLoaded";
 
 /** Loads the game from the server (this is also the resume), then shows its latest view. */

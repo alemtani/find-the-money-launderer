@@ -1,5 +1,10 @@
 import { useEffect, useState } from "react";
 
+/** What a screen shows for a failed call. */
+export function errorMessage(error: unknown): string {
+  return error instanceof Error ? error.message : String(error);
+}
+
 /** Loads once on mount. `set` replaces the value (with a newer view, say). */
 export function useLoaded<T>(load: () => Promise<T>) {
   const [value, set] = useState<T | null>(null);
@@ -8,7 +13,7 @@ export function useLoaded<T>(load: () => Promise<T>) {
     let live = true;
     load().then(
       (v) => live && set(v),
-      (e: unknown) => live && setError(e instanceof Error ? e.message : String(e)),
+      (e: unknown) => live && setError(errorMessage(e)),
     );
     return () => {
       live = false;

@@ -3,6 +3,7 @@ import { api } from "../api";
 import { type Intent, NetworkFailure } from "../api/client";
 import type { Action } from "../api/generated/Action";
 import type { GameView } from "../api/generated/GameView";
+import { errorMessage } from "../screens/useLoaded";
 
 export type ActionProblem =
   /** `422`: the rules refused it, for this reason. */
@@ -34,7 +35,7 @@ export function useAction(view: GameView, onView: (view: GameView) => void) {
       setProblem(
         e instanceof NetworkFailure
           ? { kind: "network" }
-          : { kind: "failed", message: e instanceof Error ? e.message : String(e) },
+          : { kind: "failed", message: errorMessage(e) },
       );
     } finally {
       inFlight.current = false;

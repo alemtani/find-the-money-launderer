@@ -7,14 +7,14 @@ export function DayView({ view, actions }: { view: GameView; actions: ReactNode 
   const { status } = view;
   return (
     <main>
-      <p className="case-line">
+      <p className="inline-row">
         <a href="#/">Your cases</a>
         <span>
           {view.case.title} · {view.case.bank_name}
         </span>
       </p>
       {status.state === "playing" ? (
-        <div className="status-line">
+        <div className="inline-row">
           <h2>
             Day {status.day} · {capitalise(status.weekday)}
           </h2>

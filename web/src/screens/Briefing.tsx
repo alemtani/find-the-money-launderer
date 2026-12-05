@@ -1,6 +1,7 @@
 import { api } from "../api";
 import type { GameId } from "../api/generated/GameId";
 import type { Route } from "../route";
+import { LoadError } from "./LoadError";
 import { useLoaded } from "./useLoaded";
 
 export function Briefing({ gameId, onOpen }: { gameId: GameId; onOpen: (route: Route) => void }) {
@@ -16,15 +17,6 @@ export function Briefing({ gameId, onOpen }: { gameId: GameId; onOpen: (route: R
       </p>
       <p>{briefing}</p>
       <button onClick={() => onOpen({ screen: "game", gameId })}>Start day 1</button>
-    </main>
-  );
-}
-
-export function LoadError({ message }: { message: string }) {
-  return (
-    <main>
-      <p role="alert">Couldn't load this game: {message}</p>
-      <a href="#/">Your cases</a>
     </main>
   );
 }

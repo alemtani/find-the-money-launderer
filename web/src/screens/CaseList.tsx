@@ -2,7 +2,7 @@ import { useState } from "react";
 import { api } from "../api";
 import type { CaseListItem } from "../api/generated/CaseListItem";
 import type { Route } from "../route";
-import { useLoaded } from "./useLoaded";
+import { errorMessage, useLoaded } from "./useLoaded";
 
 export function CaseList({ onOpen }: { onOpen: (route: Route) => void }) {
   const cases = useLoaded(() => api.listCases().then((list) => list.cases));
@@ -38,14 +38,14 @@ function CaseLine({ item, onOpen }: { item: CaseListItem; onOpen: (route: Route)
           : { screen: "game", gameId: result.gameId },
       );
     } catch (e) {
-      setError(e instanceof Error ? e.message : String(e));
+      setError(errorMessage(e));
       setBusy(false);
     }
   }
 
   const gameId = item.game_id;
   return (
-    <li className="case-line">
+    <li className="inline-row">
       <span>
         {item.title} · {item.bank_name}, {item.country}
       </span>
