@@ -75,7 +75,8 @@ test("each client's tab shows its card", async ({ page }, info) => {
   await expect(card(page)).toContainText("Business · driving instructor");
   await expect(card(page)).toContainText("A self-employed driving instructor.");
   await expect(card(page)).toContainText("Pupils say the instructor will knock a bit off for cash.");
-  await expect(card(page).getByRole("listitem")).toHaveText(["10-00-01 41000003 · Fixture Bank"]);
+  // No account numbers: the table names accounts by holder, so a number here would match nothing.
+  await expect(card(page)).not.toContainText("10-00-01 41000003");
   await shot(page, "tab-fixture-school", info.project.name);
 
   // B is an individual with no category.
@@ -86,16 +87,10 @@ test("each client's tab shows its card", async ({ page }, info) => {
   await expect(card(page)).toContainText(
     "Neighbours say Robin was seen leaving a card game with a thick envelope.",
   );
-  await expect(card(page).getByRole("listitem")).toHaveText(["10-00-01 41000002 · Fixture Bank"]);
 
-  // D holds two accounts.
   await tab(page, "Testmoor Athletic FC").click();
   await expect(card(page)).toContainText("Business · football club");
   await expect(card(page)).toContainText(
     "Fans whisper that the chairman's loans to the club never get paid back.",
   );
-  await expect(card(page).getByRole("listitem")).toHaveText([
-    "10-00-01 41000004 · Fixture Bank",
-    "10-00-01 41000005 · Fixture Bank",
-  ]);
 });
