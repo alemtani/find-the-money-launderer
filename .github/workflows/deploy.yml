@@ -58,18 +58,23 @@ jobs:
           ssh-key: ${{ secrets.ADMIN_REPO_DEPLOY_KEY }}
           path: admin
           persist-credentials: false
-      - name: Move its scenarios out of the workspace
+      # Only the scenario files: each scenario's folder also holds its extractor config (with the
+      # disguise seed) and authored content, which never leave the admin repository.
+      - name: Copy the scenario files out of the workspace
         run: |
           echo "Admin repository at $(git -C admin rev-parse HEAD)"
-          mv admin/scenarios "$RUNNER_TEMP/scenarios"
-          rm -rf admin
+          cd admin/scenarios
           shopt -s nullglob
-          files=("$RUNNER_TEMP"/scenarios/*/v*.json)
+          files=(*/v*.json)
           if [ ${#files[@]} -eq 0 ]; then
             echo "::error::The admin repository's scenarios/ holds no scenario files."
             exit 1
           fi
-          printf 'Deploying %s\n' "${files[@]#"$RUNNER_TEMP"/}"
+          mkdir "$RUNNER_TEMP/scenarios"
+          cp --parents "${files[@]}" "$RUNNER_TEMP/scenarios/"
+          printf 'Deploying %s\n' "${files[@]}"
+          cd "$GITHUB_WORKSPACE"
+          rm -rf admin
 
       - name: Build the image
         run: docker build --build-context scenarios="$RUNNER_TEMP/scenarios" -t "$IMAGE" .
