@@ -5,6 +5,7 @@
 
 mod common;
 
+use common::actions::{act, actions_path, end_day, file_sar, give_up, key};
 use common::{START_MS, TestServer, error_body, header, seq_uuid, txns_through};
 use reqwest::Response;
 use serde_json::{Value, json};
@@ -16,39 +17,12 @@ const K2: &str = "22222222-2222-4222-8222-222222222222";
 const K3: &str = "33333333-3333-4333-8333-333333333333";
 const K4: &str = "44444444-4444-4444-8444-444444444444";
 
-fn actions_path(id: &str) -> String {
-    format!("/api/v1/games/{id}/actions")
-}
-
-fn end_day() -> Value {
-    json!({ "type": "end_day" })
-}
-
 /// A player with a game started over the API: player UUID 1, game UUID 2, at version 0.
 async fn player_with_game(s: &TestServer) -> (String, String) {
     let token = s.new_player().await;
     let response = s.post(START).bearer_auth(&token).send().await.unwrap();
     assert_eq!(response.status(), 201);
     (token, seq_uuid(2))
-}
-
-/// An action with both preconditions.
-async fn act(
-    s: &TestServer,
-    token: &str,
-    id: &str,
-    tag: &str,
-    key: &str,
-    body: &Value,
-) -> Response {
-    s.post(&actions_path(id))
-        .bearer_auth(token)
-        .header("if-match", tag)
-        .header("idempotency-key", key)
-        .json(body)
-        .send()
-        .await
-        .unwrap()
 }
 
 async fn get_game(s: &TestServer, token: &str, id: &str) -> Value {
@@ -449,19 +423,6 @@ async fn a_stored_response_survives_a_restart() {
     let retry = parts(act(&s, &token, &id, "\"v0\"", K1, &end_day()).await).await;
     assert_eq!(retry, first);
     assert_eq!(action_count(&s), 1);
-}
-
-fn file_sar(client: &str, reason: Option<&str>) -> Value {
-    json!({ "type": "file_sar", "client": client, "reason": reason })
-}
-
-fn give_up() -> Value {
-    json!({ "type": "give_up" })
-}
-
-/// The `n`th key of a [`play`]: `0000000n-aaaa-4aaa-8aaa-aaaaaaaaaaaa`.
-fn key(n: u32) -> String {
-    format!("{n:08}-aaaa-4aaa-8aaa-aaaaaaaaaaaa")
 }
 
 /// Apply `steps` in order from version 0, step *n* with [`key`]`(n)` and `If-Match: "v<n-1>"`.

@@ -3,6 +3,7 @@
 //! This crate reads the dataset and a scenario's private `config.toml`, selects what the
 //! scenario is built from ([`select`]), and draws its disguise from the config's seed
 //! ([`disguise`]): opaque IDs keyed by the selection's dataset keys, and the time-of-day warp.
+//! [`stub`] lists the counterparties and transactions that still need authored text.
 //! A [`Selection`] still carries dataset keys (bank IDs, account IDs, transaction rows, labels);
 //! the content join and file output (A4) come after, and only they decide what reaches a
 //! scenario file.
@@ -14,6 +15,7 @@ mod error;
 pub mod hi_small;
 mod read;
 mod select;
+mod stub;
 
 pub use banks::{BankNames, bank_country};
 pub use config::{Config, parse_config, read_config};
@@ -22,3 +24,4 @@ pub use error::ExtractError;
 pub use select::{
     DataFiles, DatasetAccount, DatasetDay, MAX_CASH_OUT_DAY, RawTxn, Selection, select,
 };
+pub use stub::{Written, parse_written, read_written, stub};
