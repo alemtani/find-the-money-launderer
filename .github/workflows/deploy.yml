@@ -99,9 +99,14 @@ jobs:
       - uses: superfly/flyctl-actions/setup-flyctl@1.6
       - run: flyctl config validate --strict --app "$FLY_APP"
 
-      # Before the new image runs any migration (DECISIONS.md, "Backups").
+      # Before the new image runs any migration (DECISIONS.md, "Backups"). Skipped on the first
+      # deploy: a volume no machine has used can't be snapshotted, and holds nothing yet.
       - name: Snapshot the database volume
         run: |
+          if [ "$(flyctl machines list --app "$FLY_APP" --json | jq length)" -eq 0 ]; then
+            echo "No machine yet (first deploy): nothing to snapshot."
+            exit 0
+          fi
           vols=$(flyctl volumes list --app "$FLY_APP" --json \
             | jq -r '.[] | select(.name == "game_data") | .id')
           if [ "$(printf '%s\n' "$vols" | grep -c .)" -ne 1 ]; then
