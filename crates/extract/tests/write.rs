@@ -148,3 +148,16 @@ fn an_id_folder_that_cant_be_made_is_an_io_error_naming_it() {
         other => panic!("expected an IO error, got {other:?}"),
     }
 }
+
+/// Any other failure to create the file is an IO error, not "already exists". `<id>/` here is a
+/// symlink to `/proc/self/fd`, where no file can be created, even by root.
+#[cfg(target_os = "linux")]
+#[test]
+fn a_file_that_cant_be_created_is_an_io_error_naming_it() {
+    let dir = temp_dir("write");
+    std::os::unix::fs::symlink("/proc/self/fd", dir.join("synthetic")).unwrap();
+    match write_scenario(&dir, &joined_scenario()) {
+        Err(ExtractError::Io { path, .. }) => assert_eq!(path, written(&dir)),
+        other => panic!("expected an IO error, got {other:?}"),
+    }
+}
