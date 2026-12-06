@@ -31,7 +31,10 @@ pub async fn list_cases(
         .cases()
         .map(|loaded| case_item(&state.scenarios, loaded, &games))
         .collect::<Result<_, _>>()?;
-    Ok(Json(CaseList { cases }))
+    Ok(Json(CaseList {
+        cases,
+        dev_mode: state.dev_mode,
+    }))
 }
 
 fn case_item(

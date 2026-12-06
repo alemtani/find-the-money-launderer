@@ -41,10 +41,11 @@ fn the_case_list_has_this_shape() {
                 game_id: None,
             },
         ],
+        dev_mode: true,
     };
     assert_eq!(
         to_value(&list),
-        json!({ "cases": [
+        json!({ "dev_mode": true, "cases": [
             {
                 "scenario_id": "fixture", "title": "Six on Fixture Street",
                 "bank_name": "Fixture Bank", "country": "United Kingdom",

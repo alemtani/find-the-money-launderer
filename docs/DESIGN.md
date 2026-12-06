@@ -87,7 +87,7 @@ Each scenario file carries four short verdict lines (caught, out of SARs, money 
 | Double tap on "End day" or "File SAR" | Same mechanism, plus an idempotency key per tap; only the first counts. |
 | SAR on day 1, on a cleared client, or on an unknown client | Not offered in the UI and rejected by the server (`422`). |
 | Wants to start over | Not offered. Give up instead, then pick another case. |
-| Developer testing | A dev-only reset, switched on by config and never in production, discards a game. |
+| Developer testing | A dev-only reset, switched on by config, discards a game. The deployed app has it on while the game is in testing (DECISIONS.md). |
 | LLM call slow | The spinner stays on the feedback section, with "still writing your feedback" after about 20 s. Everything else in the debrief is already usable. |
 | LLM call fails, times out at the safety limit, or is refused | The deterministic debrief stands, with "tailored feedback unavailable" and a retry button (at most 3 retries per game). |
 | Refresh while feedback is generating | No second call; the page picks up the same pending result. |
@@ -214,7 +214,7 @@ All under `/api/v1/` (versioned: app-store clients lag behind the server). Every
 | Method and path | Does | Returns |
 |---|---|---|
 | `POST /api/v1/players` | Create an anonymous player identity | `201`, `{ player_token }` |
-| `GET /api/v1/scenarios` | The case list: ID, title, bank, country, and this player's status and game ID for each | `200` |
+| `GET /api/v1/scenarios` | The case list: ID, title, bank, country, and this player's status and game ID for each; whether dev mode is on | `200` |
 | `POST /api/v1/scenarios/{scenario_id}/games` | Start a game on that scenario, pinned to its current version | `201`, `Location: /api/v1/games/{game_id}`, the game ID and the view · `409` with the existing game ID if this player already has one · `404` unknown scenario |
 | `GET /api/v1/games/{game_id}` | Read the game (resume) | `200` view with `ETag`, or `304 Not Modified` |
 | `POST /api/v1/games/{game_id}/actions` | `{ "type": "end_day" }`, `{ "type": "file_sar", "client": "D", "reason": "…" }` or `{ "type": "give_up" }` | `200` new view with `ETag` |

@@ -175,6 +175,25 @@ describe("the debrief", () => {
   });
 });
 
+describe("discarding a game (dev mode)", () => {
+  it("sends DELETE for the game and resolves on 204", async () => {
+    const { api, calls } = client([{ status: 204 }]);
+
+    await expect(api.discardGame("g-7")).resolves.toBeUndefined();
+    expect(calls[0]).toMatchObject({ method: "DELETE", path: "/api/v1/games/g-7" });
+    expect(calls[0]?.headers.authorization).toBe("Bearer tok-1");
+  });
+
+  it("throws the 404 when the route or the game isn't there", async () => {
+    const { api } = client([{ status: 404, body: apiError("not_found") }]);
+
+    await expect(api.discardGame("g-7")).rejects.toMatchObject({
+      status: 404,
+      code: "not_found",
+    });
+  });
+});
+
 describe("starting a game", () => {
   it("returns the new game's ID and view on 201", async () => {
     const { api, calls } = client([{ status: 201, body: { game_id: "g-1", view: view(0) } }]);
