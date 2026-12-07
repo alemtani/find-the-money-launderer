@@ -1,0 +1,73 @@
+# Alternatives not chosen
+
+Viable options that were weighed against a ruling in `docs/DECISIONS.md` and not chosen, with their concrete pros and cons. Headings match DECISIONS.md. Read this before reopening a ruling, not for routine work. Design-level alternatives are in DESIGN.md §8.
+
+## Profiles and decoys
+
+- **Account open dates → a seeded random date (2009–2021) for every client account.** Pros: a fuller, more bank-like card. Cons: decoration that looks like evidence. A variant that kept the launderer from holding the newest or oldest account is a signal, and with this repository public a player could rule out two of the six.
+
+## Game flow (design step 3)
+
+- **Literal debrief text → data tokens (`{cp:…}`, `{txn:…}`) the extractor resolves.** Pros: a tap from a debrief claim to its transaction. Cons: extractor and web work for a link the debrief reads fine without.
+
+## Architecture (design step 3)
+
+- **A seen `Idempotency-Key` → `422` when reused with a different body.** Pros: catches a client that reuses keys by mistake. Cons: one more comparison on every retry, for a case the app never produces (one key per intent).
+- **Stored retry responses → rebuilding them by replaying actions up to their sequence number.** Pros: no stored bodies (at most about 8 × 100 KB per game). Cons: a code change could change a retry's bytes.
+- **Reason cap at the request → `Rejected::ReasonTooLong` in `game::apply` (`422`).** Pros: every rule in one place. Cons: the length isn't a game rule, and a lower cap would refuse stored actions on replay.
+- **Whole view → deltas by sequence number.** Pros: smaller responses as days accumulate. Cons: the app merges and syncs state, with missed-delta and reordering bugs, to save a few KB. Worth it only for far larger scenarios or live multiplayer; `?since_version=n` could be added then without changing the default.
+- **`rusqlite` → `sqlx`.** Pros: natively async, compile-time checked queries. Cons: those checks need a database or offline query data at build time.
+
+## Implementation plan (step 4)
+
+### A3, disguise
+
+- **Time warp that may merge minutes → pushing a collided minute to the next free one.** Pros: transactions that were apart never share a time. Cons: the map depends on which minutes the data uses; near midnight it runs out of room and needs a backward pass; the ±90-minute bound no longer holds.
+
+### A4b and A4c, extraction
+
+- **Hidden hops end at *k* → keep later hops in the debrief, with lint relaxed.** Pros: the graph shows where the money finally went. Cons: those hops are outside anything the player could act on, read as something missed, and crowd a phone-sized graph.
+- **Build refuses on lint problems → write whatever the join gives and leave lint to CI.** Pros: a failing build's JSON can be read. Cons: the failing file takes the version number, and the build's output no longer means the file is ready.
+
+### A5, baselines
+
+- **Spike's transaction count → the money-in/money-out chart's rule (money in at the amount received, transfers within a client left out).** Pros: the numbers a player reads on the chart. Cons: departs from the spike that A6 checks against.
+- **Spike's one-off (counterparty, amount) pairs → counterparties seen in exactly one transaction.** Pros: closer to the name and to "pay once and never return". Cons: departs from the spike, and scores decoys whose regular payees vary their amounts lower, so a scenario the spike passed could fail.
+- **No reference baseline → a sixth baseline, "most unusual references" (DESIGN.md §5.1).** Pros: an automatic check that references don't single out the launderer, which a reader is poor at spotting. Cons: a one-off counterparty almost always has a one-off reference, so it mostly repeats the one-off baseline.
+
+### Track C, web
+
+- **Screen in the hash → resuming only through the case list's `game_id`.** Pros: no URL handling. Cons: a refresh drops the player on the case list (DESIGN.md §4).
+- **Latest day first, each day forward → strictly newest first.** Pros: one rule, like most banking feeds. Cons: a day's sequence reads backwards.
+- **File SAR on the card → the design's dropdown of candidates beside End day.** Pros: one control, closest to DESIGN.md §2. Cons: it names the client away from the transactions being read.
+- **Debrief on its own route → inline under the verdict.** Pros: no second `GET` of the game. Cons: a refresh loses the debrief.
+- **Six tabs → a seventh tab with every client's transactions.** Pros: one place to scan the day. Cons: every signal is read per client, and it's a seventh label in a phone's tab strip.
+- **Open tab in React state → in the hash (`#/games/{id}/clients/{C}`).** Pros: a refresh keeps the tab. Cons: more routing code, and a route change could remount the screen and refetch.
+- **Dev mode from the case list → a build-time flag in the web app.** Pros: no API change. Cons: the app's flag and the server's mode can disagree, giving a button that `404`s or no button where the route exists.
+
+### Server
+
+- **`DELETE` without dev mode is `404` → axum's default `405` with `Allow`.** Pros: accurate HTTP, no router setting. Cons: the only error without an `ApiError` body, and it answers differently for paths that exist.
+
+### Track D, deploy
+
+- **Fly.io → Railway.** Pros: easiest setup, volumes, similar cost. Cons: less control over machines and regions. The closest second; moving is a config change.
+- **Fly.io → a VPS (e.g. Hetzner).** Pros: cheapest, full control. Cons: TLS, OS updates, backups and the deploy script are ours.
+- **Fly.io → Render.** Pros: easy. Cons: the free tier sleeps (cold starts on a phone); a persistent disk is paid only.
+- **Fly.io → Cloudflare Workers with Durable Objects.** Pros: a natural home for multiplayer rooms. Cons: rewrites the axum server for workers-rs and ties the game to one platform.
+- **Fly.io → hosted sync backends (Firebase, Supabase Realtime, Convex).** Not viable: they assume a connection and hold the game state, the opposite of offline play.
+- **Scenarios in the image → copied onto the volume (`fly ssh`, `fly sftp`).** Pros: a content change needs no image build. Cons: deployed files and image drift apart, and a bad file is found only at restart, not by CI.
+- **Backups by volume snapshots → a scheduled `sqlite3 .backup` kept as an Actions artifact.** Pros: a copy away from Fly. Cons: a public repository's artifacts are downloadable by anyone; puts `sqlite3` in the image.
+- **Backups by volume snapshots → Litestream to object storage.** Pros: point-in-time, off-host restore. Cons: another account, credential and process. Worth it once the data matters more than a day's games.
+
+## Verification (step 4 on)
+
+- **Tests outside the 400-line budget → counting them.** Pros: caps the whole review load. Cons: penalises the tests that make a light review safe.
+- **Red run in the PR description → a test-only commit before each fix.** Pros: visible in history. Cons: lost on squash merge; extra ceremony for the same audit.
+
+## Contract (M0)
+
+- **Loader sorts → lint refuses unsorted files.** Pros: the loader stays parse-only. Cons: a correct file fails on something cosmetic, and every extractor must write in this exact order.
+- **Lint only in CI → also at server load.** Pros: catches a file that reached `main` without CI. Cons: a second gate doing the first one's job; a bad file should fail review, not a deploy.
+- **`f64` amounts → decimal strings (`rust_decimal`).** Pros: exact. Cons: parsing on both sides, strings in charts, and exactness the rate table can't back.
+- **Admin CI on this repository's `main` → a pinned commit bumped by hand or bot.** Pros: reproducible runs; a change here can't turn admin CI red. Cons: a bump for every lint change, and a forgotten bump passes files the deployed server's lint would refuse.

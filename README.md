@@ -69,6 +69,7 @@ Backups are Fly volume snapshots: daily, kept 14 days, and one before each deplo
 ```
 docs/PRD.md        full product design (source of truth)
 docs/DECISIONS.md  defaults and rulings that refine the PRD
+docs/ALTERNATIVES.md  options weighed against those rulings and not chosen
 docs/DESIGN.md     single-player design (agreed)
 crates/scenario    scenario file format: types, loading, validation
 crates/game        game state machine, visibility and the player view
