@@ -1,7 +1,7 @@
 # Find the Money Launderer
 
 A browser game for practicing anti-money-laundering (AML) detection. In single player, you're a banker with 6 clients, and one of them is laundering money. You read real-looking transaction data from the IBM AMLworld HI-Small dataset and file a SAR before the launderer cashes out.
-**`docs/PRD.md` is the source of truth for requirements.** Defaults and review rulings that refine it are in `docs/DECISIONS.md`. Add new ones there. Alternatives weighed and not chosen are in `docs/ALTERNATIVES.md`: read it only before reopening a ruling.
+**`docs/PRD.md` is the source of truth for requirements.** Defaults and review rulings that refine it are in `docs/DECISIONS.md`. Add a new one there only for a judgment call the code and tests don't already show, in a sentence or two; what a check does belongs in its code and tests, not restated there. Alternatives weighed and not chosen are in `docs/ALTERNATIVES.md`: read it only before reopening a ruling.
 
 ## Dev plan (PRD §10, Phase 1 only)
 
