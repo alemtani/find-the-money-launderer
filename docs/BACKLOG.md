@@ -21,6 +21,31 @@ Priority: correct first, then improve.
 | Same game in a new tab | ✅ | |
 | Discard game mid-game (dev mode) | ✅ | |
 
+### Second pass
+
+Cases from the first pass's gaps and from earlier PRs' "Not verified" sections.
+
+| Case | Result | Notes |
+|---|---|---|
+| Day 1: no File SAR on any client | ✅ | |
+| After a wrong SAR: the client's tab is faded, "Cleared", with no File SAR | ✅ | |
+| SAR form: Cancel, then End day | ✅ | Nothing filed; no banner. |
+| SAR with an empty or spaces-only reason | ✅ | Debrief says "No reason given." |
+| Correct SAR on the last day | ⚠️ | Verdict says only "Caught"; no near miss (ruled; M2 item). |
+| Verdict glosses on scenario 28 (every verdict has one; the fixture has none) | ✅ | |
+| Two tabs: End day in A, then End day in B | ✅ | B redraws to A's day; one day passes. |
+| **Two tabs: a SAR in A, then a SAR on a different client (or the same one, now cleared) in B** | ⚠️ | B's SAR is refused as stale (`412`), correctly, but B redraws silently, so B's player reads A's result as theirs (P0.5). |
+| Double tap Confirm in the SAR form | ✅ | One SAR. |
+| Start the same case in two tabs at once | ✅ | Both on one game. |
+| Discard in two tabs | ✅ | The second says "Couldn't discard: …". |
+| Discard in A, then act in B | ⚠️ | "Something went wrong" (P1.6). |
+| Back after End day, from the verdict and the debrief | ⚠️ | Back goes to the briefing; forward resumes (P1.5). |
+| Debrief URL while playing | ⚠️ | "The debrief opens once the game has ended", then the case list (P1.7). |
+| Briefing URL of an ended game | ✅ | |
+| Play partway, deploy, reopen | ✅ | Same game, same day. |
+| `http://` URL | ✅ | Redirects to `https://`. |
+| Skipped: reason over 500 characters (with LLM feedback), a client's empty day, fast double tap on End day (not reproducible by hand; the app ignores a tap while one is in flight, and server tests cover the rest), airplane mode, lock and background (same mechanism as the stale case), identity (private window, cleared data, iOS home screen), display (landscape, long names, large amounts) | — | |
+
 ## 2. Invariants
 
 | Invariant | Status | Where |
@@ -42,6 +67,7 @@ Give up and the full case list are M2 items in the plan, pulled forward here.
 2. **Give up button**, at any point in play, with a confirm. Playwright test for `gave_up` (deferred from C3).
 3. **Finished case on the case list:** "See debrief" in place of Resume (M2's full case list: not started, resume, see debrief).
 4. **Invariant tests** from §2: the duplicate-row lint rule and the per-tab uniqueness property test.
+5. **Say when an action was refused as stale.** On a `412`, redraw as now and add a notice: "This game moved on in another tab. Your {action} wasn't applied." Playwright test with two pages.
 
 ### P1: cheap clarity fixes
 
@@ -49,11 +75,14 @@ Give up and the full case list are M2 items in the plan, pulled forward here.
 2. **USD equivalents in the table.** Already sent on every transaction (`usd_paid`, `usd_received`); display only.
 3. **Same-account transactions labelled.** Scenario 28 has 34: sweeps in one currency (`reinvestment`) and currency conversions. Label them in the table (e.g. "Own account: sweep", "Own account: conversion"), and explain them in the info tab (M2).
 4. **Restore the screen on a cold reopen:** remember the last route in local storage and restore it when the app opens with no hash. Same PR: the active client tab goes in the hash.
+5. **Back from the day view goes to the case list:** the day view opens by replacing the briefing in history, not adding to it. Moot once the briefing is a pop-up (M2).
+6. **A game that's gone:** a `404` on an action or a load goes to the case list with "This game no longer exists". Dev mode only today (discard); later, games deleted after 180 days of inactivity.
+7. **Debrief URL while playing:** a `409` (`game_in_progress`) replaces the route with the game's screen.
 
 ### M2: features (already planned; order within M2)
 
 1. **Theme first:** colour tokens, dark by default ("mysterious" look), so M2's graph and chart are built on it rather than restyled.
-2. **Deterministic debrief:** replaces `DebriefStub` (reveal, highlighted laundering transactions, flow graph, walkthrough, decoys, SAR timeline).
+2. **Deterministic debrief:** replaces `DebriefStub` (reveal, highlighted laundering transactions, flow graph, walkthrough, decoys, SAR timeline). With it, the **near miss** on a last-day win (ruled): the ended view needs the last playable day, so the verdict can say the catch came just in time.
 3. **Visualizations:** counterparty graph, money-in/out and net-flow chart, day slider, grouping, first-appearance and muted markers. The table gets a header per day (latest day first, each day in time order is already the default).
 4. **Primer, info tab, About:** a glossary (SAR = suspicious activity report; payment formats: ACH, bitcoin, cash, cheque, credit card, reinvestment, wire), and the briefing as a dismissible pop-up over day 1 instead of its own screen.
 5. **LLM feedback** and the **agent eval harness**, as planned.
