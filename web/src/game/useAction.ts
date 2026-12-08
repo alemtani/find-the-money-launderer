@@ -3,6 +3,7 @@ import { api } from "../api";
 import { type Intent, NetworkFailure } from "../api/client";
 import type { Action } from "../api/generated/Action";
 import type { GameView } from "../api/generated/GameView";
+import { type Redirect, redirectFor } from "../screens/redirect";
 import { errorMessage } from "../screens/useLoaded";
 
 export type ActionProblem =
@@ -15,8 +16,13 @@ export type ActionProblem =
   /** Any other error response. Shown, not retried. */
   | { kind: "failed"; message: string };
 
-/** One intent per tap. `applied` and `stale` both hand back a view to redraw from. */
-export function useAction(view: GameView, onView: (view: GameView) => void) {
+/** One intent per tap. `applied` and `stale` both hand back a view to redraw from. A game that's
+ * gone (`404`) goes to `onRedirect` instead of showing a problem. */
+export function useAction(
+  view: GameView,
+  onView: (view: GameView) => void,
+  onRedirect: (redirect: Redirect) => void,
+) {
   const [pending, setPending] = useState(false);
   const [problem, setProblem] = useState<ActionProblem | null>(null);
   const inFlight = useRef(false);
@@ -37,6 +43,8 @@ export function useAction(view: GameView, onView: (view: GameView) => void) {
         onView(result.view);
       }
     } catch (e) {
+      const redirect = redirectFor(e, intent.gameId);
+      if (redirect !== null) return onRedirect(redirect);
       setProblem(
         e instanceof NetworkFailure
           ? { kind: "network" }

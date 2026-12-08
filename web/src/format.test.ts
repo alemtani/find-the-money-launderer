@@ -1,6 +1,14 @@
 import { describe, expect, it } from "vitest";
 import type { GameView } from "./api/generated/GameView";
-import { accountName, formatAmount, formatPayment, formatTime } from "./format";
+import type { TxnView } from "./api/generated/TxnView";
+import {
+  accountName,
+  formatAmount,
+  formatPayment,
+  formatTime,
+  ownAccountNote,
+  usdEquivalent,
+} from "./format";
 
 describe("formatTime", () => {
   it("writes a minute of the day as HH:MM", () => {
@@ -65,5 +73,44 @@ describe("formatPayment", () => {
     expect(formatPayment("credit_card")).toBe("Credit card");
     expect(formatPayment("ach")).toBe("ACH");
     expect(formatPayment("wire")).toBe("Wire");
+  });
+});
+
+describe("usdEquivalent", () => {
+  // Fixture rates (EXPECTED.md): GBP 1.25, EUR 1.1, AUD 0.7 USD per unit.
+  it("gives the USD the server worked out for an amount in another currency", () => {
+    expect(usdEquivalent(1250, "GBP")).toBe("≈ US$1,250.00"); // t01's £1,000
+    expect(usdEquivalent(2200, "EUR")).toBe("≈ US$2,200.00"); // t26's €2,000 received
+    expect(usdEquivalent(700, "AUD")).toBe("≈ US$700.00"); // t03's A$1,000
+  });
+
+  it("is nothing for an amount already in USD", () => {
+    expect(usdEquivalent(1500, "USD")).toBeNull(); // t36
+  });
+});
+
+describe("ownAccountNote", () => {
+  // The fixture's clients C (one account) and D (two), and the transactions that stay with them.
+  const view = {
+    clients: [
+      { id: "C", name: "Fixture School of Motoring", accounts: [{ id: "acc_c1" }] },
+      { id: "D", name: "Testmoor Athletic FC", accounts: [{ id: "acc_d1" }, { id: "acc_d2" }] },
+    ],
+    counterparties: [],
+  } as unknown as GameView;
+  const txn = (from: string, to: string) => ({ from, to }) as unknown as TxnView;
+
+  it("notes money that stays in the same account, whatever its currency", () => {
+    expect(ownAccountNote(view, txn("acc_c1", "acc_c1"))).toBe("(same account)"); // t26, t35
+  });
+
+  it("notes money moved to another of the client's accounts", () => {
+    expect(ownAccountNote(view, txn("acc_d1", "acc_d2"))).toBe("(their other account)"); // t31
+  });
+
+  it("is nothing when the money leaves the client", () => {
+    expect(ownAccountNote(view, txn("acc_c1", "acc_x_r1"))).toBeNull(); // t27
+    expect(ownAccountNote(view, txn("acc_x_b1", "acc_d1"))).toBeNull(); // t13
+    expect(ownAccountNote(view, txn("acc_c1", "acc_d1"))).toBeNull();
   });
 });

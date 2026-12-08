@@ -2,10 +2,11 @@ import { useState } from "react";
 import { api } from "../api";
 import type { CaseListItem } from "../api/generated/CaseListItem";
 import type { GameId } from "../api/generated/GameId";
-import type { Route } from "../route";
+import type { Go } from "../route";
 import { errorMessage, useLoaded } from "./useLoaded";
 
-export function CaseList({ onOpen }: { onOpen: (route: Route) => void }) {
+/** `notice` says why the app came back here, if it was sent (a game that's gone, say). */
+export function CaseList({ onOpen, notice }: { onOpen: Go; notice: string | null }) {
   const list = useLoaded(() => api.listCases());
   // After a discard, the list is read again: the case is back to not started.
   const reload = () => api.listCases().then(list.set);
@@ -13,17 +14,17 @@ export function CaseList({ onOpen }: { onOpen: (route: Route) => void }) {
   return (
     <main>
       <h1>Your cases</h1>
+      {notice !== null && (
+        <p role="alert" className="banner warning">
+          {notice}
+        </p>
+      )}
       {list.error !== null && <p role="alert">Couldn't load your cases: {list.error}</p>}
       {list.value === null && list.error === null && <p>Loading…</p>}
       {list.value !== null && (
         <ul>
           {list.value.cases.map((c) => (
-            <CaseLine
-              key={c.scenario_id}
-              item={c}
-              onOpen={onOpen}
-              onDiscarded={onDiscarded}
-            />
+            <CaseLine key={c.scenario_id} item={c} onOpen={onOpen} onDiscarded={onDiscarded} />
           ))}
         </ul>
       )}
@@ -38,7 +39,7 @@ function CaseLine({
   onDiscarded,
 }: {
   item: CaseListItem;
-  onOpen: (route: Route) => void;
+  onOpen: Go;
   onDiscarded: (() => Promise<void>) | null;
 }) {
   const [busy, setBusy] = useState(false);
@@ -65,7 +66,7 @@ function CaseLine({
   return (
     <li className="inline-row">
       <span>
-        {item.title} · {item.bank_name}, {item.country}
+        {item.title} · Your bank: {item.bank_name} ({item.country})
       </span>
       {gameId === null ? (
         <button onClick={start} disabled={busy}>

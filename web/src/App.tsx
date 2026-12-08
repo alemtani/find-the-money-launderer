@@ -5,15 +5,17 @@ import { GameScreen } from "./screens/GameScreen";
 import { useRoute } from "./route";
 
 export function App() {
-  const [route, go] = useRoute();
+  const { route, notice, go } = useRoute();
   switch (route.screen) {
     case "cases":
-      return <CaseList onOpen={go} />;
+      return <CaseList onOpen={go} notice={notice} />;
     case "briefing":
       return <Briefing key={route.gameId} gameId={route.gameId} onOpen={go} />;
     case "game":
-      return <GameScreen key={route.gameId} gameId={route.gameId} />;
+      return (
+        <GameScreen key={route.gameId} gameId={route.gameId} client={route.client} onOpen={go} />
+      );
     case "debrief":
-      return <DebriefScreen key={route.gameId} gameId={route.gameId} />;
+      return <DebriefScreen key={route.gameId} gameId={route.gameId} onOpen={go} />;
   }
 }

@@ -3,6 +3,7 @@ import type { AccountId } from "./api/generated/AccountId";
 import type { Currency } from "./api/generated/Currency";
 import type { GameView } from "./api/generated/GameView";
 import type { PaymentFormat } from "./api/generated/PaymentFormat";
+import type { TxnView } from "./api/generated/TxnView";
 
 /** A minute of the day (0–1439) as `HH:MM`. */
 export function formatTime(minute: number): string {
@@ -34,4 +35,17 @@ export function accountName(view: GameView, account: AccountId): string {
   const client = view.clients.find((c) => c.accounts.some((a) => a.id === account));
   if (client) return client.name;
   return view.counterparties.find((c) => c.account === account)?.name ?? account;
+}
+
+/** The server's USD equivalent of an amount, unless the amount is already in USD. */
+export function usdEquivalent(usd: number, currency: Currency): string | null {
+  return currency === "USD" ? null : `≈ ${formatAmount(usd, "USD")}`;
+}
+
+/** A note for a transaction that never leaves the client: the same account, or another of its
+ * own. Nothing for any other transaction. Currencies on the row show a conversion. */
+export function ownAccountNote(view: GameView, txn: TxnView): string | null {
+  const owner = view.clients.find((c) => c.accounts.some((a) => a.id === txn.from));
+  if (owner === undefined || !owner.accounts.some((a) => a.id === txn.to)) return null;
+  return txn.from === txn.to ? "(same account)" : "(their other account)";
 }
