@@ -74,6 +74,12 @@ td.amount {
   color: #8a1c12;
   border: 1px solid #f1b7b0;
 }
+/* A right SAR's result, on the verdict screen of a caught game. */
+.banner.right {
+  background: #e7f5ea;
+  color: #1d5e2c;
+  border-color: #a9d8b4;
+}
 .tabs button.cleared {
   opacity: 0.55;
 }
