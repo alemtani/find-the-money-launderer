@@ -80,6 +80,14 @@ td.amount {
   color: #1d5e2c;
   border-color: #a9d8b4;
 }
+/* An action this tab took wasn't applied: the game moved on in another tab. */
+.banner.warning {
+  background: #fff4dc;
+  color: #6b4400;
+  border-color: #f0cf85;
+  border-left: 4px solid #d99a00;
+  font-weight: 600;
+}
 .tabs button.cleared {
   opacity: 0.55;
 }

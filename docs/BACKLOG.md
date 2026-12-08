@@ -34,7 +34,7 @@ Cases from the first pass's gaps and from earlier PRs' "Not verified" sections.
 | Correct SAR on the last day | ⚠️ | Verdict says only "Caught"; no near miss (ruled; M2 item). |
 | Verdict glosses on scenario 28 (every verdict has one; the fixture has none) | ✅ | |
 | Two tabs: End day in A, then End day in B | ✅ | B redraws to A's day; one day passes. |
-| **Two tabs: a SAR in A, then a SAR on a different client (or the same one, now cleared) in B** | ⚠️ | B's SAR is refused as stale (`412`), correctly, but B redraws silently, so B's player reads A's result as theirs (P0.5). |
+| Two tabs: a SAR in A, then a SAR on a different client (or the same one, now cleared) in B | ✅ | B's SAR is refused as stale (`412`); B redraws and says its SAR wasn't applied (P0.5, `web/e2e/stale.spec.ts`). |
 | Double tap Confirm in the SAR form | ✅ | One SAR. |
 | Start the same case in two tabs at once | ✅ | Both on one game. |
 | Discard in two tabs | ✅ | The second says "Couldn't discard: …". |
@@ -67,7 +67,7 @@ Give up and the full case list are M2 items in the plan, pulled forward here.
 2. **Give up button**, at any point in play, with a confirm. Playwright test `web/e2e/giveup.spec.ts`. Done.
 3. **Finished case on the case list:** "See debrief" in place of Resume (M2's full case list: not started, resume, see debrief). Done.
 4. **Invariant tests** from §2: the duplicate-row lint rule and the per-tab uniqueness property test.
-5. **Say when an action was refused as stale.** On a `412`, redraw as now and add a notice: "This game moved on in another tab. Your {action} wasn't applied." Playwright test with two pages.
+5. **Say when an action was refused as stale.** On a `412`, redraw as now and add a notice: "This game moved on in another tab. Your {action} wasn't applied.", on the day view and on the verdict screen. Playwright test `web/e2e/stale.spec.ts`. Done.
 
 ### P1: cheap clarity fixes
 
