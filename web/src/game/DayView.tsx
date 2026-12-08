@@ -10,7 +10,7 @@ import {
   formatAmount,
   formatPayment,
   formatTime,
-  ownAccountLabel,
+  ownAccountNote,
   usdEquivalent,
 } from "../format";
 import { ClientCard } from "./ClientCard";
@@ -105,7 +105,7 @@ export function TxnTable({ view, transactions }: { view: GameView; transactions:
               <td>{t.day}</td>
               <td>{formatTime(t.minute)}</td>
               <td>{accountName(view, t.from)}</td>
-              <td>{ownAccountLabel(view, t) ?? accountName(view, t.to)}</td>
+              <Recipient view={view} txn={t} />
               <Amount amount={t.amount_paid} currency={t.currency_paid} usd={t.usd_paid} />
               <Amount
                 amount={t.amount_received}
@@ -122,13 +122,24 @@ export function TxnTable({ view, transactions }: { view: GameView; transactions:
   );
 }
 
+/** Who received it, noted when the money stayed with the client. */
+function Recipient({ view, txn }: { view: GameView; txn: TxnView }) {
+  const note = ownAccountNote(view, txn);
+  return (
+    <td>
+      {accountName(view, txn.to)}
+      {note !== null && <span className="sub">{note}</span>}
+    </td>
+  );
+}
+
 /** An amount in its own currency, with its USD equivalent under it. */
 function Amount({ amount, currency, usd }: { amount: number; currency: Currency; usd: number }) {
   const equivalent = usdEquivalent(usd, currency);
   return (
     <td className="amount">
       {formatAmount(amount, currency)}
-      {equivalent !== null && <span className="usd">{equivalent}</span>}
+      {equivalent !== null && <span className="sub">{equivalent}</span>}
     </td>
   );
 }

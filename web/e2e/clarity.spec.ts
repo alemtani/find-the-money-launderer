@@ -50,7 +50,7 @@ test("P1.2: amounts show their USD equivalent, except amounts in USD", async ({ 
   await shot(page, "p1-2-usd", info.project.name);
 });
 
-test("P1.3: transactions that stay with the client are labelled", async ({ page }, info) => {
+test("P1.3: transactions that stay with the client are noted", async ({ page }, info) => {
   await playDay1(page);
   await endDay(page, "Day 2 · Friday");
   await endDay(page, "Day 3 · Saturday");
@@ -58,17 +58,17 @@ test("P1.3: transactions that stay with the client are labelled", async ({ page 
   await tab(page, "Fixture School of Motoring").click();
   // t26: C converts £1,800 ($2,250) into €2,000 ($2,200) within its one account.
   await expect(rows(page).filter({ hasText: "FX CONVERSION" })).toHaveText(
-    "309:00Fixture School of MotoringOwn account: conversion" +
+    "309:00Fixture School of MotoringFixture School of Motoring(same account)" +
       "£1,800.00≈ US$2,250.00€2,000.00≈ US$2,200.00ACHFX CONVERSION",
   );
-  await shot(page, "p1-3-own-account-conversion", info.project.name);
+  await shot(page, "p1-3-same-account", info.project.name);
 
   await tab(page, "Testmoor Athletic FC").click();
   // t31: D moves £1,000 between its two accounts.
   await expect(rows(page).filter({ hasText: "GROUND FUND" })).toContainText(
-    "312:00Testmoor Athletic FCOwn account: transfer",
+    "312:00Testmoor Athletic FCTestmoor Athletic FC(their other account)",
   );
-  await shot(page, "p1-3-own-account-transfer", info.project.name);
+  await shot(page, "p1-3-other-account", info.project.name);
 });
 
 test("P1.4: a cold reopen comes back to the same screen and tab", async ({ page }, info) => {

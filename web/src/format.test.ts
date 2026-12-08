@@ -6,7 +6,7 @@ import {
   formatAmount,
   formatPayment,
   formatTime,
-  ownAccountLabel,
+  ownAccountNote,
   usdEquivalent,
 } from "./format";
 
@@ -89,7 +89,7 @@ describe("usdEquivalent", () => {
   });
 });
 
-describe("ownAccountLabel", () => {
+describe("ownAccountNote", () => {
   // The fixture's clients C (one account) and D (two), and the transactions that stay with them.
   const view = {
     clients: [
@@ -98,28 +98,19 @@ describe("ownAccountLabel", () => {
     ],
     counterparties: [],
   } as unknown as GameView;
-  const txn = (from: string, to: string, paid: string, received: string) =>
-    ({ from, to, currency_paid: paid, currency_received: received }) as unknown as TxnView;
+  const txn = (from: string, to: string) => ({ from, to }) as unknown as TxnView;
 
-  it("calls a change of currency within one account a conversion", () => {
-    expect(ownAccountLabel(view, txn("acc_c1", "acc_c1", "GBP", "EUR"))).toBe(
-      "Own account: conversion",
-    ); // t26
+  it("notes money that stays in the same account, whatever its currency", () => {
+    expect(ownAccountNote(view, txn("acc_c1", "acc_c1"))).toBe("(same account)"); // t26, t35
   });
 
-  it("calls a same-currency move within one account a sweep", () => {
-    expect(ownAccountLabel(view, txn("acc_c1", "acc_c1", "GBP", "GBP"))).toBe("Own account: sweep");
-  });
-
-  it("calls a move between two of one client's accounts a transfer", () => {
-    expect(ownAccountLabel(view, txn("acc_d1", "acc_d2", "GBP", "GBP"))).toBe(
-      "Own account: transfer",
-    ); // t31
+  it("notes money moved to another of the client's accounts", () => {
+    expect(ownAccountNote(view, txn("acc_d1", "acc_d2"))).toBe("(their other account)"); // t31
   });
 
   it("is nothing when the money leaves the client", () => {
-    expect(ownAccountLabel(view, txn("acc_c1", "acc_x_r1", "EUR", "EUR"))).toBeNull(); // t27
-    expect(ownAccountLabel(view, txn("acc_x_b1", "acc_d1", "GBP", "GBP"))).toBeNull(); // t13
-    expect(ownAccountLabel(view, txn("acc_c1", "acc_d1", "GBP", "GBP"))).toBeNull();
+    expect(ownAccountNote(view, txn("acc_c1", "acc_x_r1"))).toBeNull(); // t27
+    expect(ownAccountNote(view, txn("acc_x_b1", "acc_d1"))).toBeNull(); // t13
+    expect(ownAccountNote(view, txn("acc_c1", "acc_d1"))).toBeNull();
   });
 });

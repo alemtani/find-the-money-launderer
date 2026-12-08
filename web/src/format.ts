@@ -42,13 +42,10 @@ export function usdEquivalent(usd: number, currency: Currency): string | null {
   return currency === "USD" ? null : `≈ ${formatAmount(usd, "USD")}`;
 }
 
-/** What a transaction that never leaves the client is: a conversion or sweep within one account,
- * or a transfer between two of its accounts. Nothing for any other transaction. */
-export function ownAccountLabel(view: GameView, txn: TxnView): string | null {
+/** A note for a transaction that never leaves the client: the same account, or another of its
+ * own. Nothing for any other transaction. Currencies on the row show a conversion. */
+export function ownAccountNote(view: GameView, txn: TxnView): string | null {
   const owner = view.clients.find((c) => c.accounts.some((a) => a.id === txn.from));
   if (owner === undefined || !owner.accounts.some((a) => a.id === txn.to)) return null;
-  if (txn.from !== txn.to) return "Own account: transfer";
-  return txn.currency_paid === txn.currency_received
-    ? "Own account: sweep"
-    : "Own account: conversion";
+  return txn.from === txn.to ? "(same account)" : "(their other account)";
 }

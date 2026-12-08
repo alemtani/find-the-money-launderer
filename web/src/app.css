@@ -110,8 +110,8 @@ td.amount {
   color: #555;
   align-self: flex-end;
 }
-/* An amount's USD equivalent, under it. */
-td .usd {
+/* A muted second line in a cell: an amount's USD equivalent, a same-account note. */
+td .sub {
   display: block;
   font-size: 12px;
   color: #666;

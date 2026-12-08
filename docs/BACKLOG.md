@@ -75,7 +75,7 @@ All done, one Playwright test each in `web/e2e/clarity.spec.ts`.
 
 1. **Bank label in the briefing and on the case list:** "Your bank: Barkleys (United Kingdom)", not "Barkleys, United Kingdom".
 2. **USD equivalents in the table.** Already sent on every transaction (`usd_paid`, `usd_received`); display only.
-3. **Same-account transactions labelled.** Scenario 28 has 34: sweeps in one currency (`reinvestment`) and currency conversions. Labelled in the table's To column ("Own account: sweep", "Own account: conversion", and "Own account: transfer" between two of one client's accounts); explaining them in the info tab is M2.
+3. **Same-account transactions labelled.** Scenario 28 has 34: sweeps in one currency (`reinvestment`) and currency conversions. Noted under the recipient in the table's To column: "(same account)", or "(their other account)" between two of one client's accounts; the row's currencies show a conversion. Explaining them in the info tab is M2.
 4. **Restore the screen on a cold reopen:** remember the last route in local storage and restore it when the app opens with no hash. Same PR: the active client tab goes in the hash.
 5. **Back from the day view goes to the case list:** the day view opens by replacing the briefing in history, not adding to it. Moot once the briefing is a pop-up (M2).
 6. **A game that's gone:** a `404` on an action or a load goes to the case list with "This game no longer exists". Dev mode only today (discard); later, games deleted after 180 days of inactivity.
