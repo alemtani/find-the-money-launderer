@@ -71,6 +71,8 @@ function CaseLine({
         <button onClick={start} disabled={busy}>
           Start
         </button>
+      ) : item.status === "ended" ? (
+        <button onClick={() => onOpen({ screen: "debrief", gameId })}>See debrief</button>
       ) : (
         <button onClick={() => onOpen({ screen: "game", gameId })}>Resume</button>
       )}

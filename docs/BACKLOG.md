@@ -64,8 +64,8 @@ Cases from the first pass's gaps and from earlier PRs' "Not verified" sections.
 Give up and the full case list are M2 items in the plan, pulled forward here.
 
 1. **Verdict after a SAR that ended the game.** The verdict screen says what the last SAR found ("Your SAR on X came back clean"), above the verdict line, and lists the SARs. Data: the view's `banner` and `sars`. Playwright test for the last-day wrong SAR.
-2. ~~**Give up button**~~ Done: at any point in play, with a confirm; Playwright test `web/e2e/giveup.spec.ts`.
-3. **Finished case on the case list:** "See debrief" in place of Resume (M2's full case list: not started, resume, see debrief).
+2. **Give up button**, at any point in play, with a confirm. Playwright test `web/e2e/giveup.spec.ts`. Done.
+3. **Finished case on the case list:** "See debrief" in place of Resume (M2's full case list: not started, resume, see debrief). Done.
 4. **Invariant tests** from §2: the duplicate-row lint rule and the per-tab uniqueness property test.
 5. **Say when an action was refused as stale.** On a `412`, redraw as now and add a notice: "This game moved on in another tab. Your {action} wasn't applied." Playwright test with two pages.
 
