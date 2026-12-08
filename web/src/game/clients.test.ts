@@ -1,3 +1,4 @@
+import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import type { GameView } from "../api/generated/GameView";
 import { clientTransactions } from "./clients";
@@ -31,5 +32,47 @@ describe("clientTransactions", () => {
   it("lists a transfer between a client's own accounts once", () => {
     expect(ids("C")).toEqual(["t26"]);
     expect(ids("D")).toEqual(["t31"]); // D's two accounts
+  });
+});
+
+// The fixture file itself, so the property runs over every client on every day it has.
+type Fixture = {
+  clients: { id: string }[];
+  accounts: { id: string; holder: { client?: string } }[];
+  transactions: { id: string; day: number; from: string; to: string }[];
+  answer: { cash_out_day: number };
+};
+const fixture: Fixture = JSON.parse(
+  readFileSync(new URL("../../../fixtures/scenarios/fixture/v1.json", import.meta.url), "utf8"),
+);
+
+/** The fixture's view through `day`, with only the fields clientTransactions reads. */
+const fixtureView = (day: number) =>
+  ({
+    clients: fixture.clients.map((c) => ({
+      id: c.id,
+      accounts: fixture.accounts.filter((a) => a.holder.client === c.id).map((a) => account(a.id)),
+    })),
+    transactions: fixture.transactions.filter((t) => t.day <= day),
+  }) as unknown as GameView;
+
+describe("clientTransactions on the fixture", () => {
+  // Days 1 to k: the player's days, and day k's full release too.
+  const days = Array.from({ length: fixture.answer.cash_out_day }, (_, i) => i + 1);
+
+  it.each(days)("through day %i, a tab lists each of its client's transactions once", (day) => {
+    const v = fixtureView(day);
+    const inView = new Set(v.transactions.map((t) => t.id));
+    for (const client of v.clients) {
+      const mine = new Set(client.accounts.map((a) => a.id));
+      const listed = clientTransactions(v, client).map((t) => t.id);
+      for (const t of v.transactions) {
+        const expected = mine.has(t.from) || mine.has(t.to) ? 1 : 0;
+        const times = listed.filter((id) => id === t.id).length;
+        expect(times, `${client.id} lists ${t.id}`).toBe(expected);
+      }
+      const outside = listed.filter((id) => !inView.has(id));
+      expect(outside, `${client.id} lists only the view's transactions`).toEqual([]);
+    }
   });
 });
