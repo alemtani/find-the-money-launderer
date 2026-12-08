@@ -3,10 +3,10 @@
 
 mod common;
 
-use std::path::{Path, PathBuf};
+use std::path::Path;
 use std::process::{Command, Output};
 
-use common::{fixture_path, fixture_text};
+use common::{TempScenario, fixture_path, fixture_text, temp_scenario};
 
 fn run(args: &[&Path]) -> Output {
     Command::new(env!("CARGO_BIN_EXE_scenario-lint"))
@@ -20,12 +20,8 @@ fn stdout(o: &Output) -> String {
 }
 
 /// A copy of the fixture with `edit` applied to its JSON text, in a fresh temp directory.
-fn broken_copy(name: &str, edit: impl FnOnce(String) -> String) -> PathBuf {
-    let dir = std::env::temp_dir().join(format!("scenario-lint-{}-{name}", std::process::id()));
-    std::fs::create_dir_all(&dir).unwrap();
-    let path = dir.join("v1.json");
-    std::fs::write(&path, edit(fixture_text())).unwrap();
-    path
+fn broken_copy(edit: impl FnOnce(String) -> String) -> TempScenario {
+    temp_scenario(&edit(fixture_text()))
 }
 
 #[test]
@@ -37,15 +33,13 @@ fn a_clean_file_passes() {
 
 #[test]
 fn a_file_with_a_lint_problem_fails_and_names_it() {
-    let bad = broken_copy("lint", |t| {
-        t.replace(r#""cash_out_txn": "t36""#, r#""cash_out_txn": "t99""#)
-    });
-    let out = run(&[&bad]);
+    let bad = broken_copy(|t| t.replace(r#""cash_out_txn": "t36""#, r#""cash_out_txn": "t99""#));
+    let out = run(&[&bad.path]);
     assert_eq!(out.status.code(), Some(1));
     let text = stdout(&out);
     // A GitHub Actions annotation on the file, naming the problem.
     assert!(
-        text.contains(&format!("::error file={}::", bad.display())),
+        text.contains(&format!("::error file={}::", bad.path.display())),
         "{text}"
     );
     assert!(text.contains("t99"), "{text}");
@@ -53,10 +47,8 @@ fn a_file_with_a_lint_problem_fails_and_names_it() {
 
 #[test]
 fn a_file_that_does_not_parse_fails() {
-    let bad = broken_copy("format", |t| {
-        t.replace(r#""format_version": 1"#, r#""format_version": 7"#)
-    });
-    let out = run(&[&bad]);
+    let bad = broken_copy(|t| t.replace(r#""format_version": 1"#, r#""format_version": 7"#));
+    let out = run(&[&bad.path]);
     assert_eq!(out.status.code(), Some(1));
     assert!(
         stdout(&out).contains("format version 7"),
@@ -73,10 +65,8 @@ fn a_missing_file_fails() {
 
 #[test]
 fn every_file_is_checked_even_after_a_failure() {
-    let bad = broken_copy("many", |t| {
-        t.replace(r#""max_sars": 2"#, r#""max_sars": 0"#)
-    });
-    let out = run(&[&bad, &fixture_path()]);
+    let bad = broken_copy(|t| t.replace(r#""max_sars": 2"#, r#""max_sars": 0"#));
+    let out = run(&[&bad.path, &fixture_path()]);
     assert_eq!(out.status.code(), Some(1));
     let text = stdout(&out);
     assert!(text.contains("::error"), "{text}");
