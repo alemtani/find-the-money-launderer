@@ -6,6 +6,7 @@ import { DayView, EndDayButton } from "../game/DayView";
 import { GiveUp } from "../game/GiveUp";
 import { SarForm } from "../game/SarForm";
 import { Verdict } from "../game/Verdict";
+import { staleNotice } from "../game/clients";
 import { useAction } from "../game/useAction";
 import { LoadError } from "./LoadError";
 import { useLoaded } from "./useLoaded";
@@ -21,13 +22,21 @@ export function GameScreen({ gameId }: { gameId: GameId }) {
 function Playing({ view, onView }: { view: GameView; onView: (view: GameView) => void }) {
   const action = useAction(view, onView);
   const { status } = view;
-  if (status.state === "ended") return <Verdict view={view} verdict={status.verdict} />;
+  // The view is already the other tab's; the notice says this tab's action didn't count.
+  const stale = action.problem?.kind === "stale" && (
+    <p role="alert" className="banner warning">
+      {staleNotice(view, action.problem.action)}
+    </p>
+  );
+  if (status.state === "ended")
+    return <Verdict view={view} verdict={status.verdict} notice={stale} />;
   const actions = (
     <>
       <div className="inline-row">
         <EndDayButton onEndDay={() => action.run({ type: "end_day" })} disabled={action.pending} />
         <GiveUp onGiveUp={() => action.run({ type: "give_up" })} pending={action.pending} />
       </div>
+      {stale}
       {action.problem?.kind === "refused" && <p role="alert">{action.problem.reason}</p>}
       {action.problem?.kind === "failed" && (
         <p role="alert">Something went wrong: {action.problem.message}</p>

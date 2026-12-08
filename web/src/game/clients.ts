@@ -1,3 +1,4 @@
+import type { Action } from "../api/generated/Action";
 import type { ClientId } from "../api/generated/ClientId";
 import type { ClientView } from "../api/generated/ClientView";
 import type { GameView } from "../api/generated/GameView";
@@ -12,4 +13,15 @@ export function clientTransactions(view: GameView, client: ClientView): TxnView[
 /** A client's name from the view, by ID. */
 export function clientName(view: GameView, id: ClientId): string {
   return view.clients.find((c) => c.id === id)?.name ?? id;
+}
+
+/** What a tab says when its action was refused as stale (`412`): the game moved on elsewhere. */
+export function staleNotice(view: GameView, action: Action): string {
+  const what =
+    action.type === "file_sar"
+      ? `SAR on ${clientName(view, action.client)}`
+      : action.type === "end_day"
+        ? "End day"
+        : "Give up";
+  return `This game moved on in another tab. Your ${what} wasn't applied.`;
 }

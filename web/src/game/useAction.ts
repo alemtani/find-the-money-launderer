@@ -10,6 +10,8 @@ export type ActionProblem =
   | { kind: "refused"; reason: string }
   /** No response came back; `retry` resubmits the same intent. */
   | { kind: "network" }
+  /** `412`: another tab moved the game on first. Redrawn as now; this action wasn't applied. */
+  | { kind: "stale"; action: Action }
   /** Any other error response. Shown, not retried. */
   | { kind: "failed"; message: string };
 
@@ -30,7 +32,10 @@ export function useAction(view: GameView, onView: (view: GameView) => void) {
     try {
       const result = await api.submit(intent);
       if (result.kind === "refused") setProblem({ kind: "refused", reason: result.reason });
-      else onView(result.view);
+      else {
+        if (result.kind === "stale") setProblem({ kind: "stale", action: intent.action });
+        onView(result.view);
+      }
     } catch (e) {
       setProblem(
         e instanceof NetworkFailure
