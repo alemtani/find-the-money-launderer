@@ -86,6 +86,8 @@ pub enum Problem {
     LaundererIsDecoy(ClientId),
     #[error("decoy {0} is listed twice")]
     DuplicateDecoy(ClientId),
+    #[error("transaction {txn} repeats transaction {same_as} in every column but its ID")]
+    DuplicateRow { txn: TxnId, same_as: TxnId },
     #[error("transaction {0} touches no client's account")]
     TouchesNoClient(TxnId),
     #[error("{0} clients; a scenario has exactly {CLIENTS}")]
