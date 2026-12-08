@@ -116,6 +116,7 @@ Rulings that refine `docs/PRD.md`. Where an entry is more specific than the PRD,
   - The day view has six client tabs and no combined tab (PRD §3.3's feed is the six together). A tab holds the client's card and every transaction touching its accounts. The card lists no accounts: those belong in the raw feed's columns.
   - File SAR sits on the client's card, only for the view's `sar_candidates`. A cleared client's tab is faded and marked "Cleared"; the morning banner sits above the tabs.
   - An ended game shows its verdict screen in place of the day view. The debrief has its own route.
+  - Give up, after its confirm, also lands on the verdict screen, not straight on the debrief (DESIGN.md §3, functional 5): the scenario's gave-up verdict line is shown like every other ending's.
   - The transaction table shows the latest day first, each day in time order.
   - Amounts use `Intl.NumberFormat("en-GB")` in their own currency; formatting only.
   - The reason box is capped at 500 with a counter; a blank reason is sent as none.

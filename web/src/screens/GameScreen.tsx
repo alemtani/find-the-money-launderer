@@ -3,6 +3,7 @@ import type { ClientView } from "../api/generated/ClientView";
 import type { GameId } from "../api/generated/GameId";
 import type { GameView } from "../api/generated/GameView";
 import { DayView, EndDayButton } from "../game/DayView";
+import { GiveUp } from "../game/GiveUp";
 import { SarForm } from "../game/SarForm";
 import { Verdict } from "../game/Verdict";
 import { staleNotice } from "../game/clients";
@@ -29,7 +30,10 @@ function Playing({ view, onView }: { view: GameView; onView: (view: GameView) =>
     return <Verdict view={view} verdict={status.verdict} notice={stale} />;
   const actions = (
     <>
-      <EndDayButton onEndDay={() => action.run({ type: "end_day" })} disabled={action.pending} />
+      <div className="inline-row">
+        <EndDayButton onEndDay={() => action.run({ type: "end_day" })} disabled={action.pending} />
+        <GiveUp onGiveUp={() => action.run({ type: "give_up" })} pending={action.pending} />
+      </div>
       {stale}
       {action.problem?.kind === "refused" && <p role="alert">{action.problem.reason}</p>}
       {action.problem?.kind === "failed" && (
