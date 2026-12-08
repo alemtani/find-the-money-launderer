@@ -42,6 +42,8 @@ test("a SAR in one tab, then a SAR in the other: the second says it wasn't appli
   await expect(b.getByRole("alert")).toHaveText(
     "This game moved on in another tab. Your SAR on Test Street Bakery wasn't applied.",
   );
+  // A warning, styled apart from the morning banner it sits above.
+  await expect(b.getByRole("alert")).toHaveClass("banner warning");
   // Redrawn as now: A's SAR, not B's, used one of the two.
   await expect(heading(b)).toHaveText("Day 3 · Saturday");
   await expect(b.getByText("1 SAR left")).toBeVisible();
@@ -83,5 +85,6 @@ test("a SAR that ends the game in one tab, then End day in the other: the verdic
   await expect(b.getByRole("alert")).toHaveText(
     "This game moved on in another tab. Your End day wasn't applied.",
   );
+  await expect(b.getByRole("alert")).toHaveClass("banner warning");
   await shot(b, "stale-verdict", info.project.name);
 });

@@ -24,7 +24,9 @@ function Playing({ view, onView }: { view: GameView; onView: (view: GameView) =>
   const { status } = view;
   // The view is already the other tab's; the notice says this tab's action didn't count.
   const stale = action.problem?.kind === "stale" && (
-    <p role="alert">{staleNotice(view, action.problem.action)}</p>
+    <p role="alert" className="banner warning">
+      {staleNotice(view, action.problem.action)}
+    </p>
   );
   if (status.state === "ended")
     return <Verdict view={view} verdict={status.verdict} notice={stale} />;
