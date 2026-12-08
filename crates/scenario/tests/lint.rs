@@ -471,10 +471,10 @@ fn every_repeat_is_reported_against_the_first_row() {
 
 #[test]
 fn a_transaction_differing_from_another_in_any_one_column_is_allowed() {
-    // Each change keeps t01's copy valid: same day range, a client still on one side, a currency
-    // with a USD rate.
+    // Each change keeps t01's copy valid: a client still on one side, a currency with a USD
+    // rate. The day is covered by the fixture itself: A's bread order (t01, t10, t23, t37) repeats
+    // every day in every other column, and the fixture is clean.
     let changes = [
-        ("day", json!(2)),
         ("minute", json!(361)),
         ("from", json!("acc_b1")),
         ("to", json!("acc_x_power")),
