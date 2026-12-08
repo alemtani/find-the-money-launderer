@@ -14,6 +14,8 @@ const card = (page: Page) => page.getByRole("region", { name: "Client" });
 const fileSar = (page: Page) => page.getByRole("button", { name: /^File SAR on / });
 const heading = (page: Page) => page.getByRole("heading", { level: 2 });
 const sars = (page: Page) => page.getByRole("list", { name: "Your SARs" }).getByRole("listitem");
+// The verdict screen's line on the SAR that ended the game, the first status on the page.
+const endingSar = (page: Page) => page.getByRole("status");
 
 async function playDay1(page: Page) {
   await page.goto("/");
@@ -48,6 +50,11 @@ test("caught: a SAR on the launderer at the end of day 2", async ({ page }, info
   await page.getByRole("button", { name: "Confirm SAR" }).click();
 
   await expect(heading(page)).toHaveText("Nicked. [leak:verdict-caught]");
+  await expect(endingSar(page)).toHaveText(
+    "Your SAR on Fixture School of Motoring came back: they're the launderer.",
+  );
+  await expect(sars(page)).toHaveCount(1);
+  await expect(sars(page).first()).toContainText("Day 2 · Fixture School of Motoring · Right");
   await expect(page.getByRole("button", { name: "End day" })).toHaveCount(0);
   await expect(page.getByRole("table")).toHaveCount(0);
   await shot(page, "verdict-caught", info.project.name);
@@ -95,7 +102,10 @@ test("out_of_sars: two wrong SARs, with the banner and the cleared client", asyn
 
   await fileSarOn(page, "Test Street Bakery", "Lots of cash.");
   await expect(heading(page)).toHaveText("Wrong 'un. [leak:verdict-out-of-sars]");
-  await expect(page.getByRole("status")).toHaveCount(0);
+  await expect(endingSar(page)).toHaveText("Your SAR on Test Street Bakery came back clean.");
+  await expect(sars(page)).toHaveCount(2);
+  await expect(sars(page).nth(0)).toContainText("Day 2 · Testmoor Athletic FC · Wrong");
+  await expect(sars(page).nth(1)).toContainText("Day 3 · Test Street Bakery · Wrong");
   await shot(page, "verdict-out-of-sars", info.project.name);
 
   await page.getByRole("link", { name: "See the debrief" }).click();
@@ -109,7 +119,7 @@ test("out_of_sars: two wrong SARs, with the banner and the cleared client", asyn
   await shot(page, "debrief-out-of-sars", info.project.name);
 });
 
-test("money_gone: a first, wrong SAR at the end of day 3", async ({ page }, info) => {
+test("money_gone: a first, wrong SAR on the last day (k - 1 = 3)", async ({ page }, info) => {
   await playDay1(page);
   await endDay(page, "Day 2 · Friday");
   await endDay(page, "Day 3 · Saturday");
@@ -118,7 +128,12 @@ test("money_gone: a first, wrong SAR at the end of day 3", async ({ page }, info
   // No extra day after a wrong SAR on day 3: the cash-out is on day 4.
   await fileSarOn(page, "Testmoor Athletic FC", "Many senders in one day.");
   await expect(heading(page)).toHaveText("Done a runner. [leak:verdict-money-gone]");
-  await expect(page.getByRole("status")).toHaveCount(0);
+  // The morning banner never comes, so the verdict screen says what the SAR found.
+  await expect(endingSar(page)).toHaveText("Your SAR on Testmoor Athletic FC came back clean.");
+  await expect(sars(page)).toHaveCount(1);
+  await expect(sars(page).first()).toContainText("Day 3 · Testmoor Athletic FC · Wrong");
+  await expect(sars(page).first()).toContainText("Many senders in one day.");
+  await shot(page, "verdict-money-gone-last-day-sar", info.project.name);
 
   await page.getByRole("link", { name: "See the debrief" }).click();
   await expect(page.getByText("The money's gone · ended on day 3")).toBeVisible();
@@ -127,6 +142,32 @@ test("money_gone: a first, wrong SAR at the end of day 3", async ({ page }, info
   await expect(sars(page).first()).toContainText("Day 3 · Testmoor Athletic FC · Wrong");
   await expect(sars(page).first()).toContainText("Many senders in one day.");
   await shot(page, "debrief-money-gone", info.project.name);
+});
+
+test("money_gone: a wrong SAR on day 2, then End day on day 3", async ({ page }, info) => {
+  await playDay1(page);
+  await endDay(page, "Day 2 · Friday");
+  await fileSarOn(page, "Testmoor Athletic FC", null);
+  await expect(heading(page)).toHaveText("Day 3 · Saturday");
+
+  await page.getByRole("button", { name: "End day" }).click();
+  await expect(heading(page)).toHaveText("Done a runner. [leak:verdict-money-gone]");
+  // The SAR's result came on day 3's morning, and End day ended the game, so no line on it.
+  await expect(endingSar(page)).toHaveCount(0);
+  await expect(sars(page)).toHaveCount(1);
+  await expect(sars(page).first()).toContainText("Day 2 · Testmoor Athletic FC · Wrong");
+  await expect(sars(page).first()).toContainText("No reason given.");
+  await shot(page, "verdict-money-gone-end-day", info.project.name);
+});
+
+test("money_gone: no SARs, End day to the end", async ({ page }) => {
+  await playDay1(page);
+  await endDay(page, "Day 2 · Friday");
+  await endDay(page, "Day 3 · Saturday");
+  await page.getByRole("button", { name: "End day" }).click();
+  await expect(heading(page)).toHaveText("Done a runner. [leak:verdict-money-gone]");
+  await expect(endingSar(page)).toHaveCount(0);
+  await expect(page.getByText("You filed no SARs.")).toBeVisible();
 });
 
 test("the reason box stops at 500 characters", async ({ page }) => {

@@ -10,7 +10,7 @@ Priority: correct first, then improve.
 |---|---|---|
 | Money gone: play to the end with End day alone | ✅ | |
 | Money gone: one wrong SAR mid-game, then End day only | ✅ | |
-| **Money gone: wrong SAR on the last day (*k* − 1)** | ❌ | The game ends on the morning the SAR result would arrive, so the morning banner never shows. The verdict screen (`web/src/game/Verdict.tsx`) shows only the verdict line, though the view still carries `banner` and `sars`. Fix: frontend only (P0.1). |
+| Money gone: wrong SAR on the last day (*k* − 1) | ✅ | The verdict screen says what the SAR found and lists the SARs (P0.1, done). |
 | Caught: SAR on the launderer | ✅ | |
 | Caught: wrong SAR on day 2, right SAR on the last day | ✅ | |
 | Out of SARs: two wrong SARs on consecutive days | ✅ | |
@@ -63,7 +63,7 @@ Cases from the first pass's gaps and from earlier PRs' "Not verified" sections.
 
 Give up and the full case list are M2 items in the plan, pulled forward here.
 
-1. **Verdict after a SAR that ended the game.** The verdict screen says what the last SAR found ("Your SAR on X came back clean"), above the verdict line, and lists the SARs. Data: the view's `banner` and `sars`. Playwright test for the last-day wrong SAR.
+1. **Verdict after a SAR that ended the game.** The verdict screen says what the last SAR found ("Your SAR on X came back clean"), above the verdict line, and lists the SARs. Data: the view's `sars`. Playwright test for the last-day wrong SAR. Done.
 2. **Give up button**, at any point in play, with a confirm. Playwright test `web/e2e/giveup.spec.ts`. Done.
 3. **Finished case on the case list:** "See debrief" in place of Resume (M2's full case list: not started, resume, see debrief). Done.
 4. **Invariant tests** from §2: the duplicate-row lint rule and the per-tab exactly-once property test. Done.
