@@ -1,29 +1,41 @@
-import { type ReactNode, useState } from "react";
+import type { ReactNode } from "react";
 import { CaseLine } from "./CaseLine";
+import type { ClientId } from "../api/generated/ClientId";
 import type { ClientView } from "../api/generated/ClientView";
 import type { GameView } from "../api/generated/GameView";
 import type { TxnView } from "../api/generated/TxnView";
-import { accountName, formatAmount, formatPayment, formatTime } from "../format";
+import type { Currency } from "../api/generated/Currency";
+import {
+  accountName,
+  formatAmount,
+  formatPayment,
+  formatTime,
+  ownAccountLabel,
+  usdEquivalent,
+} from "../format";
 import { ClientCard } from "./ClientCard";
 import { ClientTabs } from "./ClientTabs";
 import { SarBanner } from "./SarBanner";
 import { clientTransactions } from "./clients";
 
 /** The case header, the day, the actions, the morning banner, the client tabs. `sarAction` gives
- * the open client's File SAR, if it can get one. */
+ * the open client's File SAR, if it can get one. `open` is the open tab; none, or one the view
+ * doesn't have, is the first. */
 export function DayView({
   view,
   actions,
   sarAction,
+  open,
+  onOpen,
 }: {
   view: GameView;
   actions: ReactNode;
   sarAction: (client: ClientView) => ReactNode;
+  open: ClientId | undefined;
+  onOpen: (client: ClientId) => void;
 }) {
   const { status } = view;
-  // Which tab is open is display state: it survives End day, not a reload.
-  const [openId, setOpenId] = useState(view.clients[0]?.id);
-  const client = view.clients.find((c) => c.id === openId) ?? view.clients[0];
+  const client = view.clients.find((c) => c.id === open) ?? view.clients[0];
   return (
     <main>
       <CaseLine header={view.case} />
@@ -43,7 +55,7 @@ export function DayView({
             clients={view.clients}
             cleared={view.cleared}
             open={client.id}
-            onOpen={setOpenId}
+            onOpen={onOpen}
           />
           <div role="tabpanel" id="client-panel" aria-labelledby={`tab-${client.id}`}>
             <ClientCard
@@ -93,9 +105,13 @@ export function TxnTable({ view, transactions }: { view: GameView; transactions:
               <td>{t.day}</td>
               <td>{formatTime(t.minute)}</td>
               <td>{accountName(view, t.from)}</td>
-              <td>{accountName(view, t.to)}</td>
-              <td className="amount">{formatAmount(t.amount_paid, t.currency_paid)}</td>
-              <td className="amount">{formatAmount(t.amount_received, t.currency_received)}</td>
+              <td>{ownAccountLabel(view, t) ?? accountName(view, t.to)}</td>
+              <Amount amount={t.amount_paid} currency={t.currency_paid} usd={t.usd_paid} />
+              <Amount
+                amount={t.amount_received}
+                currency={t.currency_received}
+                usd={t.usd_received}
+              />
               <td>{formatPayment(t.format)}</td>
               <td>{t.reference}</td>
             </tr>
@@ -103,6 +119,17 @@ export function TxnTable({ view, transactions }: { view: GameView; transactions:
         </tbody>
       </table>
     </div>
+  );
+}
+
+/** An amount in its own currency, with its USD equivalent under it. */
+function Amount({ amount, currency, usd }: { amount: number; currency: Currency; usd: number }) {
+  const equivalent = usdEquivalent(usd, currency);
+  return (
+    <td className="amount">
+      {formatAmount(amount, currency)}
+      {equivalent !== null && <span className="usd">{equivalent}</span>}
+    </td>
   );
 }
 

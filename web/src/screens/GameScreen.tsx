@@ -1,4 +1,5 @@
 import { api } from "../api";
+import type { ClientId } from "../api/generated/ClientId";
 import type { ClientView } from "../api/generated/ClientView";
 import type { GameId } from "../api/generated/GameId";
 import type { GameView } from "../api/generated/GameView";
@@ -8,19 +9,41 @@ import { SarForm } from "../game/SarForm";
 import { Verdict } from "../game/Verdict";
 import { staleNotice } from "../game/clients";
 import { useAction } from "../game/useAction";
+import type { Go } from "../route";
 import { LoadError } from "./LoadError";
 import { useLoaded } from "./useLoaded";
 
-/** Loads the game from the server (this is also the resume), then shows its latest view. */
-export function GameScreen({ gameId }: { gameId: GameId }) {
+/** Loads the game from the server (this is also the resume), then shows its latest view, with
+ * `client`'s tab open. */
+export function GameScreen({
+  gameId,
+  client,
+  onOpen,
+}: {
+  gameId: GameId;
+  client: ClientId | undefined;
+  onOpen: Go;
+}) {
   const game = useLoaded(() => api.getGame(gameId));
-  if (game.error !== null) return <LoadError message={game.error} />;
+  if (game.error !== null) return <LoadError cause={game.cause} gameId={gameId} onOpen={onOpen} />;
   if (game.value === null) return <main>Loading…</main>;
-  return <Playing view={game.value} onView={game.set} />;
+  return <Playing view={game.value} onView={game.set} client={client} onOpen={onOpen} />;
 }
 
-function Playing({ view, onView }: { view: GameView; onView: (view: GameView) => void }) {
-  const action = useAction(view, onView);
+function Playing({
+  view,
+  onView,
+  client: openId,
+  onOpen,
+}: {
+  view: GameView;
+  onView: (view: GameView) => void;
+  client: ClientId | undefined;
+  onOpen: Go;
+}) {
+  const action = useAction(view, onView, (r) =>
+    onOpen(r.route, { replace: true, notice: r.notice }),
+  );
   const { status } = view;
   // The view is already the other tab's; the notice says this tab's action didn't count.
   const stale = action.problem?.kind === "stale" && (
@@ -61,5 +84,16 @@ function Playing({ view, onView }: { view: GameView; onView: (view: GameView) =>
         onFile={(reason) => action.run({ type: "file_sar", client: client.id, reason })}
       />
     );
-  return <DayView view={view} actions={actions} sarAction={sarAction} />;
+  // The open tab is in the URL, replaced rather than added, so Back doesn't step through tabs.
+  const openClient = (client: ClientId) =>
+    onOpen({ screen: "game", gameId: view.game_id, client }, { replace: true });
+  return (
+    <DayView
+      view={view}
+      actions={actions}
+      sarAction={sarAction}
+      open={openId}
+      onOpen={openClient}
+    />
+  );
 }

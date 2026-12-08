@@ -110,3 +110,9 @@ td.amount {
   color: #555;
   align-self: flex-end;
 }
+/* An amount's USD equivalent, under it. */
+td .usd {
+  display: block;
+  font-size: 12px;
+  color: #666;
+}

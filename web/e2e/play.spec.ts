@@ -14,8 +14,8 @@ const t01 = [
   "06:00",
   "Test Street Bakery",
   "Morning Flour Co",
-  "£1,000.00",
-  "£1,000.00",
+  "£1,000.00≈ US$1,250.00", // with its USD equivalent, at the fixture's $1.25 per pound
+  "£1,000.00≈ US$1,250.00",
   "Cash",
   "BREAD ORDER",
 ].join("");

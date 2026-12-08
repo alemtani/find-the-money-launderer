@@ -4,6 +4,7 @@ import type { GameId } from "../api/generated/GameId";
 import type { Outcome } from "../api/generated/Outcome";
 import { SarList } from "../game/SarList";
 import { clientName } from "../game/clients";
+import type { Go } from "../route";
 import { LoadError } from "./LoadError";
 import { useLoaded } from "./useLoaded";
 
@@ -15,9 +16,10 @@ const OUTCOMES: Record<Outcome, string> = {
 };
 
 /** M1's debrief, from the `DebriefStub`; the game's view gives the clients' names. */
-export function DebriefScreen({ gameId }: { gameId: GameId }) {
+export function DebriefScreen({ gameId, onOpen }: { gameId: GameId; onOpen: Go }) {
   const loaded = useLoaded(() => Promise.all([api.getGame(gameId), api.getDebrief(gameId)]));
-  if (loaded.error !== null) return <LoadError message={loaded.error} />;
+  if (loaded.error !== null)
+    return <LoadError cause={loaded.cause} gameId={gameId} onOpen={onOpen} />;
   if (loaded.value === null) return <main>Loading…</main>;
   const [game, debrief] = loaded.value;
   return (
