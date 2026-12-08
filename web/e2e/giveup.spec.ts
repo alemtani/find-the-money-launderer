@@ -64,6 +64,8 @@ test("giving up on the last day, after a wrong SAR", async ({ page }, info) => {
   await giveUp(page).click();
   await confirm(page).click();
   await expect(heading(page)).toHaveText("Fair enough. [leak:verdict-gave-up]");
+  // The SAR's result showed in day 3's banner; giving up didn't end the game on it.
+  await expect(page.getByRole("status")).toHaveCount(0);
 
   await page.getByRole("link", { name: "See the debrief" }).click();
   await expect(page.getByText("Gave up · ended on day 3")).toBeVisible();
