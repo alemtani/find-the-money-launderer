@@ -54,8 +54,8 @@ Cases from the first pass's gaps and from earlier PRs' "Not verified" sections.
 | Transaction IDs are unique | Covered | Lint `ids_unique`, test `duplicate_ids_are_refused`. |
 | Day *d*'s release is a prefix of day *d* + 1's | Covered | Property test in `crates/game/tests/visibility.rs`. |
 | An action is applied at most once | Covered | `Idempotency-Key` and `If-Match` (server action tests, double tap). |
-| **No two transactions are identical apart from their ID** | **Gap** | New lint rule (P0.4). Scenario 28 has none today, so it costs nothing and guards future scenarios. |
-| **No client tab lists a transaction twice, on any day** | **Gap** | Property test over every day of the fixture (P0.4). A transfer between a client's own accounts is already tested to show once. |
+| No two transactions are identical apart from their ID | Covered | Lint `rows_distinct` (`crates/scenario/src/lint.rs`, tests `a_transaction_identical_to_another_apart_from_its_id_is_refused` and neighbours in `crates/scenario/tests/lint.rs`). Scenario 28 passes. |
+| A client tab lists each of its client's released transactions exactly once, on any day | Covered | The release holds each transaction of days 1 to *d* once (`crates/game/tests/visibility.rs`, `through_day_N_the_release_is_…` and the file-order property test); each tab lists each of its client's once and nothing else, on every day of the fixture (`web/src/game/clients.test.ts`). |
 
 ## 3. Items
 
@@ -66,7 +66,7 @@ Give up and the full case list are M2 items in the plan, pulled forward here.
 1. **Verdict after a SAR that ended the game.** The verdict screen says what the last SAR found ("Your SAR on X came back clean"), above the verdict line, and lists the SARs. Data: the view's `sars`. Playwright test for the last-day wrong SAR. Done.
 2. **Give up button**, at any point in play, with a confirm. Playwright test `web/e2e/giveup.spec.ts`. Done.
 3. **Finished case on the case list:** "See debrief" in place of Resume (M2's full case list: not started, resume, see debrief). Done.
-4. **Invariant tests** from §2: the duplicate-row lint rule and the per-tab uniqueness property test.
+4. **Invariant tests** from §2: the duplicate-row lint rule and the per-tab exactly-once property test. Done.
 5. **Say when an action was refused as stale.** On a `412`, redraw as now and add a notice: "This game moved on in another tab. Your {action} wasn't applied.", on the day view and on the verdict screen. Playwright test `web/e2e/stale.spec.ts`. Done.
 
 ### P1: cheap clarity fixes

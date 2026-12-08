@@ -8,7 +8,7 @@
 //! Each rule is a small function over a shared [`Ctx`], which builds the indexes once. A new
 //! check is a new rule; a new kind of ID reference is one more entry in [`references`].
 
-use std::collections::{BTreeMap, BTreeSet, HashSet};
+use std::collections::{BTreeMap, BTreeSet, HashMap, HashSet};
 use std::fmt::{self, Write as _};
 
 use crate::model::{
@@ -86,6 +86,8 @@ pub enum Problem {
     LaundererIsDecoy(ClientId),
     #[error("decoy {0} is listed twice")]
     DuplicateDecoy(ClientId),
+    #[error("transaction {txn} repeats transaction {same_as} in every column but its ID")]
+    DuplicateRow { txn: TxnId, same_as: TxnId },
     #[error("transaction {0} touches no client's account")]
     TouchesNoClient(TxnId),
     #[error("{0} clients; a scenario has exactly {CLIENTS}")]
@@ -115,6 +117,7 @@ pub fn lint(s: &Scenario) -> Vec<Problem> {
 /// The checks, in the order their problems are reported.
 const RULES: &[fn(&Ctx) -> Vec<Problem>] = &[
     ids_unique,
+    rows_distinct,
     references_resolve,
     client_accounts,
     days_and_minutes,
@@ -178,6 +181,31 @@ fn ids_unique(ctx: &Ctx) -> Vec<Problem> {
         .filter(|id| !seen.insert(id.clone()))
         .collect();
     dupes.into_iter().map(Problem::Duplicate).collect()
+}
+
+/// No two transactions match in every column but the ID: the player couldn't tell them apart,
+/// so a repeated row reads as one payment shown twice. Each repeat is reported against the
+/// first such row in file order.
+fn rows_distinct(ctx: &Ctx) -> Vec<Problem> {
+    let same_row = |a: &Txn, b: &Txn| {
+        &Txn {
+            id: b.id.clone(),
+            ..a.clone()
+        } == b
+    };
+    let mut firsts: HashMap<(Day, Minute, &AccountId, &AccountId), Vec<&Txn>> = HashMap::new();
+    let mut p = Vec::new();
+    for t in &ctx.s.transactions {
+        let candidates = firsts.entry((t.day, t.minute, &t.from, &t.to)).or_default();
+        match candidates.iter().find(|first| same_row(first, t)) {
+            Some(first) => p.push(Problem::DuplicateRow {
+                txn: t.id.clone(),
+                same_as: first.id.clone(),
+            }),
+            None => candidates.push(t),
+        }
+    }
+    p
 }
 
 /// A reference from somewhere in the scenario to an ID that must exist.

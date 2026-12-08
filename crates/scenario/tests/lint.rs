@@ -430,6 +430,67 @@ fn a_transaction_between_two_external_accounts_is_refused() {
     );
 }
 
+// ── No duplicate rows ───────────────────────────────────────────────────────────────────────
+
+/// Appends a copy of t01 (A pays Morning Flour Co £1,000 at 06:00 on day 1) as `id`, with
+/// `column` set to `value` if one is given.
+fn copy_of_t01(v: &mut Value, id: &str, change: Option<(&str, Value)>) {
+    let mut copy = txn(v, "t01").clone();
+    copy["id"] = json!(id);
+    if let Some((column, value)) = change {
+        copy[column] = value;
+    }
+    v["transactions"].as_array_mut().unwrap().push(copy);
+}
+
+#[test]
+fn a_transaction_identical_to_another_apart_from_its_id_is_refused() {
+    assert_eq!(
+        problems(|v| copy_of_t01(v, "t99", None)),
+        vec![Problem::DuplicateRow {
+            txn: TxnId::new("t99"),
+            same_as: TxnId::new("t01"),
+        }]
+    );
+}
+
+#[test]
+fn every_repeat_is_reported_against_the_first_row() {
+    let repeat = |id: &str| Problem::DuplicateRow {
+        txn: TxnId::new(id),
+        same_as: TxnId::new("t01"),
+    };
+    assert_eq!(
+        problems(|v| {
+            copy_of_t01(v, "t98", None);
+            copy_of_t01(v, "t99", None);
+        }),
+        vec![repeat("t98"), repeat("t99")]
+    );
+}
+
+#[test]
+fn a_transaction_differing_from_another_in_any_one_column_is_allowed() {
+    // Each change keeps t01's copy valid: a client still on one side, a currency with a USD
+    // rate. The day is covered by the fixture itself: A's bread order (t01, t10, t23, t37) repeats
+    // every day in every other column, and the fixture is clean.
+    let changes = [
+        ("minute", json!(361)),
+        ("from", json!("acc_b1")),
+        ("to", json!("acc_x_power")),
+        ("amount_paid", json!(1000.01)),
+        ("currency_paid", json!("EUR")),
+        ("amount_received", json!(999.99)),
+        ("currency_received", json!("EUR")),
+        ("format", json!("cheque")),
+        ("reference", json!("BREAD ORDER 2")),
+    ];
+    for (column, value) in changes {
+        let p = problems(|v| copy_of_t01(v, "t99", Some((column, value))));
+        assert!(p.is_empty(), "{column}: expected no problems, got {p:?}");
+    }
+}
+
 // ── Content: the cast ───────────────────────────────────────────────────────────────────────
 
 /// A seventh client, as JSON.
