@@ -2,6 +2,7 @@ import { api } from "../api";
 import { CaseLine } from "../game/CaseLine";
 import type { GameId } from "../api/generated/GameId";
 import type { Outcome } from "../api/generated/Outcome";
+import { SarList } from "../game/SarList";
 import { clientName } from "../game/clients";
 import { LoadError } from "./LoadError";
 import { useLoaded } from "./useLoaded";
@@ -31,22 +32,7 @@ export function DebriefScreen({ gameId }: { gameId: GameId }) {
       <p>
         The launderer was <strong>{clientName(game, debrief.launderer)}</strong>.
       </p>
-      <h3 id="your-sars">Your SARs</h3>
-      {debrief.sars.length === 0 ? (
-        <p>You filed no SARs.</p>
-      ) : (
-        <ol aria-labelledby="your-sars">
-          {debrief.sars.map((s) => (
-            <li key={s.index}>
-              <p>
-                Day {s.day} · {clientName(game, s.client)} ·{" "}
-                {s.result === "launderer" ? "Right" : "Wrong"}
-              </p>
-              <p>{s.reason === null ? "No reason given." : `“${s.reason}”`}</p>
-            </li>
-          ))}
-        </ol>
-      )}
+      <SarList view={game} sars={debrief.sars} />
     </main>
   );
 }
