@@ -15,7 +15,7 @@ Priority: correct first, then improve.
 | Caught: wrong SAR on day 2, right SAR on the last day | ✅ | |
 | Out of SARs: two wrong SARs on consecutive days | ✅ | |
 | Out of SARs: two wrong SARs with a day between | ✅ | |
-| **Gave up: on day 1, after a wrong SAR, on the last day** | ❌ | No button. Server and generated types already support `{ type: "give_up" }` (P0.2). |
+| Gave up: on day 1, after a wrong SAR, on the last day | ✅ | Give up button with a confirm (P0.2); `web/e2e/giveup.spec.ts`. |
 | Refresh, quit and reopen | ⚠️ | A refresh keeps the hash route. A cold reopen loads `/` with no hash and lands on the case list; Resume works (P1.4). |
 | Someone else's game from another device | ✅ | "Couldn't load this game: not found" (`404` by design). |
 | Same game in a new tab | ✅ | |
@@ -64,9 +64,9 @@ Cases from the first pass's gaps and from earlier PRs' "Not verified" sections.
 Give up and the full case list are M2 items in the plan, pulled forward here.
 
 1. **Verdict after a SAR that ended the game.** The verdict screen says what the last SAR found ("Your SAR on X came back clean"), above the verdict line, and lists the SARs. Data: the view's `banner` and `sars`. Playwright test for the last-day wrong SAR.
-2. **Give up button**, at any point in play, with a confirm. Playwright test for `gave_up` (deferred from C3).
-3. **Finished case on the case list:** "See debrief" in place of Resume (M2's full case list: not started, resume, see debrief).
-4. Done: **invariant tests** from §2, the duplicate-row lint rule and the per-tab exactly-once property test.
+2. **Give up button**, at any point in play, with a confirm. Playwright test `web/e2e/giveup.spec.ts`. Done.
+3. **Finished case on the case list:** "See debrief" in place of Resume (M2's full case list: not started, resume, see debrief). Done.
+4. **Invariant tests** from §2: the duplicate-row lint rule and the per-tab exactly-once property test. Done.
 5. **Say when an action was refused as stale.** On a `412`, redraw as now and add a notice: "This game moved on in another tab. Your {action} wasn't applied." Playwright test with two pages.
 
 ### P1: cheap clarity fixes
