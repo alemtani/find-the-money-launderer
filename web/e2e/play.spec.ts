@@ -26,7 +26,7 @@ async function startTheCase(page: Page) {
   await page.goto("/");
   await expect(page.getByRole("listitem")).toHaveCount(1);
   await expect(page.getByRole("listitem")).toContainText(
-    "Six on Fixture Street · Fixture Bank, United Kingdom",
+    "Six on Fixture Street · Your bank: Fixture Bank (United Kingdom)",
   );
   await page.getByRole("button", { name: "Start" }).click();
   await expect(page.getByRole("heading", { name: "Six on Fixture Street" })).toBeVisible();

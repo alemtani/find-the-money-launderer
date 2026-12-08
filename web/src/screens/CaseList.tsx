@@ -66,7 +66,7 @@ function CaseLine({
   return (
     <li className="inline-row">
       <span>
-        {item.title} · {item.bank_name}, {item.country}
+        {item.title} · Your bank: {item.bank_name} ({item.country})
       </span>
       {gameId === null ? (
         <button onClick={start} disabled={busy}>

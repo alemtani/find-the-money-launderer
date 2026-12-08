@@ -27,7 +27,14 @@ async function endDay(page: Page, nextDay: string) {
   await expect(day(page)).toHaveText(nextDay);
 }
 
-test("P1.1: the briefing names your bank and its country", async ({ page }, info) => {
+test("P1.1: the case list and the briefing name your bank and its country", async ({
+  page,
+}, info) => {
+  await page.goto("/");
+  await expect(page.getByRole("listitem")).toContainText(
+    "Six on Fixture Street · Your bank: Fixture Bank (United Kingdom)",
+  );
+  await shot(page, "p1-1-case-list-bank", info.project.name);
   await startTheCase(page);
   await expect(page.getByText("Your bank: Fixture Bank (United Kingdom)")).toBeVisible();
   await shot(page, "p1-1-briefing-bank", info.project.name);

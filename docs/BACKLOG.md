@@ -73,7 +73,7 @@ Give up and the full case list are M2 items in the plan, pulled forward here.
 
 All done, one Playwright test each in `web/e2e/clarity.spec.ts`.
 
-1. **Bank label in the briefing:** "Your bank: Barkleys (United Kingdom)", not "Barkleys, United Kingdom" (`web/src/screens/Briefing.tsx`).
+1. **Bank label in the briefing and on the case list:** "Your bank: Barkleys (United Kingdom)", not "Barkleys, United Kingdom".
 2. **USD equivalents in the table.** Already sent on every transaction (`usd_paid`, `usd_received`); display only.
 3. **Same-account transactions labelled.** Scenario 28 has 34: sweeps in one currency (`reinvestment`) and currency conversions. Labelled in the table's To column ("Own account: sweep", "Own account: conversion", and "Own account: transfer" between two of one client's accounts); explaining them in the info tab is M2.
 4. **Restore the screen on a cold reopen:** remember the last route in local storage and restore it when the app opens with no hash. Same PR: the active client tab goes in the hash.
