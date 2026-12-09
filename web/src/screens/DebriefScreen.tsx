@@ -56,7 +56,7 @@ export function DebriefScreen({ gameId, onOpen }: { gameId: GameId; onOpen: Go }
         The launderer was <strong>{launderer}</strong>. The last payment went out at{" "}
         {formatTime(debrief.cash_out.minute)} on day {debrief.cash_out.day}.
       </p>
-      <details>
+      <details className="typology">
         <summary>The pattern: {TYPOLOGIES[debrief.typology]}</summary>
         <p>{debrief.typology_text}</p>
       </details>

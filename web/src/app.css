@@ -431,12 +431,54 @@ ol.plain {
 ol.plain li {
   margin-bottom: 12px;
 }
-details {
+/* The debrief's pattern, shown on request. */
+details.typology {
   margin: 12px 0;
 }
-summary {
+details.typology summary {
   cursor: pointer;
   font-weight: 600;
   padding: 12px 0;
   color: var(--accent);
+}
+/* Help: a page at a time from its menu, each section folded until tapped. */
+.help {
+  max-width: 720px;
+  line-height: 1.5;
+}
+.help details {
+  border-top: 1px solid var(--line);
+  padding: 4px 0;
+}
+.help summary {
+  font-weight: 600;
+  padding: 10px 0;
+  cursor: pointer;
+}
+/* Plain bullets, not the theme's list cards. */
+.points {
+  list-style: disc;
+  padding-left: 20px;
+  gap: 6px;
+}
+.points li,
+.menu li {
+  background: none;
+  border: none;
+  padding: 0;
+}
+.points li::marker {
+  color: var(--accent);
+}
+.menu {
+  gap: 6px;
+  max-width: 360px;
+}
+/* One width for every page in the menu, whatever its name's length. */
+.menu button {
+  width: 100%;
+  text-align: left;
+}
+.menu button[aria-current="page"] {
+  font-weight: 600;
 }
