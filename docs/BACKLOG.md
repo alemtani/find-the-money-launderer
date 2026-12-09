@@ -86,8 +86,26 @@ All done, one Playwright test each in `web/e2e/clarity.spec.ts`.
 1. **Theme first:** colour tokens, dark by default ("mysterious" look), so M2's graph and chart are built on it rather than restyled.
 2. **Deterministic debrief:** replaces `DebriefStub` (reveal, highlighted laundering transactions, flow graph, walkthrough, decoys, SAR timeline). With it, the **near miss** on a last-day win (ruled): the ended view needs the last playable day, so the verdict can say the catch came just in time.
 3. **Visualizations:** counterparty graph, money-in/out and net-flow chart, day slider, grouping, first-appearance and muted markers. The table gets a header per day (latest day first, each day in time order is already the default).
-4. **Primer, info tab, About:** a glossary (SAR = suspicious activity report; payment formats: ACH, bitcoin, cash, cheque, credit card, reinvestment, wire), and the briefing as a dismissible pop-up over day 1 instead of its own screen.
+4. **Primer, info tab, About:** the Help page holds the text: about, how to play, reading a transaction, red flags vs. traps, glossary (payment formats, same-account transactions, patterns), real-world terms not in the game, how the game differs from a real bank, and the data credit. Done. Next: the briefing as a dismissible pop-up over day 1 instead of its own screen, with the primer in it the first time and help reopenable over any screen.
 5. **LLM feedback** and the **agent eval harness**, as planned.
+
+### Realism tracker
+
+Real-world AML mechanisms and where the game stands on each. The Help page's "Real-world terms" and "How this differs from a real bank" follow this table.
+
+| Mechanism | In the game | Status |
+|---|---|---|
+| Seeing only your own bank's side of a payment | Yes | Core rule (PRD §3.1). |
+| Payment references and counterparty names, unverified | Yes | DESIGN.md §5.1. |
+| SAR as a report of suspicion, any number, no answer from the FIU | Simplified: an accusation, two per game, answered the next morning | Kept for the game loop and learning; stated in Help. |
+| KYC, CDD, EDD (expected activity from onboarding) | No | Extension: conflicts with "profiles carry no signal" (DECISIONS.md, Out of scope). |
+| CTR and structuring | No; glossary only | Extension with per-country rules (DECISIONS.md, Cash). |
+| Transaction-monitoring alerts | No, on purpose | "Tools, not answers" (PRD §3.3). |
+| Sanctions screening, PEPs | No; glossary only | Not proposed: AMLworld has no names or lists to screen. |
+| Information sharing between banks (e.g. 314(b)) | No | Extension: SAR propagation to other banks (DESIGN.md §9). |
+| Freezing or blocking payments | No | Out of scope (PRD §6). |
+| Tipping off | No; glossary only | Nothing in the game reaches the client. |
+| Case notes and a structured SAR narrative (who, what, when, why) | No | Idea: per-client notes kept on the device, and prompts in the SAR reason box. |
 
 ### Housekeeping (independent, any time)
 

@@ -37,6 +37,13 @@ describe("routeHash", () => {
   });
 });
 
+describe("help", () => {
+  it("has its own route", () => {
+    expect(parseRoute("#/help")).toEqual({ screen: "help" });
+    expect(routeHash({ screen: "help" })).toBe("#/help");
+  });
+});
+
 describe("the open client tab", () => {
   it("is part of the game route", () => {
     expect(parseRoute("#/games/g_123/clients/C")).toEqual({

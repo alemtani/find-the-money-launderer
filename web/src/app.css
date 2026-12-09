@@ -116,3 +116,28 @@ td .sub {
   font-size: 12px;
   color: #666;
 }
+/* Help: a term and its meaning, one under the other. */
+.terms dt {
+  font-weight: 600;
+  margin-top: 10px;
+}
+.terms dd {
+  margin: 2px 0 0;
+}
+.contents {
+  padding-left: 18px;
+}
+/* A button that reads as a link: in-page moves, which can't be `#` links beside hash routes. */
+button.link {
+  border: none;
+  background: none;
+  padding: 4px 0;
+  min-height: 0;
+  color: LinkText;
+  text-decoration: underline;
+  cursor: pointer;
+}
+.help {
+  max-width: 720px;
+  line-height: 1.5;
+}
