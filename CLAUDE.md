@@ -2,16 +2,16 @@
 
 A browser game for practicing anti-money-laundering (AML) detection. In single player, you're a banker with 6 clients, and one of them is laundering money. You read real-looking transaction data from the IBM AMLworld HI-Small dataset and file a SAR before the launderer cashes out.
 **`docs/PRD.md` is the source of truth for requirements.** Defaults and review rulings that refine it are in `docs/DECISIONS.md`. Add a new one there only for a judgment call the code and tests don't already show, in a sentence or two; what a check does belongs in its code and tests, not restated there. Alternatives weighed and not chosen are in `docs/ALTERNATIVES.md`: read it only before reopening a ruling.
-Before building a feature, read its section of `docs/DESIGN.md`: §2 player journey, §4 edge cases, §5 content and disguise, §6.1 state machine, §6.4 API, §6.5 view, §6.6 storage, §6.7 debrief and LLM feedback. Open items are in §7.
+Before building a feature, read its section of `docs/DESIGN.md`: §2 player journey, §4 edge cases, §5 content and disguise, §6.1 state machine, §6.4 API, §6.5 view, §6.6 storage, §6.7 debrief and LLM feedback. Open work is in GitHub issues.
 
 ## Dev plan (PRD §10, Phase 1 only)
 
 1. Tech spike (§4.1): data findings and visualizations → `spike/FINDINGS.md`. **Checkpoint: review.** Done.
 2. Scenario drafting (§4.2–4.3): 3 scenarios, reviewed, frozen, passing lint and heuristic baselines. Essentially done.
    Start from `spike/FINDINGS.md` and `docs/DECISIONS.md`. Picks (ruled): fan-in 183, fan-out 211, gather-scatter 28. Drafts: `drafts/` in the private admin repository (`alemtani/find-the-money-launderer-admin`), data export: `spike/scenario_drafts.py`. **Scenario 28 goes first**: review, freeze, then design and build it end to end. 183 and 211 are reviewed later. 28's profiles are agreed; its debrief text is reviewed before freeze (DECISIONS.md).
-3. Design: architecture, data flow, and an end-to-end walkthrough with edge cases. **Checkpoint: design review.** Done: `docs/DESIGN.md` (designed around scenario 28); open items in its §7.
+3. Design: architecture, data flow, and an end-to-end walkthrough with edge cases. **Checkpoint: design review.** Done: `docs/DESIGN.md` (designed around scenario 28).
 4. Implementation: one scenario end to end, then the other two. ← **CURRENT STEP**. Plan in DECISIONS.md, "Implementation plan (step 4)": M0 contract (scenario types, fixture, `ts-rs` view types, private admin repo) → M1 core flow end to end on the fixture (tracks: data, Rust core, web, deploy) → M2 features in parallel → M3 content, freeze 28, then 183 and 211.
-   **M1 is done. M2 (features) is in progress; what's done is marked in `docs/BACKLOG.md` §3.** Each PR runs in a fresh session: read this marker and the backlog, branch from `main`, do that PR's scope and open the PR.
+   **M1 is done. M2 (features) is in progress: its work is the open issues in the "M2: features" milestone.** Each PR runs in a fresh session: take the issue you're given, branch from `main`, do its scope and open the PR with `Closes #<n>`.
 5. Testing: unit tests, scenario lint, heuristic baselines, AI agent eval, and phone playtests.
 
 Phase 2 (multiplayer) is context only. Don't build it.
@@ -28,7 +28,7 @@ Phase 2 (multiplayer) is context only. Don't build it.
 ## Working style
 
 - Stop for review at each checkpoint above. Don't run ahead into the next step.
-- Parallel PRs touch no shared status text. A feature PR marks only its own item done, on that item's own line in `docs/BACKLOG.md`; it never edits the "current step" marker above or the README status line. Those change only when a milestone or step finishes, in a PR of their own or in the PR that finishes it.
+- Status lives on GitHub, not in files. Work items, open questions, bugs, playtest findings and a PR's follow-ups are issues, grouped by milestone. A PR closes its issue with `Closes #<n>` and files an issue for any follow-up it leaves (link it under "Not verified"). Files hold only what stays true: requirements, design, rulings, how to run things, and code comments that describe the code, not the issue that asked for it. No file says what's done or next, except the step marker above and the README status line, which change only when a step or milestone finishes. A file that most PRs edit holds status; move that text to issues.
 - Before writing a phase's tests, post its public signatures and the call site of the phase that uses them, for a quick review.
 - Small PRs: at most about 400 changed lines of non-test code and about 800 of diff in all (generated files and test data excluded). Prefer an established crate to hand-rolled code, and build nothing for a later PR ahead of time. Over budget: split, or say why in the PR (DECISIONS.md, Verification).
 - Review depth follows risk: track B and track C's API client (C1) are reviewed closely; track A merges on green CI after a skim of its new rulings, except A3 (disguise). Open every PR with a short review guide: what's worth reading, with file and line, and what can be skipped.

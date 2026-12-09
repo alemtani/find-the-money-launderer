@@ -4,7 +4,7 @@ Six clients. One of them is laundering money. Catch them before the money disapp
 
 Clean Money Moves is a browser game of AML investigation. Day by day you review real-looking transactions with only the view a real bank has, then decide who to report. You get two Suspicious Activity Reports. Each case builds your eye for genuine red flags and for the patterns that only look suspicious. Cases come from realistic synthetic bank data with known ground truth. After every game, a debrief shows the whole scheme, including the hops your bank never saw.
 
-**Status:** Phase 1 (single player) in progress, step 4 of 5: implementation, starting with scenario 28 end to end. Milestones M0 (the contract) and M1 (the core flow end to end, deployed to Fly.io) are done; M2 (features) is in progress. The design is in `docs/DESIGN.md`, the plan in `docs/DECISIONS.md`, and what's done and next in `docs/BACKLOG.md`.
+**Status:** Phase 1 (single player) in progress, step 4 of 5: implementation, starting with scenario 28 end to end. Milestones M0 (the contract) and M1 (the core flow end to end, deployed to Fly.io) are done; M2 (features) is in progress. The design is in `docs/DESIGN.md`, the plan in `docs/DECISIONS.md`, and the open work in the repository's issues, by milestone.
 
 ## Setup
 
