@@ -2,10 +2,9 @@ import { describe, expect, it } from "vitest";
 import { parseRoute, routeHash, startHash } from "./route";
 
 describe("parseRoute", () => {
-  it("reads the case list, the briefing and the game", () => {
+  it("reads the case list, the game and the debrief", () => {
     expect(parseRoute("")).toEqual({ screen: "cases" });
     expect(parseRoute("#/")).toEqual({ screen: "cases" });
-    expect(parseRoute("#/games/g_123/briefing")).toEqual({ screen: "briefing", gameId: "g_123" });
     expect(parseRoute("#/games/g_123")).toEqual({ screen: "game", gameId: "g_123" });
     expect(parseRoute("#/games/g_123/debrief")).toEqual({ screen: "debrief", gameId: "g_123" });
   });
@@ -20,7 +19,6 @@ describe("parseRoute", () => {
 describe("routeHash", () => {
   it("writes each route", () => {
     expect(routeHash({ screen: "cases" })).toBe("#/");
-    expect(routeHash({ screen: "briefing", gameId: "g_123" })).toBe("#/games/g_123/briefing");
     expect(routeHash({ screen: "game", gameId: "g_123" })).toBe("#/games/g_123");
     expect(routeHash({ screen: "debrief", gameId: "g_123" })).toBe("#/games/g_123/debrief");
   });
@@ -28,7 +26,6 @@ describe("routeHash", () => {
   it("round-trips through parseRoute", () => {
     for (const route of [
       { screen: "cases" },
-      { screen: "briefing", gameId: "g_9" },
       { screen: "game", gameId: "g_9" },
       { screen: "debrief", gameId: "g_9" },
     ] as const) {
@@ -37,10 +34,9 @@ describe("routeHash", () => {
   });
 });
 
-describe("help", () => {
-  it("has its own route", () => {
-    expect(parseRoute("#/help")).toEqual({ screen: "help" });
-    expect(routeHash({ screen: "help" })).toBe("#/help");
+describe("a briefing link", () => {
+  it("opens the game, which the briefing pops up over", () => {
+    expect(parseRoute("#/games/g_123/briefing")).toEqual({ screen: "game", gameId: "g_123" });
   });
 });
 

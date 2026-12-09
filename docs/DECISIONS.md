@@ -124,6 +124,7 @@ Rulings that refine `docs/PRD.md`. Where an entry is more specific than the PRD,
   - The reason box is capped at 500 with a counter; a blank reason is sent as none.
   - The app retries an action only when no response came back, with the same key. A `5xx` is shown, and a `401` forgets the token.
   - The dev reset has a "Discard game" button on the case list, which learns dev mode from the list's `dev_mode`.
+  - The briefing and help are pop-ups (native `<dialog>`) over the screen, not screens of their own. Which one is open is kept in the history entry, not the hash, so Back closes it, a refresh keeps it open, and the screen under it keeps its route. A new game opens with the briefing over day 1. How to play is open in the briefing until the first one is closed on that device, and folded after.
   - Help (getting started, strategy, learn more, acknowledgments) is static text in the app, the same for every case, so it needs no game and gives away none. It isn't scenario content, so it isn't authored in the admin repository. Its red flags are the PRD's general signs, and its traps are general misconceptions, never one case's decoy.
 - **Track D:**
   - The server runs on Fly.io: one always-on machine with a volume for SQLite, a Docker image deployed from CI, and axum serving the built app from the same origin (no CORS until Capacitor). The host must not stand in the way of offline multiplayer later. An ordinary container moves hosts in an afternoon and holds WebSockets.

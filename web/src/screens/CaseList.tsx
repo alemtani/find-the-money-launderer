@@ -3,6 +3,7 @@ import { api } from "../api";
 import type { CaseListItem } from "../api/generated/CaseListItem";
 import type { GameId } from "../api/generated/GameId";
 import type { Go } from "../route";
+import { useOverlay } from "../overlay";
 import { errorMessage, useLoaded } from "./useLoaded";
 
 /** `notice` says why the app came back here, if it was sent (a game that's gone, say). */
@@ -11,12 +12,15 @@ export function CaseList({ onOpen, notice }: { onOpen: Go; notice: string | null
   // After a discard, the list is read again: the case is back to not started.
   const reload = () => api.listCases().then(list.set);
   const onDiscarded = list.value?.dev_mode === true ? reload : null;
+  const { open } = useOverlay();
   return (
     <main>
       <h1>Your cases</h1>
       <p>
         One of your six clients is laundering money. Find them before the money's gone.{" "}
-        <a href="#/help">About the game and how to play</a>
+        <button className="link" onClick={() => open("help")}>
+          About the game and how to play
+        </button>
       </p>
       {notice !== null && (
         <p role="alert" className="banner warning">
@@ -48,18 +52,17 @@ function CaseLine({
 }) {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const { open: openOverlay } = useOverlay();
 
   async function start() {
     setBusy(true);
     setError(null);
     try {
       const result = await api.startGame(item.scenario_id);
-      // A 409 means a game already exists: open it rather than the briefing.
-      onOpen(
-        result.kind === "started"
-          ? { screen: "briefing", gameId: result.gameId }
-          : { screen: "game", gameId: result.gameId },
-      );
+      // A new game opens with its briefing over day 1; a 409 means one already exists, so it
+      // opens as it is.
+      onOpen({ screen: "game", gameId: result.gameId });
+      if (result.kind === "started") openOverlay("briefing");
     } catch (e) {
       setError(errorMessage(e));
       setBusy(false);

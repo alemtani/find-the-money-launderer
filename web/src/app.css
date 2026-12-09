@@ -140,6 +140,46 @@ button.danger {
   box-shadow: none;
 }
 
+/* Opens a pop-up rather than going anywhere, but sits in a line of links, so it reads as one. */
+button.link {
+  font-size: inherit;
+  font-weight: 500;
+  letter-spacing: normal;
+  text-transform: none;
+  min-height: 0;
+  padding: 0;
+  color: var(--accent);
+  background: none;
+  box-shadow: none;
+}
+button.link:hover {
+  color: var(--bright);
+  filter: none;
+}
+button.link::before {
+  content: "[ " / "";
+  color: var(--muted);
+}
+button.link::after {
+  content: " ]" / "";
+  color: var(--muted);
+}
+
+/* The briefing and help: over the screen, which stays dimmed behind. */
+dialog {
+  width: min(680px, calc(100% - 24px));
+  max-height: calc(100% - 48px);
+  overflow: auto;
+  padding: 16px 20px 20px;
+  color: var(--ink);
+  background: var(--panel);
+  border: 1px solid var(--line);
+  border-radius: 6px;
+}
+dialog::backdrop {
+  background: rgba(0, 0, 0, 0.7);
+}
+
 .inline-row {
   display: flex;
   flex-wrap: wrap;

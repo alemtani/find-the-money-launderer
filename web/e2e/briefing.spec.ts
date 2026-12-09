@@ -1,0 +1,71 @@
+import { expect, type Page, test } from "@playwright/test";
+
+// The briefing is a pop-up over day 1, with How to play open the first time, and reopens from the
+// case line on any day.
+
+const shot = (page: Page, name: string, project: string) =>
+  page.screenshot({ path: `test-results/screenshots/${name}-${project}.png` });
+
+const briefing = (page: Page) => page.getByRole("dialog", { name: "Briefing" });
+const day = (page: Page) => page.getByRole("heading", { level: 2, name: /^Day / });
+
+async function start(page: Page) {
+  await page.goto("/");
+  await page.getByRole("button", { name: "Start", exact: true }).click();
+  await expect(briefing(page)).toBeVisible();
+}
+
+test("starting a case opens the briefing over day 1, with How to play open", async ({
+  page,
+}, info) => {
+  await start(page);
+  await expect(
+    briefing(page).getByRole("heading", { name: "Six on Fixture Street" }),
+  ).toBeVisible();
+  await expect(briefing(page)).toContainText("Your bank: Fixture Bank (United Kingdom)");
+  await expect(briefing(page).getByText("One day at a time.")).toBeVisible();
+  await expect(page).toHaveURL(/#\/games\/[^/]+$/);
+  await shot(page, "briefing-first", info.project.name);
+
+  await briefing(page).getByRole("button", { name: "Start day 1" }).click();
+  await expect(briefing(page)).toBeHidden();
+  await expect(day(page)).toHaveText("Day 1 · Thursday");
+});
+
+test("Escape closes the briefing, and Back from the day goes to the case list", async ({
+  page,
+}) => {
+  await start(page);
+  await page.keyboard.press("Escape");
+  await expect(briefing(page)).toBeHidden();
+  await expect(day(page)).toHaveText("Day 1 · Thursday");
+  await page.goBack();
+  await expect(page.getByRole("heading", { name: "Your cases" })).toBeVisible();
+});
+
+test("Back closes the briefing", async ({ page }) => {
+  await start(page);
+  await page.goBack();
+  await expect(briefing(page)).toBeHidden();
+  await expect(day(page)).toHaveText("Day 1 · Thursday");
+});
+
+test("a refresh keeps the briefing open", async ({ page }) => {
+  await start(page);
+  await page.reload();
+  await expect(briefing(page)).toBeVisible();
+});
+
+test("the briefing reopens later, with How to play folded", async ({ page }, info) => {
+  await start(page);
+  await briefing(page).getByRole("button", { name: "Start day 1" }).click();
+  await page.getByRole("button", { name: "End day" }).click();
+  await expect(day(page)).toHaveText("Day 2 · Friday");
+
+  await page.getByRole("button", { name: "Briefing" }).click();
+  await expect(briefing(page)).toBeVisible();
+  await expect(briefing(page).getByText("One day at a time.")).toBeHidden();
+  await shot(page, "briefing-reopened", info.project.name);
+  await briefing(page).getByRole("button", { name: "Close" }).click();
+  await expect(day(page)).toHaveText("Day 2 · Friday");
+});

@@ -38,7 +38,7 @@ export function DayView({
   const client = view.clients.find((c) => c.id === open) ?? view.clients[0];
   return (
     <main>
-      <CaseLine header={view.case} />
+      <CaseLine header={view.case} day={status.state === "playing" ? status.day : null} />
       {status.state === "playing" && (
         <div className="inline-row">
           <h2>

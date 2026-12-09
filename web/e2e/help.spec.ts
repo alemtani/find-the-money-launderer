@@ -1,40 +1,46 @@
 import { expect, type Page, test } from "@playwright/test";
 
-// Help: static pages behind a menu, reachable from the case list and from every game screen, whose
-// Back returns to where it was opened.
+// Help: a pop-up of static pages behind a menu, over the case list or any game screen.
 
 const shot = (page: Page, name: string, project: string) =>
-  page.screenshot({ path: `test-results/screenshots/${name}-${project}.png`, fullPage: true });
+  page.screenshot({ path: `test-results/screenshots/${name}-${project}.png` });
 
-const title = (page: Page) => page.getByRole("heading", { level: 1 });
-const sections = (page: Page) => page.locator("summary");
+const help = (page: Page) => page.getByRole("dialog", { name: "Help" });
+const title = (page: Page) => help(page).getByRole("heading", { level: 1 });
+const sections = (page: Page) => help(page).locator("summary");
+
+async function openHelp(page: Page) {
+  await page.goto("/");
+  await page.getByRole("button", { name: "About the game and how to play" }).click();
+  await expect(help(page)).toBeVisible();
+}
 
 async function openPage(page: Page, name: string) {
-  await page.getByRole("button", { name: "Help menu" }).click();
-  await page.getByRole("navigation", { name: "Help menu" }).getByRole("button", { name }).click();
+  await help(page).getByRole("button", { name: "Help menu" }).click();
+  await help(page)
+    .getByRole("navigation", { name: "Help menu" })
+    .getByRole("button", { name })
+    .click();
   await expect(title(page)).toHaveText(name);
 }
 
-test("help opens on Getting started, with How to play open and the rest folded", async ({
-  page,
-}, info) => {
-  await page.goto("/");
-  await page.getByRole("link", { name: "About the game and how to play" }).click();
+test("help opens over the case list on Getting started", async ({ page }, info) => {
+  await openHelp(page);
   await expect(title(page)).toHaveText("Getting started");
   await expect(sections(page)).toHaveText(["How to play", "Reading a transaction"]);
-  await expect(page.getByText("One day at a time.")).toBeVisible();
-  await expect(page.getByRole("table", { name: "Example transaction" })).toBeHidden();
+  await expect(help(page).getByText("One day at a time.")).toBeVisible();
+  await expect(help(page).getByRole("table", { name: "Example transaction" })).toBeHidden();
   await shot(page, "help-getting-started", info.project.name);
 
-  await page.getByText("Reading a transaction").click();
-  await expect(page.getByRole("table", { name: "Example transaction" })).toBeVisible();
+  await help(page).getByText("Reading a transaction").click();
+  await expect(help(page).getByRole("table", { name: "Example transaction" })).toBeVisible();
 });
 
 test("the menu leads to each page", async ({ page }, info) => {
-  await page.goto("/#/help");
-  await page.getByRole("button", { name: "Help menu" }).click();
+  await openHelp(page);
+  await help(page).getByRole("button", { name: "Help menu" }).click();
   await shot(page, "help-menu", info.project.name);
-  await page.getByRole("button", { name: "Help menu" }).click();
+  await help(page).getByRole("button", { name: "Help menu" }).click();
 
   await openPage(page, "Strategy");
   await expect(sections(page)).toHaveText([
@@ -52,43 +58,43 @@ test("the menu leads to each page", async ({ page }, info) => {
     "How this differs from a real bank",
     "Future extensions",
   ]);
-  await page.getByText("Future extensions").click();
-  await expect(page.getByText("Know your customer (KYC).")).toBeVisible();
-  await shot(page, "help-learn-more", info.project.name);
+  await help(page).getByText("Future extensions").click();
+  await expect(help(page).getByText("Know your customer (KYC).")).toBeVisible();
 
   await openPage(page, "Acknowledgments");
   await expect(
-    page.getByRole("link", { name: "Community Data License Agreement" }),
+    help(page).getByRole("link", { name: "Community Data License Agreement" }),
   ).toHaveAttribute("href", "https://cdla.dev/sharing-1-0/");
 });
 
-test("Back from help returns to the case list", async ({ page }) => {
-  await page.goto("/");
-  await page.getByRole("link", { name: "About the game and how to play" }).click();
-  await page.getByRole("button", { name: "Back" }).click();
+test("Close, Escape and Back each close help", async ({ page }) => {
+  await openHelp(page);
+  await help(page).getByRole("button", { name: "Close" }).click();
+  await expect(help(page)).toBeHidden();
+
+  await page.getByRole("button", { name: "About the game and how to play" }).click();
+  await page.keyboard.press("Escape");
+  await expect(help(page)).toBeHidden();
+
+  await page.getByRole("button", { name: "About the game and how to play" }).click();
+  await page.goBack();
+  await expect(help(page)).toBeHidden();
   await expect(page.getByRole("heading", { name: "Your cases" })).toBeVisible();
 });
 
-test("help opens from the day view, and Back returns to the open tab", async ({ page }) => {
+test("help opens over the day view and closes onto the same tab", async ({ page }, info) => {
   await page.goto("/");
-  await page.getByRole("button", { name: "Start" }).click();
+  await page.getByRole("button", { name: "Start", exact: true }).click();
   await page.getByRole("button", { name: "Start day 1" }).click();
   await page.getByRole("tab", { name: "Fixture School of Motoring", exact: true }).click();
 
-  await page.getByRole("link", { name: "Help" }).click();
+  await page.getByRole("button", { name: "Help" }).click();
   await expect(title(page)).toHaveText("Getting started");
-  await page.getByRole("button", { name: "Back" }).click();
+  await shot(page, "help-over-day", info.project.name);
+  await help(page).getByRole("button", { name: "Close" }).click();
 
   await expect(page.getByRole("heading", { level: 2 }).first()).toHaveText("Day 1 · Thursday");
   await expect(
     page.getByRole("tab", { name: "Fixture School of Motoring", exact: true }),
   ).toHaveAttribute("aria-selected", "true");
-});
-
-test("a cold reopen after help returns to the screen help was opened from", async ({ page }) => {
-  await page.goto("/");
-  await page.getByRole("link", { name: "About the game and how to play" }).click();
-  await expect(title(page)).toHaveText("Getting started");
-  await page.goto("/");
-  await expect(page.getByRole("heading", { name: "Your cases" })).toBeVisible();
 });

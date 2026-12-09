@@ -6,9 +6,6 @@ import type { GameId } from "./api/generated/GameId";
 
 export type Route =
   | { screen: "cases" }
-  /** About, how to play, the glossary: the same for every case. */
-  | { screen: "help" }
-  | { screen: "briefing"; gameId: GameId }
   /** `client` is the open tab; none is the first. */
   | { screen: "game"; gameId: GameId; client?: ClientId }
   | { screen: "debrief"; gameId: GameId };
@@ -24,11 +21,11 @@ export type Go = (route: Route, options?: GoOptions) => void;
 
 /** An unknown hash is the case list. */
 export function parseRoute(hash: string): Route {
-  if (hash === "#/help") return { screen: "help" };
   const match = /^#\/games\/([^/]+)(?:\/(briefing|debrief)|\/clients\/([^/]+))?$/.exec(hash);
   if (match === null) return { screen: "cases" };
   const gameId = match[1]!;
-  if (match[2] !== undefined) return { screen: match[2] as "briefing" | "debrief", gameId };
+  // A `/briefing` link opens the game: the briefing is a pop-up over it.
+  if (match[2] === "debrief") return { screen: "debrief", gameId };
   return match[3] === undefined
     ? { screen: "game", gameId }
     : { screen: "game", gameId, client: match[3] };
@@ -38,10 +35,6 @@ export function routeHash(route: Route): string {
   switch (route.screen) {
     case "cases":
       return "#/";
-    case "help":
-      return "#/help";
-    case "briefing":
-      return `#/games/${route.gameId}/briefing`;
     case "game":
       return route.client === undefined
         ? `#/games/${route.gameId}`
@@ -58,11 +51,10 @@ export function startHash(hash: string, stored: string | null): string {
 
 const LAST_ROUTE_KEY = "ftml.lastRoute";
 
-/** The route a hash names, stored as the one to restore on a cold open. Help isn't stored: its
- * Back goes to the screen it was opened from, which a cold open wouldn't have. */
+/** The route a hash names, stored as the one to restore on a cold open. */
 function remember(hash: string): Route {
   const route = parseRoute(hash);
-  if (route.screen !== "help") localStorage.setItem(LAST_ROUTE_KEY, routeHash(route));
+  localStorage.setItem(LAST_ROUTE_KEY, routeHash(route));
   return route;
 }
 
