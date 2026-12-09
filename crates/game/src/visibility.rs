@@ -183,7 +183,7 @@ fn txn_view(scenario: &Scenario, t: &Txn) -> TxnView {
 }
 
 /// Lint guarantees a rate for every currency used (DECISIONS.md "Contract (M0)").
-fn usd_rate(scenario: &Scenario, currency: Currency) -> f64 {
+pub(crate) fn usd_rate(scenario: &Scenario, currency: Currency) -> f64 {
     scenario
         .usd_rates
         .get(&currency)

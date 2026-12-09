@@ -4,7 +4,7 @@ import type { Action } from "./generated/Action";
 import type { ApiError } from "./generated/ApiError";
 import type { CaseList } from "./generated/CaseList";
 import type { CreatePlayerResponse } from "./generated/CreatePlayerResponse";
-import type { DebriefStub } from "./generated/DebriefStub";
+import type { DebriefView } from "./generated/DebriefView";
 import type { ErrorCode } from "./generated/ErrorCode";
 import type { GameId } from "./generated/GameId";
 import type { GameView } from "./generated/GameView";
@@ -46,7 +46,7 @@ export interface ApiClient {
   startGame(scenarioId: ScenarioId): Promise<StartResult>;
   getGame(gameId: GameId): Promise<GameView>;
   /** An ended game's debrief. A game still playing is a `409` (`game_in_progress`). */
-  getDebrief(gameId: GameId): Promise<DebriefStub>;
+  getDebrief(gameId: GameId): Promise<DebriefView>;
   /** The dev reset: discards the game, so its case can be started again. Only a server in
    * dev mode has the route (`CaseList.dev_mode`); otherwise it's a `404`. */
   discardGame(gameId: GameId): Promise<void>;
@@ -146,7 +146,7 @@ export function createApiClient(options: ClientOptions = {}): ApiClient {
     },
 
     async getDebrief(gameId) {
-      return (await ok(await send(`/games/${gameId}/debrief`))) as DebriefStub;
+      return (await ok(await send(`/games/${gameId}/debrief`))) as DebriefView;
     },
 
     async discardGame(gameId) {

@@ -7,7 +7,11 @@ import { expect, type Page, test } from "@playwright/test";
 // verdict lines are the fixture's `answer.verdicts`.
 
 const shot = (page: Page, name: string, project: string) =>
-  page.screenshot({ path: `test-results/screenshots/${name}-${project}.png`, fullPage: true });
+  page.screenshot({
+    path: `test-results/screenshots/${name}-${project}.png`,
+    fullPage: true,
+    animations: "disabled", // rows fade in; capture them settled
+  });
 
 const tab = (page: Page, name: string) => page.getByRole("tab", { name });
 const card = (page: Page) => page.getByRole("region", { name: "Client" });
@@ -116,6 +120,16 @@ test("out_of_sars: two wrong SARs, with the banner and the cleared client", asyn
   await expect(sars(page).nth(0)).toContainText("No reason given.");
   await expect(sars(page).nth(1)).toContainText("Day 3 · Test Street Bakery · Wrong");
   await expect(sars(page).nth(1)).toContainText("Lots of cash.");
+  // Each wrong SAR on a decoy explains it (v1.json's decoys D and A); no other decoy is shown.
+  await expect(sars(page).nth(0)).toContainText(
+    "Looked suspicious: Many senders in a day means fan-in.Not a red flag here: One day of " +
+      "renewals, and the money stayed put. [leak:decoy-D]",
+  );
+  await expect(sars(page).nth(1)).toContainText(
+    "Looked suspicious: Lots of cash means suspicious.Not a red flag here: The same cash payment " +
+      "to the same supplier every day. [leak:decoy-A]",
+  );
+  await expect(page.getByText("Looked suspicious:")).toHaveCount(2);
   await shot(page, "debrief-out-of-sars", info.project.name);
 });
 

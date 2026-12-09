@@ -1,13 +1,12 @@
-//! The debrief (DESIGN.md §6.4, §6.7): `GET /api/v1/games/{id}/debrief`. In M1 it serves the
-//! stub (DECISIONS.md: "M1's debrief endpoint returns a `DebriefStub`"); M2 replaces it with the
-//! deterministic debrief and the feedback status.
+//! The debrief (DESIGN.md §6.4, §6.7): `GET /api/v1/games/{id}/debrief`, its deterministic
+//! part. The LLM feedback's status joins it with the feedback (DECISIONS.md).
 
 use std::sync::Arc;
 
 use axum::Json;
 use axum::extract::{Path, State};
-use game::view::DebriefStub;
-use game::{GameId, build_debrief_stub};
+use game::view::DebriefView;
+use game::{GameId, build_debrief};
 
 use crate::app::AppState;
 use crate::auth::Player;
@@ -20,7 +19,7 @@ pub async fn get_debrief(
     State(state): State<AppState>,
     player: Player,
     Path(id): Path<GameId>,
-) -> Result<Json<DebriefStub>, ApiErrorResponse> {
+) -> Result<Json<DebriefView>, ApiErrorResponse> {
     let store = Arc::clone(&state.scenarios);
     let loaded = state
         .db
@@ -29,7 +28,7 @@ pub async fn get_debrief(
             LoadedGame::load(conn, &store, owned)
         })
         .await?;
-    build_debrief_stub(&loaded.prepared, loaded.owned.id(), &loaded.game)
+    build_debrief(&loaded.prepared, loaded.owned.id(), &loaded.game)
         .map(Json)
         .ok_or_else(ApiErrorResponse::game_in_progress)
 }

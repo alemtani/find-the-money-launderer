@@ -7,7 +7,7 @@
 use scenario::{BankId, ClientId, Day, Holder, Scenario, VerdictLine};
 
 use crate::view::{
-    AccountView, CaseHeader, ClientView, DebriefStub, Facts, GameView, SarBanner, SarView, Status,
+    AccountView, CaseHeader, ClientView, Facts, GameView, SarBanner, SarView, Status,
 };
 use crate::{Game, GameId, Outcome, Sar, SarResult, Visible, visible};
 
@@ -66,31 +66,6 @@ pub fn build_view(prepared: &Prepared, game_id: &GameId, game: &Game) -> GameVie
     }
 }
 
-/// The debrief stub of an ended game; `None` while it's playing.
-pub fn build_debrief_stub(
-    prepared: &Prepared,
-    game_id: &GameId,
-    game: &Game,
-) -> Option<DebriefStub> {
-    let Game::Ended {
-        outcome,
-        sars,
-        last_day,
-    } = game
-    else {
-        return None;
-    };
-    let scenario = &prepared.scenario;
-    Some(DebriefStub {
-        game_id: game_id.clone(),
-        outcome: *outcome,
-        last_day: *last_day,
-        verdict: verdict(scenario, *outcome).clone(),
-        launderer: scenario.answer.launderer.clone(),
-        sars: sar_views(sars),
-    })
-}
-
 /// Playing with today's SAR options, or ended with the verdict line. `facts` are the view's,
 /// for today's weekday.
 fn status(game: &Game, scenario: &Scenario, facts: &Facts) -> Status {
@@ -123,7 +98,7 @@ pub(crate) fn verdict(scenario: &Scenario, outcome: Outcome) -> &VerdictLine {
     }
 }
 
-fn sar_views(sars: &[Sar]) -> Vec<SarView> {
+pub(crate) fn sar_views(sars: &[Sar]) -> Vec<SarView> {
     (1..)
         .zip(sars)
         .map(|(index, sar)| SarView {

@@ -409,6 +409,38 @@ td .sub {
     animation: none;
   }
 }
+/* A laundering transaction, in the debrief's table: a red edge and tint, and its Reference cell
+ * says so in words, so colour isn't the only marker. */
+tr.laundering td {
+  background: rgba(255, 93, 108, 0.14);
+}
+tr.laundering td:first-child {
+  box-shadow: inset 4px 0 0 var(--red);
+}
+td .laundering-tag {
+  color: var(--red);
+  font-weight: 600;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+/* Debrief lists: the day in bold carries the structure, not numbers. */
+ol.plain {
+  padding-left: 0;
+  list-style: none;
+}
+ol.plain li {
+  margin-bottom: 12px;
+}
+/* The debrief's pattern, shown on request. */
+details.typology {
+  margin: 12px 0;
+}
+details.typology summary {
+  cursor: pointer;
+  font-weight: 600;
+  padding: 12px 0;
+  color: var(--accent);
+}
 /* Help: a page at a time from its menu, each section folded until tapped. */
 .help {
   max-width: 720px;

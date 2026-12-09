@@ -2,13 +2,11 @@
 import type { CashOut } from "./CashOut";
 import type { ClientId } from "./ClientId";
 import type { CounterpartyView } from "./CounterpartyView";
-import type { DecoyView } from "./DecoyView";
-import type { Feedback } from "./Feedback";
+import type { DebriefSar } from "./DebriefSar";
 import type { FlowGraph } from "./FlowGraph";
 import type { GameId } from "./GameId";
 import type { LaundererText } from "./LaundererText";
 import type { Outcome } from "./Outcome";
-import type { SarView } from "./SarView";
 import type { TxnId } from "./TxnId";
 import type { TxnView } from "./TxnView";
 import type { Typology } from "./Typology";
@@ -16,14 +14,15 @@ import type { VerdictLine } from "./VerdictLine";
 import type { WalkthroughStep } from "./WalkthroughStep";
 
 /**
- * The end-of-game debrief (PRD §3.6). Only served once the game has ended.
+ * The end-of-game debrief (PRD §3.6), its deterministic part. Only served once the game has
+ * ended. The tailored feedback's state joins it with the LLM feedback (DECISIONS.md).
  */
 export type DebriefView = { game_id: GameId, outcome: Outcome, last_day: number, verdict: VerdictLine, launderer: ClientId, cash_out: CashOut, typology: Typology, typology_text: string, launderer_text: LaundererText, 
 /**
- * Every transaction in the scenario, days 1 to *k*, now that nothing is hidden.
+ * The launderer's transactions, days 1 to *k*: either side in one of its accounts.
  */
-transactions: Array<TxnView>, 
+launderer_transactions: Array<TxnView>, 
 /**
- * Counterparties of every transaction, including ones the player never reached.
+ * The external accounts in `launderer_transactions`, in order of first appearance.
  */
-counterparties: Array<CounterpartyView>, laundering_txns: Array<TxnId>, flow: FlowGraph, walkthrough: Array<WalkthroughStep>, decoys: Array<DecoyView>, sars: Array<SarView>, feedback: Feedback, };
+counterparties: Array<CounterpartyView>, laundering_txns: Array<TxnId>, flow: FlowGraph, walkthrough: Array<WalkthroughStep>, sars: Array<DebriefSar>, };
