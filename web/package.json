@@ -1,5 +1,5 @@
 {
-  "name": "find-the-money-launderer-web",
+  "name": "clean-money-moves-web",
   "private": true,
   "type": "module",
   "scripts": {
@@ -20,6 +20,7 @@
     "vitest": "5.1.0"
   },
   "dependencies": {
+    "@fontsource/jetbrains-mono": "5.3.1",
     "react": "19.3.1",
     "react-dom": "19.3.1"
   }
