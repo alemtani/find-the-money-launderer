@@ -45,17 +45,22 @@ pub fn build_debrief(prepared: &Prepared, game_id: &GameId, game: &Game) -> Opti
         counterparties,
         laundering_txns: answer.laundering_txns.iter().cloned().collect(),
         walkthrough: answer.walkthrough.clone(),
-        decoys: answer
-            .decoys
-            .iter()
-            .map(|d| DecoyView {
-                client: d.client.clone(),
-                misconception: d.misconception.clone(),
-                explanation: d.explanation.clone(),
-            })
-            .collect(),
+        decoys: decoy_views(scenario),
         sars: sar_views(sars),
     })
+}
+
+fn decoy_views(scenario: &Scenario) -> Vec<DecoyView> {
+    scenario
+        .answer
+        .decoys
+        .iter()
+        .map(|d| DecoyView {
+            client: d.client.clone(),
+            misconception: d.misconception.clone(),
+            explanation: d.explanation.clone(),
+        })
+        .collect()
 }
 
 /// Lint guarantees the cash-out transaction is on day *k*, so it's in `transactions`.
