@@ -440,6 +440,12 @@ td .sub {
 }
 .menu {
   gap: 6px;
+  max-width: 360px;
+}
+/* One width for every page in the menu, whatever its name's length. */
+.menu button {
+  width: 100%;
+  text-align: left;
 }
 .menu button[aria-current="page"] {
   font-weight: 600;
