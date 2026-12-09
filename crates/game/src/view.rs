@@ -196,15 +196,31 @@ pub struct DebriefView {
     pub typology: Typology,
     pub typology_text: String,
     pub launderer_text: LaundererText,
-    /// Every transaction in the scenario, days 1 to *k*, now that nothing is hidden.
-    pub transactions: Vec<TxnView>,
-    /// Counterparties of every transaction, including ones the player never reached.
+    /// The launderer's transactions, days 1 to *k*: either side in one of its accounts.
+    pub launderer_transactions: Vec<TxnView>,
+    /// The external accounts in `launderer_transactions`, in order of first appearance.
     pub counterparties: Vec<CounterpartyView>,
     pub laundering_txns: Vec<TxnId>,
     pub flow: FlowGraph,
     pub walkthrough: Vec<WalkthroughStep>,
-    pub decoys: Vec<DecoyView>,
-    pub sars: Vec<SarView>,
+    pub sars: Vec<DebriefSar>,
+}
+
+/// A SAR in the debrief, with its decoy's note when it was a wrong SAR on a decoy.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, TS)]
+#[ts(export)]
+pub struct DebriefSar {
+    #[serde(flatten)]
+    pub sar: SarView,
+    pub decoy: Option<DecoyNote>,
+}
+
+/// Why a decoy looked suspicious, and why it isn't a red flag here.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, TS)]
+#[ts(export)]
+pub struct DecoyNote {
+    pub misconception: String,
+    pub explanation: String,
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, TS)]
@@ -213,14 +229,6 @@ pub struct CashOut {
     pub day: Day,
     pub minute: Minute,
     pub txn: TxnId,
-}
-
-#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, TS)]
-#[ts(export)]
-pub struct DecoyView {
-    pub client: ClientId,
-    pub misconception: String,
-    pub explanation: String,
 }
 
 /// The money flow of the laundering pattern, including hops at other banks.

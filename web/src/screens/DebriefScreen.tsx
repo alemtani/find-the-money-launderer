@@ -7,7 +7,7 @@ import type { Outcome } from "../api/generated/Outcome";
 import type { Typology } from "../api/generated/Typology";
 import { TxnTable } from "../game/DayView";
 import { SarList } from "../game/SarList";
-import { clientName, clientTransactions } from "../game/clients";
+import { clientName } from "../game/clients";
 import { formatTime } from "../format";
 import type { Go } from "../route";
 import { LoadError } from "./LoadError";
@@ -31,20 +31,17 @@ const TYPOLOGIES: Record<Typology, string> = {
   random: "random",
 };
 
-/** The deterministic debrief (PRD §3.6). The game's view gives the clients; the debrief gives
- * every transaction and counterparty, through the cash-out. */
+/** The deterministic debrief (PRD §3.6), rendered as the server sends it. The game's view gives
+ * the clients' names. */
 export function DebriefScreen({ gameId, onOpen }: { gameId: GameId; onOpen: Go }) {
   const loaded = useLoaded(() => Promise.all([api.getGame(gameId), api.getDebrief(gameId)]));
   if (loaded.error !== null)
     return <LoadError cause={loaded.cause} gameId={gameId} onOpen={onOpen} />;
   if (loaded.value === null) return <main>Loading…</main>;
   const [game, debrief] = loaded.value;
-  // The game's clients with everything the debrief reveals, so names and rows cover day k.
-  const revealed: GameView = {
-    ...game,
-    transactions: debrief.transactions,
-    counterparties: debrief.counterparties,
-  };
+  // Names for the debrief's rows: the game's clients, and the debrief's counterparties, which
+  // reach the cash-out day.
+  const names: GameView = { ...game, counterparties: debrief.counterparties };
   const launderer = clientName(game, debrief.launderer);
   return (
     <main>
@@ -65,8 +62,8 @@ export function DebriefScreen({ gameId, onOpen }: { gameId: GameId; onOpen: Go }
       </details>
       <LaundererStory name={launderer} debrief={debrief} />
       <Walkthrough debrief={debrief} />
-      <SarList view={game} sars={debrief.sars} decoys={debrief.decoys} />
-      <LaundererHistory view={revealed} debrief={debrief} />
+      <SarList view={game} sars={debrief.sars} />
+      <LaundererHistory names={names} name={launderer} debrief={debrief} />
     </main>
   );
 }
@@ -105,16 +102,22 @@ function Walkthrough({ debrief }: { debrief: DebriefView }) {
   );
 }
 
-/** The launderer's transactions through the cash-out, with the laundering ones marked. */
-function LaundererHistory({ view, debrief }: { view: GameView; debrief: DebriefView }) {
-  const client = view.clients.find((c) => c.id === debrief.launderer);
-  if (client === undefined) return null;
+/** The launderer's transactions through the cash-out, as sent, with the laundering ones marked. */
+function LaundererHistory({
+  names,
+  name,
+  debrief,
+}: {
+  names: GameView;
+  name: string;
+  debrief: DebriefView;
+}) {
   return (
     <section aria-labelledby="history">
-      <h3 id="history">{client.name}'s transactions</h3>
+      <h3 id="history">{name}'s transactions</h3>
       <TxnTable
-        view={view}
-        transactions={clientTransactions(view, client)}
+        view={names}
+        transactions={debrief.launderer_transactions}
         laundering={new Set(debrief.laundering_txns)}
       />
     </section>

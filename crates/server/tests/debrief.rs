@@ -23,8 +23,17 @@ async fn debrief(s: &TestServer, token: &str, id: &str) -> Response {
         .unwrap()
 }
 
+/// A debrief SAR: the SAR's fields, and its decoy's note (`null` unless a wrong SAR on a decoy).
 fn sar(index: u8, day: u8, client: &str, result: &str, reason: Option<&str>) -> Value {
-    json!({ "index": index, "day": day, "client": client, "result": result, "reason": reason })
+    json!({
+        "index": index, "day": day, "client": client, "result": result, "reason": reason,
+        "decoy": null,
+    })
+}
+
+fn with_note(mut sar: Value, misconception: &str, explanation: &str) -> Value {
+    sar["decoy"] = json!({ "misconception": misconception, "explanation": explanation });
+    sar
 }
 
 /// The parts of game `g-1`'s debrief that depend on how it ended; its launderer is C.
@@ -93,9 +102,18 @@ async fn caught_on_day_2() {
 
 #[tokio::test]
 async fn out_of_sars_on_day_3() {
+    // v1.json's decoy notes for D and A.
     let sars = json!([
-        sar(1, 2, "D", "innocent", Some("burst of new senders")),
-        sar(2, 3, "A", "innocent", None),
+        with_note(
+            sar(1, 2, "D", "innocent", Some("burst of new senders")),
+            "Many senders in a day means fan-in.",
+            "One day of renewals, and the money stayed put. [leak:decoy-D]",
+        ),
+        with_note(
+            sar(2, 3, "A", "innocent", None),
+            "Lots of cash means suspicious.",
+            "The same cash payment to the same supplier every day. [leak:decoy-A]",
+        ),
     ]);
     let expected = stub(
         "out_of_sars",
@@ -128,7 +146,7 @@ async fn gave_up_on_day_2() {
     assert_debrief(&[END_DAY, GIVE_UP], expected).await;
 }
 
-/// Every field of `DebriefView`, and no feedback yet (DECISIONS.md: the LLM feedback PR adds it).
+/// Every field of `DebriefView`: only what the screen shows, and no feedback yet (DECISIONS.md).
 #[tokio::test]
 async fn the_whole_debrief_is_served() {
     let body = ended_debrief(&[GIVE_UP]).await;
@@ -144,16 +162,15 @@ async fn the_whole_debrief_is_served() {
         [
             "cash_out",
             "counterparties",
-            "decoys",
             "flow",
             "game_id",
             "last_day",
             "launderer",
             "launderer_text",
+            "launderer_transactions",
             "laundering_txns",
             "outcome",
             "sars",
-            "transactions",
             "typology",
             "typology_text",
             "verdict",
@@ -169,8 +186,9 @@ async fn the_whole_debrief_is_served() {
         body["laundering_txns"],
         json!(["t06", "t18", "t19", "t26", "t27", "t35", "t36"])
     );
-    assert_eq!(body["transactions"].as_array().unwrap().len(), 38);
-    assert_eq!(body["counterparties"].as_array().unwrap().len(), 18);
+    // C's 10 transactions and their 6 external accounts.
+    assert_eq!(body["launderer_transactions"].as_array().unwrap().len(), 10);
+    assert_eq!(body["counterparties"].as_array().unwrap().len(), 6);
     assert_eq!(body["flow"]["nodes"].as_array().unwrap().len(), 7);
     assert_eq!(
         body["flow"]["edges"][1],
@@ -180,7 +198,6 @@ async fn the_whole_debrief_is_served() {
         })
     );
     assert_eq!(body["walkthrough"].as_array().unwrap().len(), 4);
-    assert_eq!(body["decoys"].as_array().unwrap().len(), 4);
 }
 
 #[tokio::test]

@@ -106,7 +106,7 @@ Rulings that refine `docs/PRD.md`. Where an entry is more specific than the PRD,
   - **Step 5:** feedback eval, agent eval runs, phone playtests.
 - **Name.** The product is Clean Money Moves everywhere a player or reader sees it. Repository names and the stored token's key (`ftml.playerToken`) keep the old name: renaming them breaks clones, links and every existing player's identity.
 - **Theme.** Dark only: a trading desk lettered like a console (JetBrains Mono throughout, capitals for headings, buttons and labels, one teal accent, red for a wrong SAR and the confirm of something that can't be undone). Fonts are bundled with the app (`@fontsource`), not fetched from a font service.
-- The debrief explains a decoy only under a wrong SAR on it, as part of that SAR: explanations of clients the player never filed on take space without answering anything they did. The API still sends every decoy, for the LLM feedback's grounding.
+- The debrief sends only what its screen shows: the launderer's transactions and their counterparties, and a decoy's note only on a wrong SAR about that decoy. Notes on clients the player never filed on take space without answering anything they did. The server makes these choices; the web app renders them.
 - The debrief endpoint serves `DebriefView`'s deterministic part. Its `feedback` status and the `ETag` arrive with the LLM feedback (migration 2): a status before then would be a placeholder that looks real.
 - Without dev mode, `DELETE /api/v1/games/{id}` is the router's `404`, not `405`: a `405` with `Allow` would reveal production routes.
 - **A3.** The disguise's generator (`chacha20`, `rand`) is pinned exactly: bumping either re-disguises every scenario, so it's a deliberate change with a new scenario version.

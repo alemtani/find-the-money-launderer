@@ -1,13 +1,16 @@
-//! The deterministic debrief on the fixture (PRD §3.6, DESIGN.md §6.7). Expected values are from
-//! `fixtures/scenarios/fixture/EXPECTED.md` ("Setup", "Released transactions", "External
-//! counterparties in the view", "The state machine on the fixture") and the answer key, verdict
-//! lines, accounts and rates in `v1.json`, read by hand.
+//! The deterministic debrief on the fixture (PRD §3.6, DESIGN.md §6.7). It carries only what the
+//! debrief screen shows, with every choice made here: the launderer's transactions, their
+//! counterparties, and a decoy's note on a wrong SAR about it. Expected values are from
+//! `fixtures/scenarios/fixture/EXPECTED.md` ("Setup", "Released transactions", "First appearance
+//! of each counterparty", "The state machine on the fixture") and the answer key, verdict lines,
+//! accounts and rates in `v1.json`, read by hand.
 
 mod common;
 
 use common::{fixture, prepared};
 use game::view::{
-    CashOut, DebriefView, DecoyView, FlowEdge, FlowGraph, FlowNode, FlowRole, SarView, TxnView,
+    CashOut, DebriefSar, DebriefView, DecoyNote, FlowEdge, FlowGraph, FlowNode, FlowRole, SarView,
+    TxnView,
 };
 use game::{Action, GameId, Outcome, SarResult, build_debrief, replay};
 use scenario::{
@@ -42,18 +45,38 @@ fn verdict(text: &str) -> VerdictLine {
     }
 }
 
-fn sar_view(index: u8, day: Day, client: &str, result: SarResult, reason: Option<&str>) -> SarView {
-    SarView {
-        index,
-        day,
-        client: ClientId::new(client),
-        result,
-        reason: reason.map(String::from),
+fn sar_view(
+    index: u8,
+    day: Day,
+    client: &str,
+    result: SarResult,
+    reason: Option<&str>,
+) -> DebriefSar {
+    DebriefSar {
+        sar: SarView {
+            index,
+            day,
+            client: ClientId::new(client),
+            result,
+            reason: reason.map(String::from),
+        },
+        decoy: None,
+    }
+}
+
+/// `sar` with its decoy's note: v1.json's misconception and explanation for that client.
+fn with_note(sar: DebriefSar, misconception: &str, explanation: &str) -> DebriefSar {
+    DebriefSar {
+        decoy: Some(DecoyNote {
+            misconception: misconception.into(),
+            explanation: explanation.into(),
+        }),
+        ..sar
     }
 }
 
 /// What differs between endings: the outcome, last day, verdict and SARs.
-fn ending(d: &DebriefView) -> (Outcome, Day, VerdictLine, Vec<SarView>) {
+fn ending(d: &DebriefView) -> (Outcome, Day, VerdictLine, Vec<DebriefSar>) {
     (d.outcome, d.last_day, d.verdict.clone(), d.sars.clone())
 }
 
@@ -95,10 +118,33 @@ fn two_wrong_sars_run_out_of_sars() {
             Outcome::OutOfSars,
             3,
             verdict("Wrong 'un. [leak:verdict-out-of-sars]"),
+            // Both are decoys, so each wrong SAR carries its note.
             vec![
-                sar_view(1, 2, "D", SarResult::Innocent, Some("burst")),
-                sar_view(2, 3, "A", SarResult::Innocent, None),
+                with_note(
+                    sar_view(1, 2, "D", SarResult::Innocent, Some("burst")),
+                    "Many senders in a day means fan-in.",
+                    "One day of renewals, and the money stayed put. [leak:decoy-D]",
+                ),
+                with_note(
+                    sar_view(2, 3, "A", SarResult::Innocent, None),
+                    "Lots of cash means suspicious.",
+                    "The same cash payment to the same supplier every day. [leak:decoy-A]",
+                ),
             ],
+        )
+    );
+}
+
+/// B is innocent but no decoy: a wrong SAR on it has no note.
+#[test]
+fn a_wrong_sar_on_a_client_with_no_decoy_has_no_note() {
+    assert_eq!(
+        ending(&ended(&[end_day(), sar("B", None), end_day()])),
+        (
+            Outcome::MoneyGone,
+            3,
+            verdict("Done a runner. [leak:verdict-money-gone]"),
+            vec![sar_view(1, 2, "B", SarResult::Innocent, None)],
         )
     );
 }
@@ -183,18 +229,27 @@ fn the_launderers_story_is_the_authored_text() {
 
 // ── Every transaction, now that nothing is hidden ───────────────────────────────────────────
 
+/// C's tab through day 4 (EXPECTED.md, "Daily totals": C's rows), even after giving up on day 1.
 #[test]
-fn every_transaction_of_days_1_to_4_is_shown_even_after_giving_up_on_day_1() {
+fn the_launderers_transactions_run_to_the_cash_out() {
     let d = ended(&[Action::GiveUp {}]);
-    let expected: Vec<String> = (1..=38).map(|n| format!("t{n:02}")).collect();
-    let got: Vec<String> = d.transactions.iter().map(|t| t.id.0.clone()).collect();
-    assert_eq!(got, expected);
+    let got: Vec<&str> = d
+        .launderer_transactions
+        .iter()
+        .map(|t| t.id.0.as_str())
+        .collect();
+    assert_eq!(
+        got,
+        [
+            "t05", "t06", "t17", "t18", "t19", "t26", "t27", "t30", "t35", "t36"
+        ]
+    );
 }
 
 #[test]
 fn the_cash_out_row_carries_its_reference_and_usd_amounts() {
     let d = ended(&[Action::GiveUp {}]);
-    let t36 = d.transactions.iter().find(|t| t.id.0 == "t36");
+    let t36 = d.launderer_transactions.iter().find(|t| t.id.0 == "t36");
     assert_eq!(
         t36,
         Some(&TxnView {
@@ -215,40 +270,28 @@ fn the_cash_out_row_carries_its_reference_and_usd_amounts() {
     );
 }
 
+/// The external accounts in C's transactions, in order of first appearance (EXPECTED.md, "First
+/// appearance of each counterparty": C's rows), day 4's included. C's own account isn't one.
 #[test]
-fn every_external_counterparty_is_named_including_day_4s() {
+fn the_counterparties_are_those_of_the_launderers_transactions() {
     let d = ended(&[Action::GiveUp {}]);
     let got: Vec<&str> = d
         .counterparties
         .iter()
         .map(|c| c.account.0.as_str())
         .collect();
-    // EXPECTED.md, "External counterparties in the view", through day 4. The hidden account
-    // is in the flow graph, not here: it's in no transaction.
     assert_eq!(
         got,
         [
-            "acc_x_flour",
-            "acc_x_power",
-            "acc_x_tours",
-            "acc_x_employer",
             "acc_x_booking",
             "acc_x_s1",
-            "acc_x_holcards",
-            "acc_x_cards",
-            "acc_x_collect",
-            "acc_x_b1",
-            "acc_x_b2",
-            "acc_x_b3",
-            "acc_x_b4",
             "acc_x_s2",
             "acc_x_s3",
             "acc_x_r1",
-            "acc_x_landlord",
             "acc_x_r2",
         ]
     );
-    let r2 = d.counterparties.last().expect("18 counterparties");
+    let r2 = d.counterparties.last().expect("6 counterparties");
     assert_eq!(r2.name, "Liberty Instructor Academy Test");
     assert_eq!(r2.bank_name, "Liberty Test Bank");
 }
@@ -333,40 +376,6 @@ fn the_walkthrough_covers_days_1_to_4() {
             step(
                 4,
                 "Cash-out: dollars go to a new recipient at 00:40. [leak:walkthrough-4]"
-            ),
-        ]
-    );
-}
-
-#[test]
-fn each_decoy_has_its_misconception_and_explanation() {
-    let decoy = |client: &str, misconception: &str, explanation: &str| DecoyView {
-        client: ClientId::new(client),
-        misconception: misconception.into(),
-        explanation: explanation.into(),
-    };
-    assert_eq!(
-        ended(&[Action::GiveUp {}]).decoys,
-        vec![
-            decoy(
-                "A",
-                "Lots of cash means suspicious.",
-                "The same cash payment to the same supplier every day. [leak:decoy-A]"
-            ),
-            decoy(
-                "D",
-                "Many senders in a day means fan-in.",
-                "One day of renewals, and the money stayed put. [leak:decoy-D]"
-            ),
-            decoy(
-                "E",
-                "Foreign currency means suspicious.",
-                "Paying Australian suppliers in their currency from day 1. [leak:decoy-E]"
-            ),
-            decoy(
-                "F",
-                "High volume means suspicious.",
-                "One regular payer, every day, unchanged. [leak:decoy-F]"
             ),
         ]
     );
