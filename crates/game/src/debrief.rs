@@ -3,7 +3,7 @@
 
 use std::collections::HashSet;
 
-use scenario::{AccountId, Holder, Scenario};
+use scenario::{AccountId, ClientId, Holder, Scenario};
 
 use crate::build::{sar_views, verdict};
 use crate::view::{
@@ -84,18 +84,26 @@ fn debrief_sars(scenario: &Scenario, sars: &[Sar]) -> Vec<DebriefSar> {
     sar_views(sars)
         .into_iter()
         .map(|sar| {
-            let decoy = scenario
-                .answer
-                .decoys
-                .iter()
-                .find(|d| sar.result == SarResult::Innocent && d.client == sar.client)
-                .map(|d| DecoyNote {
-                    misconception: d.misconception.clone(),
-                    explanation: d.explanation.clone(),
-                });
+            let decoy = match sar.result {
+                SarResult::Innocent => decoy_note(scenario, &sar.client),
+                SarResult::Launderer => None,
+            };
             DebriefSar { sar, decoy }
         })
         .collect()
+}
+
+/// The client's decoy note, if it's a decoy.
+fn decoy_note(scenario: &Scenario, client: &ClientId) -> Option<DecoyNote> {
+    let decoy = scenario
+        .answer
+        .decoys
+        .iter()
+        .find(|d| &d.client == client)?;
+    Some(DecoyNote {
+        misconception: decoy.misconception.clone(),
+        explanation: decoy.explanation.clone(),
+    })
 }
 
 /// Lint guarantees the cash-out transaction is on day *k*, so it's in `transactions`.
