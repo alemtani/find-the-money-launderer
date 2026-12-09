@@ -6,7 +6,7 @@ mod common;
 use common::{Options, TestServer, error_body, header, status_and_json};
 use server::StartupError;
 
-const INDEX: &str = "<!doctype html><title>Find the Money Launderer</title>";
+const INDEX: &str = "<!doctype html><title>Clean Money Moves</title>";
 const SCRIPT: &str = "console.log('app');";
 
 async fn with_app() -> TestServer {

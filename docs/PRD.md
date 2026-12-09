@@ -1,4 +1,4 @@
-# PRD: Find the Money Launderer
+# PRD: Clean Money Moves
 
 ## 1. Motivation
 
