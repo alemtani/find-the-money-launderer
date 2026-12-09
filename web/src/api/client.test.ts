@@ -157,10 +157,10 @@ describe("reads", () => {
 
 describe("the debrief", () => {
   it("reads an ended game's debrief", async () => {
-    const stub = { game_id: "g-7", outcome: "caught", last_day: 2, launderer: "C", sars: [] };
-    const { api, calls } = client([{ status: 200, body: stub }]);
+    const body = { game_id: "g-7", outcome: "caught", last_day: 2, launderer: "C", sars: [] };
+    const { api, calls } = client([{ status: 200, body }]);
 
-    expect(await api.getDebrief("g-7")).toEqual(stub);
+    expect(await api.getDebrief("g-7")).toEqual(body);
     expect(calls[0]).toMatchObject({ method: "GET", path: "/api/v1/games/g-7/debrief" });
     expect(calls[0]?.headers.authorization).toBe("Bearer tok-1");
   });

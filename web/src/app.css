@@ -116,3 +116,32 @@ td .sub {
   font-size: 12px;
   color: #666;
 }
+/* A laundering transaction, in the debrief's table; its Reference cell also says so. */
+tr.laundering {
+  background: #fdecea;
+}
+td .laundering-tag {
+  color: #8a1c12;
+  font-weight: 600;
+}
+/* Debrief lists: the day or client in bold carries the structure, not bullets. */
+ol.plain,
+ul.plain {
+  padding-left: 0;
+  list-style: none;
+}
+ol.plain li,
+ul.plain li {
+  margin-bottom: 12px;
+}
+ul.plain p {
+  margin: 4px 0;
+}
+details {
+  margin: 12px 0;
+}
+summary {
+  cursor: pointer;
+  font-weight: 600;
+  padding: 12px 0;
+}

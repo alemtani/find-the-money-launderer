@@ -3,6 +3,7 @@ import { CaseLine } from "./CaseLine";
 import type { ClientId } from "../api/generated/ClientId";
 import type { ClientView } from "../api/generated/ClientView";
 import type { GameView } from "../api/generated/GameView";
+import type { TxnId } from "../api/generated/TxnId";
 import type { TxnView } from "../api/generated/TxnView";
 import type { Currency } from "../api/generated/Currency";
 import {
@@ -79,8 +80,17 @@ export function EndDayButton({ onEndDay, disabled }: { onEndDay: () => void; dis
   );
 }
 
-/** The given transactions, the latest day first, in time order within a day. */
-export function TxnTable({ view, transactions }: { view: GameView; transactions: TxnView[] }) {
+/** The given transactions, the latest day first, in time order within a day. Rows in
+ * `laundering` (the debrief's) are marked. */
+export function TxnTable({
+  view,
+  transactions,
+  laundering,
+}: {
+  view: GameView;
+  transactions: TxnView[];
+  laundering?: ReadonlySet<TxnId>;
+}) {
   // The server sends (day, minute, ID) order; a stable sort on day alone keeps it within a day.
   const latestDayFirst = [...transactions].sort((a, b) => b.day - a.day);
   return (
@@ -101,7 +111,7 @@ export function TxnTable({ view, transactions }: { view: GameView; transactions:
         </thead>
         <tbody>
           {latestDayFirst.map((t) => (
-            <tr key={t.id}>
+            <tr key={t.id} className={laundering?.has(t.id) ? "laundering" : undefined}>
               <td>{t.day}</td>
               <td>{formatTime(t.minute)}</td>
               <td>{accountName(view, t.from)}</td>
@@ -113,7 +123,10 @@ export function TxnTable({ view, transactions }: { view: GameView; transactions:
                 usd={t.usd_received}
               />
               <td>{formatPayment(t.format)}</td>
-              <td>{t.reference}</td>
+              <td>
+                {t.reference}
+                {laundering?.has(t.id) && <span className="sub laundering-tag">Laundering</span>}
+              </td>
             </tr>
           ))}
         </tbody>

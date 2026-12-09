@@ -1,9 +1,14 @@
 import { api } from "../api";
 import { CaseLine } from "../game/CaseLine";
+import type { DebriefView } from "../api/generated/DebriefView";
 import type { GameId } from "../api/generated/GameId";
+import type { GameView } from "../api/generated/GameView";
 import type { Outcome } from "../api/generated/Outcome";
+import type { Typology } from "../api/generated/Typology";
+import { TxnTable } from "../game/DayView";
 import { SarList } from "../game/SarList";
-import { clientName } from "../game/clients";
+import { clientName, clientTransactions } from "../game/clients";
+import { formatTime } from "../format";
 import type { Go } from "../route";
 import { LoadError } from "./LoadError";
 import { useLoaded } from "./useLoaded";
@@ -15,13 +20,32 @@ const OUTCOMES: Record<Outcome, string> = {
   gave_up: "Gave up",
 };
 
-/** M1's debrief, from the `DebriefStub`; the game's view gives the clients' names. */
+const TYPOLOGIES: Record<Typology, string> = {
+  fan_in: "fan-in",
+  fan_out: "fan-out",
+  gather_scatter: "gather-scatter",
+  scatter_gather: "scatter-gather",
+  cycle: "cycle",
+  bipartite: "bipartite",
+  stack: "stack",
+  random: "random",
+};
+
+/** The deterministic debrief (PRD §3.6). The game's view gives the clients; the debrief gives
+ * every transaction and counterparty, through the cash-out. */
 export function DebriefScreen({ gameId, onOpen }: { gameId: GameId; onOpen: Go }) {
   const loaded = useLoaded(() => Promise.all([api.getGame(gameId), api.getDebrief(gameId)]));
   if (loaded.error !== null)
     return <LoadError cause={loaded.cause} gameId={gameId} onOpen={onOpen} />;
   if (loaded.value === null) return <main>Loading…</main>;
   const [game, debrief] = loaded.value;
+  // The game's clients with everything the debrief reveals, so names and rows cover day k.
+  const revealed: GameView = {
+    ...game,
+    transactions: debrief.transactions,
+    counterparties: debrief.counterparties,
+  };
+  const launderer = clientName(game, debrief.launderer);
   return (
     <main>
       <CaseLine header={game.case} />
@@ -32,9 +56,86 @@ export function DebriefScreen({ gameId, onOpen }: { gameId: GameId; onOpen: Go }
         {OUTCOMES[debrief.outcome]} · ended on day {debrief.last_day}
       </p>
       <p>
-        The launderer was <strong>{clientName(game, debrief.launderer)}</strong>.
+        The launderer was <strong>{launderer}</strong>. The last payment went out at{" "}
+        {formatTime(debrief.cash_out.minute)} on day {debrief.cash_out.day}.
       </p>
+      <details>
+        <summary>The pattern: {TYPOLOGIES[debrief.typology]}</summary>
+        <p>{debrief.typology_text}</p>
+      </details>
+      <LaundererStory name={launderer} debrief={debrief} />
+      <Walkthrough debrief={debrief} />
       <SarList view={game} sars={debrief.sars} />
+      <Decoys view={game} debrief={debrief} />
+      <LaundererHistory view={revealed} debrief={debrief} />
     </main>
+  );
+}
+
+/** What was normal for the launderer, what changed, and why it was laundering. */
+function LaundererStory({ name, debrief }: { name: string; debrief: DebriefView }) {
+  const story = debrief.launderer_text;
+  return (
+    <section aria-labelledby="story">
+      <h3 id="story">What {name} was doing</h3>
+      <p>Normally: {story.normal}</p>
+      <ul aria-label="What changed">
+        {story.changed.map((line) => (
+          <li key={line}>{line}</li>
+        ))}
+      </ul>
+      <p>{story.why}</p>
+      <p>{story.when_visible}</p>
+    </section>
+  );
+}
+
+/** "When you could have noticed": the authored steps, by day. */
+function Walkthrough({ debrief }: { debrief: DebriefView }) {
+  return (
+    <section aria-labelledby="walkthrough">
+      <h3 id="walkthrough">When you could have noticed</h3>
+      <ol aria-labelledby="walkthrough" className="plain">
+        {debrief.walkthrough.map((step) => (
+          <li key={step.day}>
+            <strong>Day {step.day}:</strong> {step.text}
+          </li>
+        ))}
+      </ol>
+    </section>
+  );
+}
+
+/** Each decoy as a misconception: why it looked suspicious, and why it isn't here. */
+function Decoys({ view, debrief }: { view: GameView; debrief: DebriefView }) {
+  return (
+    <section aria-labelledby="decoys">
+      <h3 id="decoys">The ones that only looked suspicious</h3>
+      <ul aria-labelledby="decoys" className="plain">
+        {debrief.decoys.map((d) => (
+          <li key={d.client}>
+            <strong>{clientName(view, d.client)}</strong>
+            <p>Looked suspicious: {d.misconception}</p>
+            <p>Not a red flag here: {d.explanation}</p>
+          </li>
+        ))}
+      </ul>
+    </section>
+  );
+}
+
+/** The launderer's transactions through the cash-out, with the laundering ones marked. */
+function LaundererHistory({ view, debrief }: { view: GameView; debrief: DebriefView }) {
+  const client = view.clients.find((c) => c.id === debrief.launderer);
+  if (client === undefined) return null;
+  return (
+    <section aria-labelledby="history">
+      <h3 id="history">{client.name}'s transactions</h3>
+      <TxnTable
+        view={view}
+        transactions={clientTransactions(view, client)}
+        laundering={new Set(debrief.laundering_txns)}
+      />
+    </section>
   );
 }

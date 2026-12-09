@@ -84,7 +84,7 @@ All done, one Playwright test each in `web/e2e/clarity.spec.ts`.
 ### M2: features (already planned; order within M2)
 
 1. **Theme first:** colour tokens, dark by default ("mysterious" look), so M2's graph and chart are built on it rather than restyled.
-2. **Deterministic debrief:** replaces `DebriefStub` (reveal, highlighted laundering transactions, flow graph, walkthrough, decoys, SAR timeline). With it, the **near miss** on a last-day win (ruled): the ended view needs the last playable day, so the verdict can say the catch came just in time.
+2. **Deterministic debrief:** done, apart from drawing its flow graph (the data is in `DebriefView.flow`), which shares the counterparty graph's component in item 3. Still to do with it: the **near miss** on a last-day win (ruled): the ended view needs the last playable day, so the verdict can say the catch came just in time.
 3. **Visualizations:** counterparty graph, money-in/out and net-flow chart, day slider, grouping, first-appearance and muted markers. The table gets a header per day (latest day first, each day in time order is already the default).
 4. **Primer, info tab, About:** a glossary (SAR = suspicious activity report; payment formats: ACH, bitcoin, cash, cheque, credit card, reinvestment, wire), and the briefing as a dismissible pop-up over day 1 instead of its own screen.
 5. **LLM feedback** and the **agent eval harness**, as planned.
