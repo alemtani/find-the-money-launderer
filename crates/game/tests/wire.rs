@@ -342,35 +342,3 @@ fn flow_nodes_and_edges_have_this_shape() {
         json!(["launderer", "counterparty", "hidden"])
     );
 }
-
-#[test]
-fn the_debrief_stub_has_this_shape() {
-    let stub = DebriefStub {
-        game_id: GameId::new("g1"),
-        outcome: Outcome::Caught,
-        last_day: 2,
-        verdict: VerdictLine {
-            text: "Nicked.".into(),
-            gloss: None,
-        },
-        launderer: ClientId::new("C"),
-        sars: vec![SarView {
-            index: 1,
-            day: 2,
-            client: ClientId::new("C"),
-            result: SarResult::Launderer,
-            reason: None,
-        }],
-    };
-    assert_eq!(
-        to_value(&stub),
-        json!({
-            "game_id": "g1",
-            "outcome": "caught",
-            "last_day": 2,
-            "verdict": { "text": "Nicked.", "gloss": null },
-            "launderer": "C",
-            "sars": [{ "index": 1, "day": 2, "client": "C", "result": "launderer", "reason": null }]
-        })
-    );
-}

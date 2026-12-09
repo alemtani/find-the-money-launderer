@@ -182,21 +182,8 @@ pub struct FirstSeen {
 
 // ── Debrief ─────────────────────────────────────────────────────────────────────────────────
 
-/// M1's debrief (DECISIONS.md: "M1's debrief endpoint returns a `DebriefStub`"): what the
-/// web app's first debrief shows. Only served once the game has ended. M2 replaces it with
-/// [`DebriefView`].
-#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, TS)]
-#[ts(export)]
-pub struct DebriefStub {
-    pub game_id: GameId,
-    pub outcome: Outcome,
-    pub last_day: Day,
-    pub verdict: VerdictLine,
-    pub launderer: ClientId,
-    pub sars: Vec<SarView>,
-}
-
-/// The end-of-game debrief (PRD §3.6). Only served once the game has ended.
+/// The end-of-game debrief (PRD §3.6), its deterministic part. Only served once the game has
+/// ended. The tailored feedback's state joins it with the LLM feedback (DECISIONS.md).
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, TS)]
 #[ts(export)]
 pub struct DebriefView {
@@ -218,7 +205,6 @@ pub struct DebriefView {
     pub walkthrough: Vec<WalkthroughStep>,
     pub decoys: Vec<DecoyView>,
     pub sars: Vec<SarView>,
-    pub feedback: Feedback,
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, TS)]

@@ -1,8 +1,8 @@
-//! The M1 debrief stub (DESIGN.md §6.4, DECISIONS.md: "M1's debrief endpoint returns a
-//! `DebriefStub`"): `GET /api/v1/games/{id}/debrief`. `409` while the game is playing, the stub
-//! once it has ended, ownership `404`. Expected values are from
-//! `fixtures/scenarios/fixture/EXPECTED.md` ("Setup": the launderer is C; "The state machine on
-//! the fixture") and the verdict lines in `v1.json`, read by hand.
+//! The debrief (DESIGN.md §6.4, §6.7): `GET /api/v1/games/{id}/debrief`. `409` while the game
+//! is playing, the deterministic debrief once it has ended, ownership `404`. What's in it is
+//! checked in `crates/game/tests/debrief.rs`; here, that it's served whole. Expected values are
+//! from `fixtures/scenarios/fixture/EXPECTED.md` ("Setup": the launderer is C; "The state machine
+//! on the fixture") and the answer key and verdict lines in `v1.json`, read by hand.
 
 mod common;
 
@@ -27,7 +27,7 @@ fn sar(index: u8, day: u8, client: &str, result: &str, reason: Option<&str>) -> 
     json!({ "index": index, "day": day, "client": client, "result": result, "reason": reason })
 }
 
-/// The stub of game `g-1`, whose launderer is C.
+/// The parts of game `g-1`'s debrief that depend on how it ended; its launderer is C.
 fn stub(outcome: &str, last_day: u8, verdict: &str, sars: Value) -> Value {
     json!({
         "game_id": "g-1",
@@ -39,11 +39,30 @@ fn stub(outcome: &str, last_day: u8, verdict: &str, sars: Value) -> Value {
     })
 }
 
-async fn assert_debrief(actions: &[&str], expected: Value) {
+const ENDING: [&str; 6] = [
+    "game_id",
+    "outcome",
+    "last_day",
+    "verdict",
+    "launderer",
+    "sars",
+];
+
+async fn ended_debrief(actions: &[&str]) -> Value {
     let s = TestServer::start().await;
     let token = s.player_with_seeded_game(actions).await;
-    let got = status_and_json(debrief(&s, &token, "g-1").await).await;
-    assert_eq!(got, (200, expected));
+    let (status, body) = status_and_json(debrief(&s, &token, "g-1").await).await;
+    assert_eq!(status, 200);
+    body
+}
+
+async fn assert_debrief(actions: &[&str], expected: Value) {
+    let body = ended_debrief(actions).await;
+    let ending: serde_json::Map<String, Value> = ENDING
+        .iter()
+        .map(|k| (k.to_string(), body[k].clone()))
+        .collect();
+    assert_eq!(Value::Object(ending), expected);
 }
 
 #[tokio::test]
@@ -107,6 +126,61 @@ async fn gave_up_on_day_2() {
         json!([]),
     );
     assert_debrief(&[END_DAY, GIVE_UP], expected).await;
+}
+
+/// Every field of `DebriefView`, and no feedback yet (DECISIONS.md: the LLM feedback PR adds it).
+#[tokio::test]
+async fn the_whole_debrief_is_served() {
+    let body = ended_debrief(&[GIVE_UP]).await;
+    let mut keys: Vec<&str> = body
+        .as_object()
+        .unwrap()
+        .keys()
+        .map(String::as_str)
+        .collect();
+    keys.sort_unstable();
+    assert_eq!(
+        keys,
+        [
+            "cash_out",
+            "counterparties",
+            "decoys",
+            "flow",
+            "game_id",
+            "last_day",
+            "launderer",
+            "launderer_text",
+            "laundering_txns",
+            "outcome",
+            "sars",
+            "transactions",
+            "typology",
+            "typology_text",
+            "verdict",
+            "walkthrough",
+        ]
+    );
+    assert_eq!(
+        body["cash_out"],
+        json!({ "day": 4, "minute": 40, "txn": "t36" })
+    );
+    assert_eq!(body["typology"], "gather_scatter");
+    assert_eq!(
+        body["laundering_txns"],
+        json!(["t06", "t18", "t19", "t26", "t27", "t35", "t36"])
+    );
+    assert_eq!(body["transactions"].as_array().unwrap().len(), 38);
+    assert_eq!(body["counterparties"].as_array().unwrap().len(), 18);
+    assert_eq!(body["flow"]["nodes"].as_array().unwrap().len(), 7);
+    assert_eq!(
+        body["flow"]["edges"][1],
+        json!({
+            "from": "acc_h_u1", "to": "acc_x_s2", "day": 1, "minute": 1380,
+            "amount_usd": 1562.5, "visible": false
+        })
+    );
+    assert_eq!(body["walkthrough"].as_array().unwrap().len(), 4);
+    assert_eq!(body["decoys"].as_array().unwrap().len(), 4);
 }
 
 #[tokio::test]
