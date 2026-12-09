@@ -4,7 +4,8 @@ import { expect, type Page, test } from "@playwright/test";
 // Expected values are worked out by hand from fixtures/scenarios/fixture/EXPECTED.md and v1.json:
 // the launderer is C, Fixture School of Motoring; the cash-out is t36 at 00:40 on day 4; C's
 // transactions through day 4 are t05, t06, t17, t18, t19, t26, t27, t30, t35 and t36, of which
-// t06, t18, t19, t26, t27, t35 and t36 are laundering; the decoys are A, D, E and F.
+// t06, t18, t19, t26, t27, t35 and t36 are laundering. A right SAR explains no decoys: a decoy is
+// explained only under a wrong SAR on it (sars.spec.ts).
 
 const shot = (page: Page, name: string, project: string) =>
   page.screenshot({ path: `test-results/screenshots/${name}-${project}.png`, fullPage: true });
@@ -47,7 +48,7 @@ test("the debrief reveals the launderer, the pattern and what you could have see
   await expect(page.getByRole("list", { name: "What changed" }).getByRole("listitem"))
     .toHaveCount(2);
 
-  const walkthrough = page.getByRole("list", { name: "When you could have noticed" });
+  const walkthrough = page.getByRole("list", { name: "Timetable" });
   await expect(walkthrough.getByRole("listitem")).toHaveCount(4);
   await expect(walkthrough.getByRole("listitem").last()).toHaveText(
     "Day 4: Cash-out: dollars go to a new recipient at 00:40. [leak:walkthrough-4]",
@@ -58,12 +59,7 @@ test("the debrief reveals the launderer, the pattern and what you could have see
   await expect(sars.first()).toContainText("Day 2 · Fixture School of Motoring · Right");
   await expect(sars.first()).toContainText("“Strangers paying in once.”");
 
-  const decoys = page.getByRole("list", { name: "The ones that only looked suspicious" });
-  await expect(decoys.getByRole("listitem")).toHaveCount(4);
-  await expect(decoys.getByRole("listitem").first()).toContainText(
-    "Test Street BakeryLooked suspicious: Lots of cash means suspicious.Not a red flag here: " +
-      "The same cash payment to the same supplier every day. [leak:decoy-A]",
-  );
+  await expect(page.getByText("Looked suspicious:")).toHaveCount(0);
 
   // C's history runs to the cash-out, day 4 first and in time order within a day (t35 at 00:30,
   // then t36), with the laundering rows marked.

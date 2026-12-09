@@ -65,8 +65,7 @@ export function DebriefScreen({ gameId, onOpen }: { gameId: GameId; onOpen: Go }
       </details>
       <LaundererStory name={launderer} debrief={debrief} />
       <Walkthrough debrief={debrief} />
-      <SarList view={game} sars={debrief.sars} />
-      <Decoys view={game} debrief={debrief} />
+      <SarList view={game} sars={debrief.sars} decoys={debrief.decoys} />
       <LaundererHistory view={revealed} debrief={debrief} />
     </main>
   );
@@ -90,11 +89,11 @@ function LaundererStory({ name, debrief }: { name: string; debrief: DebriefView 
   );
 }
 
-/** "When you could have noticed": the authored steps, by day. */
+/** The timetable: what happened, day by day, through the cash-out. */
 function Walkthrough({ debrief }: { debrief: DebriefView }) {
   return (
     <section aria-labelledby="walkthrough">
-      <h3 id="walkthrough">When you could have noticed</h3>
+      <h3 id="walkthrough">Timetable</h3>
       <ol aria-labelledby="walkthrough" className="plain">
         {debrief.walkthrough.map((step) => (
           <li key={step.day}>
@@ -102,24 +101,6 @@ function Walkthrough({ debrief }: { debrief: DebriefView }) {
           </li>
         ))}
       </ol>
-    </section>
-  );
-}
-
-/** Each decoy as a misconception: why it looked suspicious, and why it isn't here. */
-function Decoys({ view, debrief }: { view: GameView; debrief: DebriefView }) {
-  return (
-    <section aria-labelledby="decoys">
-      <h3 id="decoys">The ones that only looked suspicious</h3>
-      <ul aria-labelledby="decoys" className="plain">
-        {debrief.decoys.map((d) => (
-          <li key={d.client}>
-            <strong>{clientName(view, d.client)}</strong>
-            <p>Looked suspicious: {d.misconception}</p>
-            <p>Not a red flag here: {d.explanation}</p>
-          </li>
-        ))}
-      </ul>
     </section>
   );
 }
