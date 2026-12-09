@@ -43,6 +43,7 @@ export function SarForm({
         </button>
         <button
           type="button"
+          className="secondary"
           onClick={() => {
             setOpen(false);
             setReason("");

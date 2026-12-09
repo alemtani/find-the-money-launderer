@@ -113,14 +113,19 @@ function DiscardGame({
     }
   }
 
-  if (!confirming) return <button onClick={() => setConfirming(true)}>Discard game</button>;
+  if (!confirming)
+    return (
+      <button className="secondary" onClick={() => setConfirming(true)}>
+        Discard game
+      </button>
+    );
   return (
     <span className="inline-row">
       <span>Discard this game? It can't be undone.</span>
-      <button onClick={discard} disabled={busy}>
+      <button className="danger" onClick={discard} disabled={busy}>
         Confirm discard
       </button>
-      <button onClick={() => setConfirming(false)} disabled={busy}>
+      <button className="secondary" onClick={() => setConfirming(false)} disabled={busy}>
         Cancel
       </button>
       {error !== null && <span role="alert">Couldn't discard: {error}</span>}
