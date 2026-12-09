@@ -45,6 +45,12 @@ Viable options that were weighed against a ruling in `docs/DECISIONS.md` and not
 - **Open tab in React state → in the hash (`#/games/{id}/clients/{C}`).** Pros: a refresh keeps the tab. Cons: more routing code, and a route change could remount the screen and refetch.
 - **Dev mode from the case list → a build-time flag in the web app.** Pros: no API change. Cons: the app's flag and the server's mode can disagree, giving a button that `404`s or no button where the route exists.
 
+### M2, theme
+
+- **Desk lettered like a console → amber terminal (black, amber mono text, solid amber buttons).** Pros: the most literal finance-terminal look; densest. Cons: amber body text tires over a whole game; all-capital alerts flatten hierarchy.
+- **→ green phosphor console (scanlines, glow, grid backdrop).** Pros: the most game-like atmosphere. Cons: glow and scanlines cost contrast; reads as hacker more than banker.
+- **→ the desk with a sans-serif body (Inter), mono only for figures, or only for headings and labels.** Pros: long text (briefing, debrief) is easier to read on a phone. Cons: less of the terminal feel the game wants.
+
 ### Server
 
 - **`DELETE` without dev mode is `404` → axum's default `405` with `Allow`.** Pros: accurate HTTP, no router setting. Cons: the only error without an `ApiError` body, and it answers differently for paths that exist.

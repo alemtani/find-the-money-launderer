@@ -17,7 +17,7 @@ export function ClientCard({
     <section aria-label="Client" className="client-card">
       <h3>{client.name}</h3>
       {cleared && <p className="cleared-mark">Cleared by your SAR</p>}
-      <p>{client.category === null ? kind : `${kind} · ${client.category}`}</p>
+      <p className="kind">{client.category === null ? kind : `${kind} · ${client.category}`}</p>
       <p>{client.description}</p>
       <p>
         <strong>Word on the street:</strong> {client.word_on_street}
