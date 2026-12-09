@@ -7,7 +7,11 @@ import { expect, type Page, test } from "@playwright/test";
 // verdict lines are the fixture's `answer.verdicts`.
 
 const shot = (page: Page, name: string, project: string) =>
-  page.screenshot({ path: `test-results/screenshots/${name}-${project}.png`, fullPage: true });
+  page.screenshot({
+    path: `test-results/screenshots/${name}-${project}.png`,
+    fullPage: true,
+    animations: "disabled", // rows fade in; capture them settled
+  });
 
 const tab = (page: Page, name: string) => page.getByRole("tab", { name });
 const card = (page: Page) => page.getByRole("region", { name: "Client" });

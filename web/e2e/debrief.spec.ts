@@ -8,7 +8,11 @@ import { expect, type Page, test } from "@playwright/test";
 // explained only under a wrong SAR on it (sars.spec.ts).
 
 const shot = (page: Page, name: string, project: string) =>
-  page.screenshot({ path: `test-results/screenshots/${name}-${project}.png`, fullPage: true });
+  page.screenshot({
+    path: `test-results/screenshots/${name}-${project}.png`,
+    fullPage: true,
+    animations: "disabled", // rows fade in; capture them settled
+  });
 
 const rows = (page: Page) => page.getByRole("table", { name: "Transactions" }).locator("tbody tr");
 

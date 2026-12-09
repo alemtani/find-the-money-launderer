@@ -412,10 +412,10 @@ td .sub {
 /* A laundering transaction, in the debrief's table: a red edge and tint, and its Reference cell
  * says so in words, so colour isn't the only marker. */
 tr.laundering td {
-  background: rgba(255, 93, 108, 0.08);
+  background: rgba(255, 93, 108, 0.14);
 }
 tr.laundering td:first-child {
-  box-shadow: inset 3px 0 0 var(--red);
+  box-shadow: inset 4px 0 0 var(--red);
 }
 td .laundering-tag {
   color: var(--red);
