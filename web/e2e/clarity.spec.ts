@@ -1,6 +1,6 @@
 import { expect, type Page, test } from "@playwright/test";
 
-// BACKLOG.md, P1 (cheap clarity fixes), one test each. Expected values are worked out by hand
+// Clarity fixes from the M1 playtest, one test each. Expected values are worked out by hand
 // from fixtures/scenarios/fixture/v1.json and EXPECTED.md (USD per unit: GBP 1.25, EUR 1.1).
 
 const shot = (page: Page, name: string, project: string) =>

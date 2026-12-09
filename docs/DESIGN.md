@@ -1,6 +1,6 @@
 # Design (PRD §10 step 3): single player
 
-**Status:** agreed at the design-review checkpoint. Open items, settled during implementation, are in §7. Everything is built around scenario 28 (`drafts/28-gather-scatter.md` in the private admin repository). Phase 2 (multiplayer) is out of scope.
+**Status:** agreed at the design-review checkpoint. Everything is built around scenario 28 (`drafts/28-gather-scatter.md` in the private admin repository). Phase 2 (multiplayer) is out of scope.
 
 This file holds the decided design. Rejected options appear only in §8, and only where they were viable choices with real trade-offs. Rulings are also recorded in DECISIONS.md.
 
@@ -390,11 +390,9 @@ Scenario files are the answer key, so they live in a separate private repository
 - **This repository ships a fixture scenario** written by hand, not taken from the dataset, so tests, CI and contributors can run the whole game without the private files.
 - **Already public, left alone:** the git history, the drafts that were once in `docs/scenarios/` and `spike/` give scenario 28 away to anyone who digs, and amounts can always be traced to the dataset (§5.3). The drafts now live in the admin repository; the history stays. Anyone who goes that far only spoils their own game.
 
-## 7. Still open
+## 7. Open items
 
-- **Scenario file format:** JSON per version (e.g. `28/v1.json` in the private repository) with the contents in PRD §4.3, plus references, counterparty names, verdict lines and the walkthrough. Details are settled with the extraction code.
-- **Generators for bank names and account numbers** per country, and the warp's limits, checked against the scenarios so business-hours payments stay plausible.
-- **Feedback eval** (step 5): a dozen sample SAR histories per scenario, graded for grounding and usefulness, to tune effort and the prompt.
+Tracked as GitHub issues.
 
 ## 8. Alternatives considered
 

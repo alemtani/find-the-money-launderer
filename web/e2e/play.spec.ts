@@ -78,7 +78,7 @@ test("plays the fixture to money_gone with End day alone", async ({ page }, test
   await expect(page.getByText("The launderer was Fixture School of Motoring.")).toBeVisible();
   await expect(page.getByText("You filed no SARs.")).toBeVisible();
 
-  // An ended case offers its debrief on the case list, not Resume (BACKLOG.md, P0.3).
+  // An ended case offers its debrief on the case list, not Resume.
   await page.getByRole("link", { name: "Your cases" }).click();
   await expect(page.getByRole("button", { name: "See debrief" })).toBeVisible();
   await expect(page.getByRole("button", { name: "Resume" })).toHaveCount(0);
