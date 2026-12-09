@@ -14,6 +14,10 @@ export function CaseList({ onOpen, notice }: { onOpen: Go; notice: string | null
   return (
     <main>
       <h1>Your cases</h1>
+      <p>
+        One of your six clients is laundering money. Find them before the money's gone.{" "}
+        <a href="#/help">About the game and how to play</a>
+      </p>
       {notice !== null && (
         <p role="alert" className="banner warning">
           {notice}

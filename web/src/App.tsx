@@ -2,6 +2,7 @@ import { Briefing } from "./screens/Briefing";
 import { CaseList } from "./screens/CaseList";
 import { DebriefScreen } from "./screens/DebriefScreen";
 import { GameScreen } from "./screens/GameScreen";
+import { Help } from "./screens/Help";
 import { useRoute } from "./route";
 
 /** The app's name across the top of every screen, then the screen the route names. */
@@ -19,6 +20,8 @@ function Screen() {
   switch (route.screen) {
     case "cases":
       return <CaseList onOpen={go} notice={notice} />;
+    case "help":
+      return <Help />;
     case "briefing":
       return <Briefing key={route.gameId} gameId={route.gameId} onOpen={go} />;
     case "game":
