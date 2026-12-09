@@ -89,11 +89,11 @@ function LaundererStory({ name, debrief }: { name: string; debrief: DebriefView 
   );
 }
 
-/** The timetable: what happened, day by day, through the cash-out. */
+/** The money timeline: how the laundered money moved, day by day, through the cash-out. */
 function Walkthrough({ debrief }: { debrief: DebriefView }) {
   return (
     <section aria-labelledby="walkthrough">
-      <h3 id="walkthrough">Timetable</h3>
+      <h3 id="walkthrough">The money timeline</h3>
       <ol aria-labelledby="walkthrough" className="plain">
         {debrief.walkthrough.map((step) => (
           <li key={step.day}>

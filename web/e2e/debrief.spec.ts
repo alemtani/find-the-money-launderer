@@ -48,7 +48,7 @@ test("the debrief reveals the launderer, the pattern and what you could have see
   await expect(page.getByRole("list", { name: "What changed" }).getByRole("listitem"))
     .toHaveCount(2);
 
-  const walkthrough = page.getByRole("list", { name: "Timetable" });
+  const walkthrough = page.getByRole("list", { name: "The money timeline" });
   await expect(walkthrough.getByRole("listitem")).toHaveCount(4);
   await expect(walkthrough.getByRole("listitem").last()).toHaveText(
     "Day 4: Cash-out: dollars go to a new recipient at 00:40. [leak:walkthrough-4]",
