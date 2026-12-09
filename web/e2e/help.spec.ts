@@ -1,7 +1,7 @@
 import { expect, type Page, test } from "@playwright/test";
 
-// Help (BACKLOG.md, M2.4): static pages behind a menu, reachable from the case list and from every
-// game screen, whose Back returns to where it was opened.
+// Help: static pages behind a menu, reachable from the case list and from every game screen, whose
+// Back returns to where it was opened.
 
 const shot = (page: Page, name: string, project: string) =>
   page.screenshot({ path: `test-results/screenshots/${name}-${project}.png`, fullPage: true });
