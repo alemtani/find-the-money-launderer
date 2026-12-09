@@ -8,7 +8,15 @@ const PAGES = ["Getting started", "Strategy", "Learn more", "Acknowledgments"] a
 type Page = (typeof PAGES)[number];
 
 /** A section that opens on a tap, closed unless `open`. */
-function Fold({ title, open, children }: { title: string; open?: boolean; children: ReactNode }) {
+export function Fold({
+  title,
+  open,
+  children,
+}: {
+  title: string;
+  open?: boolean;
+  children: ReactNode;
+}) {
   return (
     <details open={open}>
       <summary>{title}</summary>
@@ -18,7 +26,7 @@ function Fold({ title, open, children }: { title: string; open?: boolean; childr
 }
 
 /** A bold key point and a sentence about it, one per line. */
-function Points({ points }: { points: Point[] }) {
+export function Points({ points }: { points: Point[] }) {
   return (
     <ul className="points">
       {points.map(([point, sentence], i) => (
@@ -30,7 +38,8 @@ function Points({ points }: { points: Point[] }) {
   );
 }
 
-export function Help() {
+/** Help's pages, one at a time, chosen from its menu. `onClose` closes the pop-up it sits in. */
+export function Help({ onClose }: { onClose: () => void }) {
   const [page, setPage] = useState<Page>("Getting started");
   const [menu, setMenu] = useState(false);
   const choose = (next: Page) => {
@@ -38,10 +47,11 @@ export function Help() {
     setMenu(false);
   };
   return (
-    <main className="help">
+    <div className="help">
       <p className="inline-row">
-        <button onClick={() => history.back()}>Back</button>
-        <a href="#/">Your cases</a>
+        <button className="secondary" onClick={onClose}>
+          Close
+        </button>
         <button aria-label="Help menu" aria-expanded={menu} onClick={() => setMenu(!menu)}>
           ☰
         </button>
@@ -64,7 +74,7 @@ export function Help() {
       {page === "Strategy" && <Strategy />}
       {page === "Learn more" && <LearnMore />}
       {page === "Acknowledgments" && <Acknowledgments />}
-    </main>
+    </div>
   );
 }
 
@@ -86,7 +96,7 @@ function GettingStarted() {
   );
 }
 
-const HOW_TO_PLAY: Point[] = [
+export const HOW_TO_PLAY: Point[] = [
   ["One day at a time.", "Read each client's tab, then press End day."],
   ["You only see your bank.", "Payments at other banks are out of sight, as at a real bank."],
   ["File a SAR to accuse.", "From the end of day 2: one a day, two in all. Add why you think so."],
